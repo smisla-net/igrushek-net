@@ -1,0 +1,115 @@
+"""Competitive mini-sudoku with six clues and bonuses for completing units."""
+
+import random
+
+from app.games.boards.common import SIDES, by_score, check_turn, rows_of
+from app.model import Game, Invalid, State, View
+
+from .common import screen
+
+BASE = (1, 2, 3, 4, 3, 4, 1, 2, 2, 3, 4, 1, 4, 1, 2, 3)
+# Each clue set determines BASE uniquely. All transformations below are bijections
+# preserving the rows, columns and two-by-two blocks of a valid puzzle.
+CLUES = (
+    (0, 1, 6, 7, 8, 15),
+    (0, 3, 4, 10, 13, 14),
+    (0, 6, 7, 8, 10, 13),
+    (1, 3, 4, 9, 10, 12),
+    (1, 6, 7, 11, 12, 13),
+    (2, 5, 7, 8, 11, 12),
+    (3, 5, 6, 10, 12, 15),
+)
+
+
+def _permutation() -> list[int]:
+    return [i for pair in random.sample(((0, 1), (2, 3)), 2) for i in random.sample(pair, 2)]
+
+
+def _new() -> State:
+    clues = random.choice(CLUES)
+    digits = random.sample(range(1, 5), 4)
+    rows, cols = _permutation(), _permutation()
+    sources = [4 * r + c for r in rows for c in cols]
+    solution = [digits[BASE[i] - 1] for i in sources]
+    board = [value if i in clues else 0 for i, value in zip(sources, solution)]
+    return {"turn": 0, "board": board, "solution": solution, "selected": -1, "scores": [0, 0], "last": ""}
+
+
+def _view(state: State) -> View:
+    selected = state["selected"] if "result" not in state else -1
+    cells = []
+    buttons = []
+    for i, digit in enumerate(state["board"]):
+        row, col = divmod(i, 4)
+        shade = "⬛" if (row // 2 + col // 2) % 2 else "⬜"
+        if i == selected:
+            shade = "🟦"
+        cells.append(shade + (str(digit) if digit else ""))
+        if selected >= 0 or digit:
+            buttons.append(("🔵" if i == selected else str(digit or "·"), "-"))
+        else:
+            buttons.append(("+", f"s{i}"))
+    rows = rows_of(buttons, 4)
+    if selected >= 0:
+        rows.extend(
+            [
+                [(str(value), f"d{selected}x{value}") for value in range(1, 5)],
+                [("Отменить выбор", "cancel")],
+            ]
+        )
+        prompt = "Поставьте цифру в синюю клетку"
+    else:
+        prompt = "Выберите свободную клетку"
+    a, b = state["scores"]
+    lines = [f"① {a}    ② {b}     Осталось · {state['board'].count(0)}"]
+    if state["last"]:
+        lines.append(state["last"])
+    return screen(state, 4, cells, rows, prompt, lines)
+
+
+def _play(state: State, player: int, action: str) -> None:
+    check_turn(state, player, action)
+    board, pos = state["board"], state["selected"]
+    if pos < 0:
+        choices = {f"s{i}": i for i, n in enumerate(board) if not n}
+        if action not in choices:
+            raise Invalid("Нажмите на свободную клетку.")
+        state["selected"] = choices[action]
+        return
+    if action == "cancel":
+        state["selected"] = -1
+        return
+    guesses = {f"d{pos}x{digit}": digit for digit in range(1, 5)}
+    if action not in guesses:
+        raise Invalid("Выберите цифру от 1 до 4 для отмеченной клетки.")
+
+    board[pos] = state["solution"][pos]
+    if guesses[action] == board[pos]:
+        row, col = divmod(pos, 4)
+        corner = (row // 2) * 8 + (col // 2) * 2
+        groups = (board[4 * row : 4 * row + 4], board[col::4], [board[corner + j] for j in (0, 1, 4, 5)])
+        points = 1 + sum(all(group) for group in groups)
+        state["last"] = f"{SIDES[player]} Верно · +{points}"
+    else:
+        points = -1
+        state["last"] = f"{SIDES[player]} Ошибка · −1    Верная цифра · {board[pos]}"
+    state["scores"][player] += points
+    state.update(turn=1 - player, selected=-1)
+    if 0 not in board:
+        state.update(result=by_score(*state["scores"]), reason="Поле заполнено")
+
+
+SUDOKU = Game(
+    "sudoku",
+    "Мини-судоку",
+    "🧩",
+    "board",
+    "Расставьте цифры 1–4 и получите бонусы за завершённые группы.",
+    "В каждой строке, столбце и блоке 2×2 нужны цифры 1–4 без повторов. По очереди выбирайте "
+    "пустую клетку, затем цифру. Верный ответ даёт 1 очко и ещё по 1 за каждую завершённую строку, "
+    "столбец и блок. За ошибку теряете 1 очко, верная цифра открывается без бонусов. Когда поле "
+    "заполнится, побеждает игрок с большим счётом. При равенстве ничья.",
+    _new,
+    _view,
+    _play,
+)
