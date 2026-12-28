@@ -72,7 +72,7 @@ def keyboard(cells: list[str], size: int, legal: Iterable[int]) -> Rows:
     available = set(legal)
     return [
         [
-            (address(i, size), f"c{i}") if i in available else (cells[i] or "·", "-")
+            (cells[i] or "·", f"c{i}") if i in available else (cells[i] or "\u2800", "-")
             for i in range(start, start + size)
         ]
         for start in range(0, len(cells), size)

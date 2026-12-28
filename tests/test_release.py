@@ -1,0 +1,227 @@
+"""Release paths through the real controller and a throwaway database. No network calls."""
+
+import asyncio
+from types import SimpleNamespace as NS
+from unittest.mock import AsyncMock
+
+import pytest
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
+from aiogram.methods import SendMessage
+from aiogram.types import Update
+
+from app import admin, audience, broadcast, db, personal, service, ui
+from app import locales as loc
+from app.catalog import ALL, search
+from app.model import Invalid
+from app.telegram import Runtime
+
+
+def user(uid, lang="ru"):
+    return {"id": uid, "is_bot": False, "first_name": "Li & <A>", "language_code": lang}
+
+
+def event(seq, uid, kind, value, lang="ru", mid=88):
+    who = user(uid, lang)
+    msg = {"from": who, "chat": {"type": "private", "id": uid}, "date": 1, "message_id": mid}
+    part = {
+        "message": msg | {"text": value},
+        "inline_query": {"id": "q", "from": who, "query": value, "offset": ""},
+        "callback_query": {
+            "id": str(seq),
+            "from": who,
+            "message": msg,
+            "data": value,
+            "chat_instance": "inst",
+        },
+    }[kind]
+    return Update.model_validate({"update_id": seq, kind: part})
+
+
+@pytest.fixture
+def app(sql, monkeypatch):
+    monkeypatch.setenv("BOT_ADMIN_IDS", "100, 200,300")
+    bot = AsyncMock()
+    bot.send_photo.return_value = NS(message_id=88, photo=[])
+    bot.edit_message_media.return_value = True
+    rt = Runtime(bot, sql, "https://example.invalid")
+    rt.username = "bot"
+    return rt
+
+
+async def panel(app, uid):
+    await app.screen(f"p:{uid}")
+    return app.bot.edit_message_media.await_args.kwargs["media"].caption
+
+
+async def test_auto_and_selected_language(app, sql):
+    await app.act(event(1, 3, "message", "/settings", "zh-Hans"))
+    await app.screen("p:3")
+    assert "设置" in app.bot.send_photo.await_args.kwargs["caption"]
+    await app.act(event(2, 3, "callback_query", "p:lang.en", "zh"))
+    assert "Settings" in await panel(app, 3)
+    await app.act(event(3, 3, "callback_query", "p:news.on", "zh"))
+    assert await sql.fetchval("SELECT news FROM profiles WHERE uid=3")
+    await app.act(event(4, 3, "callback_query", "p:home", "zh"))
+    assert "games for two" in await panel(app, 3)
+    await app.act(event(5, 3, "callback_query", "news:stop", mid=388))
+    assert not await sql.fetchval("SELECT news FROM profiles WHERE uid=3")
+    await app.act(event(6, 3, "callback_query", "p:news.on"))
+    assert not await sql.fetchval("SELECT news FROM profiles WHERE uid=3")
+    await app.act(event(7, 3, "message", "/profile"))
+    assert "My results" in await panel(app, 3)
+
+
+async def test_personal_language_and_pinned_board(app, sql):
+    await app.act(event(1, 3, "inline_query", "fleet", "en-GB"))
+    results = app.bot.answer_inline_query.await_args.args[1]
+    assert "Join" in str(results[0].reply_markup)
+    assert "&lt;A&gt;" in results[0].input_message_content.message_text
+    assert await sql.fetchval("SELECT count(*) FROM profiles") == 0
+    cb = event(2, 4, "callback_query", results[0].id, "zh")
+    update = cb.model_copy(
+        update={
+            "callback_query": cb.callback_query.model_copy(
+                update={"message": None, "inline_message_id": "inline"}
+            )
+        }
+    )
+    await app.act(update)
+    room = await db.game_by_id(sql, service.slot("inline"))
+    assert room["locale"] == "en"
+    await app.screen("m:" + room["id"])
+    assert "Next up" in app.bot.edit_message_media.await_args.kwargs["media"].caption
+    await app.act(event(3, 4, "message", "/start match_" + room["id"], "zh"))
+    await app.screen("p:4")
+    assert "对手" in app.bot.send_photo.await_args.kwargs["caption"]
+    assert app.bot.send_photo.await_args.kwargs["protect_content"]
+    assert loc.language() == "ru"
+
+
+async def test_admin_access_and_actions(app, sql):
+    assert all(audience.admin(x) for x in (100, 200, 300))
+    assert not audience.admin(1)
+    await app.act(event(1, 1, "message", "/admin"))
+    await app.screen("p:1")
+    assert "a:home" not in str(app.bot.send_photo.await_args.kwargs["reply_markup"])
+    await app.act(event(2, 1, "callback_query", "a:home"))
+    assert await sql.fetchval("SELECT page FROM profiles WHERE uid=1") == "home"
+    await app.act(event(3, 100, "message", "/admin"))
+    await app.screen("p:100")
+    assert "Активны" in app.bot.send_photo.await_args.kwargs["caption"]
+    await app.act(event(4, 100, "callback_query", "a:find", mid=77))
+    assert await sql.fetchval("SELECT page FROM profiles WHERE uid=100") == "admin.home"
+    await app.act(event(5, 100, "callback_query", "a:find"))
+    await app.act(event(6, 100, "message", "1"))
+    assert "&lt;A&gt;" in await panel(app, 100)
+    await app.act(event(7, 100, "callback_query", "a:apply.1.1"))
+    assert not await sql.fetchval("SELECT blocked FROM bot_users WHERE uid=1")
+    await app.act(event(8, 100, "callback_query", "a:check.1.1"))
+    await app.act(event(9, 100, "callback_query", "a:apply.1.1"))
+    await app.act(event(10, 1, "inline_query", ""))
+    assert app.bot.answer_inline_query.await_args.args[1] == []
+    await app.act(event(11, 100, "callback_query", "a:check.0.1"))
+    await app.act(event(12, 100, "callback_query", "a:apply.0.1"))
+    assert not await sql.fetchval("SELECT blocked FROM bot_users WHERE uid=1")
+    assert await sql.fetchval("SELECT count(*) FROM moderation") == 2
+    bad = event(13, 100, "callback_query", "a:new").callback_query.model_copy(update={"message": None})
+    with pytest.raises(Invalid):
+        await admin.handle(sql, bad, "new")
+
+
+async def members(sql):
+    await sql.execute("""INSERT INTO bot_users(uid,name,telegram_lang) VALUES
+    (1,'A','en'),(2,'B','zh'),(3,'C','en'),(4,'D','en'),(5,'E','en'),(6,'F','en');
+    INSERT INTO profiles(uid,name,news,can_message) VALUES (1,'A',true,true),(2,'B',true,true),
+      (3,'C',false,true),(4,'D',true,false),(5,'E',true,true);
+    UPDATE bot_users SET blocked=true WHERE uid=5""")
+
+
+async def test_preview_confirm_dedupe_and_cancel(sql, app):
+    await members(sql)
+    await app.act(event(1, 100, "message", "/admin"))
+    await app.screen("p:100")
+    await app.act(event(2, 100, "callback_query", "a:new"))
+    await app.act(event(3, 100, "callback_query", "a:write.en"))
+    await app.act(event(4, 100, "message", "<b>hey</b>"))
+    text = await panel(app, 100)
+    assert "English · 1" in text and "&lt;b&gt;" in text
+    code = await sql.fetchval("SELECT id FROM campaigns")
+    assert await broadcast.deliver(sql, app.bot) is None
+    with pytest.raises(Invalid):
+        await broadcast.confirm(sql, 200, code, 0)
+    await app.act(event(5, 100, "callback_query", f"a:send.{code}.60"))
+    await app.act(event(6, 100, "callback_query", f"a:send.{code}.0"))
+    assert "В очереди" in await panel(app, 100)
+    assert await broadcast.deliver(sql, app.bot) is None
+    await app.act(event(7, 100, "callback_query", "a:stop." + code))
+    assert "Остановлена" in await panel(app, 100)
+    assert await sql.fetchval("SELECT status FROM campaign_queue") == "skipped"
+    app.bot.send_message.assert_not_awaited()
+
+
+async def test_consent_and_parallel_workers(sql, app):
+    await members(sql)
+    code = await broadcast.preview(sql, 100, "all", "Demo")
+    await broadcast.confirm(sql, 100, code, 0)
+    await sql.execute("UPDATE profiles SET news=false WHERE uid=1")
+    await asyncio.gather(*(broadcast.deliver(sql, app.bot) for _ in range(4)))
+    await broadcast.settle(sql)
+    app.bot.send_message.assert_awaited_once()
+    assert app.bot.send_message.await_args.args == (2, "Demo")
+    assert "退订" in str(app.bot.send_message.await_args.kwargs["reply_markup"])
+    assert await sql.fetchval("SELECT status FROM campaigns") == "done"
+    assert await sql.fetchval("SELECT status FROM campaign_queue WHERE uid=1") == "skipped"
+
+
+@pytest.mark.parametrize(
+    "exc,status",
+    [
+        (TelegramRetryAfter(SendMessage(chat_id=1, text="x"), "slow", 2), "ready"),
+        (TelegramForbiddenError(SendMessage(chat_id=1, text="x"), "blocked"), "failed"),
+        (TimeoutError(), "unknown"),
+    ],
+)
+async def test_uncertain_send_is_not_replayed(sql, app, exc, status):
+    await members(sql)
+    code = await broadcast.preview(sql, 100, "en", "Demo")
+    await broadcast.confirm(sql, 100, code, 0)
+    app.bot.send_message.side_effect = exc
+    await broadcast.deliver(sql, app.bot)
+    assert await broadcast.deliver(sql, app.bot) is None
+    assert await sql.fetchval("SELECT status FROM campaign_queue") == status
+    if status == "failed":
+        assert not await sql.fetchval("SELECT news FROM profiles WHERE uid=1")
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_whole_catalog_and_cards(lang):
+    with loc.using(lang):
+        assert len(loc.games()) == len(ALL) == 45
+        for g in ALL:
+            assert g in search(loc.title(g))
+            assert loc.rules(g) and loc.summary(g) and loc.example(g.key)
+            state = service.new_round(g, 10)
+            m = {
+                "id": "abcdefghijkl",
+                "version": 1,
+                "game": g.key,
+                "state": state,
+                "names": ["Blue", "Blue"],
+                "users": [10, 11],
+                "inline_id": "card",
+                "replay": None,
+            }
+            board = ui.match_screen(m, "Test")
+            cards = [personal.screen(m, uid) for uid in (10, 11)]
+            for p in (board, *cards):
+                assert p.image.startswith(b"\xff\xd8")
+                assert len(p.text.encode("utf-16-le")) <= 2048
+                assert all(
+                    len((b.callback_data or "").encode()) <= 64
+                    for row in p.keyboard.inline_keyboard
+                    for b in row
+                )
+            assert "автор" not in board.text
+            assert [(a) for row in g.view(state).rows for _, a in row] == [
+                a for row in ui.board_view(g, state, personal.Players.of(m)).rows for _, a in row
+            ]

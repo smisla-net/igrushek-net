@@ -41,3 +41,23 @@ class Game:
     # Optional state['turn']=0/1 (UI may display). Engine enforces it. Actions ASCII <=20 bytes.
     # For free text moves: row [('Ввести слово','input')], play(...,'text:'+word).
     # Use plain Cyrillic, digits, common emoji for grid/lines. No Telegram/DB imports.
+
+    @property
+    def cooperative(self):
+        # The word shelf also contains games where the two players win together.
+        return self.category == "coop" or self.key in ("keys", "clues")
+
+
+@dataclass(frozen=True)
+class Record:
+    played: int
+    wins: int
+    draws: int = 0
+
+    @property
+    def losses(self):
+        return self.played - self.wins - self.draws
+
+    @property
+    def rate(self):
+        return round(100 * self.wins / self.played) if self.played else 0

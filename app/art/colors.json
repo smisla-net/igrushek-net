@@ -1,0 +1,34 @@
+{
+  "brand": {
+    "accent": "#ff4522",
+    "ground": "#10100f",
+    "inverse": "#fff9ef"
+  },
+  "light": {
+    "paper": "#fcfbf7",
+    "ink": "#111110",
+    "dim": "#534f4b",
+    "tint": "#f0eee8",
+    "line": "#d5d3cd",
+    "red": "#ff4421",
+    "red-copy": "#c52f12",
+    "button": "#121211",
+    "label": "#ffffff"
+  },
+  "dark": {
+    "paper": "#141414",
+    "ink": "#faf8f1",
+    "dim": "#c6c3bc",
+    "tint": "#242423",
+    "line": "#41413e",
+    "red": "#ff5634",
+    "red-copy": "#ff7657",
+    "button": "#faf8f1",
+    "label": "#141414"
+  },
+  "print": {
+    "paper": "#fff8e9",
+    "ink": "#171511",
+    "cutout": "#fffaea"
+  }
+}

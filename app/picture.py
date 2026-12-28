@@ -1,331 +1,637 @@
-"""JPEG renderer. A private view is rendered separately for a direct Telegram upload."""
+"""Telegram menu, results and public or private in-game card rendering."""
 
-import math
 from functools import lru_cache
-from io import BytesIO
 from pathlib import Path
 
-import emoji
-from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw
 
+from app.brand import (
+    ACCENT,
+    DARK,
+    ICONS,
+    INK,
+    LIGHT,
+    PAD,
+    PAPER,
+    PRINT,
+    SPAN,
+    H,
+    W,
+    board_jpeg,
+    centre,
+    compact_jpeg,
+    display,
+    fit_name,
+    font,
+    game_icon,
+    illustration,
+    jpeg,
+    mark,
+    paste_icon,
+    pose,
+    text,
+    underline,
+    variant,
+    wordmark,
+)
+from app.field_art import SIGNALS, paint_cell
+from app.locales import t, tr
 from app.model import View
+from app.rendering import artwork
 
-W = 960
-BRIGHT = "#ffffff"
-PALE = "#d5d9ff"
-MINT = "#54f5db"
-GOLD = "#ffcf50"
-CORAL = "#ff9568"
-THEMES = {"board": "#4026a5", "duel": "#832457", "coop": "#006c79", "word": "#284997", "solo": "#54409b"}
 CATS = {"board": "На доске", "duel": "Дуэли", "coop": "Вместе", "word": "Слова", "solo": "Головоломки"}
-FONTS = Path("/usr/share/fonts/truetype")
-DUO = Path(__file__).parent / "art/duo.png"
+# Edition is fixed at the edge of the app. Each row is a set of related
+# gestures, not a random draw from all poses (e.g. no trophy for a loser).
+COLLECTIONS = {
+    "board": ("light", ("playpad", "inspect", "spin", "desk")),
+    "duel": ("dark", ("playpad", "run", "toss", "wink")),
+    "coop": ("light", ("listen", "flight", "magic", "phone")),
+    "word": ("dark", ("shush", "bot", "listen", "magic")),
+    "solo": ("print", ("magic", "toss", "playpad", "desk")),
+}
+COVERS = {
+    "Во что сыграем?": ("light", ("playpad", "toss", "run", "magic")),
+    "Все игры": ("dark", ("spin", "walk", "playpad", "toss")),
+    "На доске": ("light", ("knight", "playpad", "toss", "desk")),
+    "Дуэли": COLLECTIONS["duel"],
+    "Вместе": COLLECTIONS["coop"],
+    "Слова": COLLECTIONS["word"],
+    "Любимые": ("red", ("love", "present", "heartfelt", "wink")),
+    "Поиск": ("print", ("inspect", "desk", "magic", "bot")),
+    "Как играть": ("light", ("shout", "desk", "ok", "listen")),
+    "Мои партии": ("dark", ("playpad", "knight", "run", "phone")),
+    "Мой зверёк": ("light", ("heartfelt", "present", "wink", "magic")),
+    "Мои результаты": ("dark", ("victory", "desk", "spin", "playpad")),
+    "Встречи": ("light", ("phone", "walk", "listen", "bot")),
+    "Последние партии": ("dark", ("desk", "knight", "spin", "toss")),
+    "По играм": ("light", ("wink", "knight", "playpad", "toss")),
+}
+FEATURED = {
+    "radio": ("dark", ("phone", "shout", "listen", "shush")),
+    "wave": ("light", ("listen", "shush", "bot", "phone")),
+    "bluff": ("print", ("toss", "shush", "wink", "playpad")),
+    "cipher": ("dark", ("shush", "desk", "magic", "listen")),
+    "courier": ("red", ("run", "sent", "present", "flight")),
+    "chess": ("print", ("knight", "desk", "playpad", "spin")),
+    "fleet": ("light", ("phone", "inspect", "playpad", "shush")),
+    "mines": ("print", ("inspect", "fix", "playpad", "run")),
+    "dig": ("light", ("inspect", "magic", "ok", "present")),
+    "pipes": ("red", ("fix", "inspect", "desk", "ok")),
+    "keys": ("dark", ("shush", "inspect", "listen", "phone")),
+    "clues": ("print", ("inspect", "listen", "shush", "shout")),
+    "fake": ("light", ("shout", "shush", "inspect", "sent")),
+    "snake": ("red", ("run", "playpad", "magic", "wink")),
+}
+PAPERS = ("light", "dark", "red", "print")
 
 
-@lru_cache(160)
-def font(size, face="Black"):
-    if face == "Emoji":
-        return ImageFont.truetype(str(FONTS / "noto/NotoColorEmoji.ttf"), 109)
-    if face == "Symbols":
-        return ImageFont.truetype(str(FONTS / "dejavu/DejaVuSans.ttf"), size)
-    return ImageFont.truetype(str(FONTS / f"lato/Lato-{face}.ttf"), size)
+def _headline(title, width):
+    if title == t("Во что сыграем?"):
+        return [t("Во что"), t("сыграем?")]
+    if len(title) > 5 and all("\u3400" <= c <= "\u9fff" for c in title):
+        mid = (len(title) + 1) // 2
+        return [title[:mid], title[mid:]]
+    if font(75).getlength(title) <= width:
+        return [title]
+    # Break at words (or an existing hyphen), never in the middle of a name.
+    candidates = [
+        (title[: i + 1].rstrip(), title[i + 1 :].lstrip()) for i, c in enumerate(title[:-1]) if c in " -"
+    ]
+    if not candidates:
+        return [title]
+    return min(candidates, key=lambda lines: max(font(70).getlength(s) for s in lines))
 
 
-def _mark(symbol: str, size: int) -> Image.Image:
-    """Draw a rounded playing piece in the corresponding player's accent."""
-    edge = size * 3
-    src = Image.new("RGBA", (edge, edge))
-    draw = ImageDraw.Draw(src)
-    layers = ("#167d86", MINT) if symbol == "❌" else ("#b24235", CORAL)
-    for dy, color in ((edge // 19, layers[0]), (0, layers[1])):
-        width = max(2, round(edge * 0.174))
-        if symbol == "⭕":
-            m = edge // 25
-            draw.ellipse((m, dy, edge - m, edge - 2 * m + dy), outline=color, width=width)
-        else:
-            radius = width // 2
-            lo, hi = int(edge * 0.176), int(edge * 0.824)
-            for a, b in ((lo, hi), (hi, lo)):
-                y0, y1 = lo - edge // 31 + dy, hi - edge // 31 + dy
-                draw.line((a, y0, b, y1), fill=color, width=width)
-                for x, y in ((a, y0), (b, y1)):
-                    draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=color)
-    return src.resize((size, size), Image.Resampling.LANCZOS)
-
-
-@lru_cache(160)
-def sticker(s, size):
-    if s in ("❌", "⭕"):
-        return _mark(s, size)
-    src = Image.new("RGBA", (152, 142))
-    ImageDraw.Draw(src).text((76, 70), s, font=font(109, "Emoji"), anchor="mm", embedded_color=True)
-    box = src.getbbox()
-    if box:
-        src = src.crop(box)
-    src.thumbnail((size, size), Image.Resampling.LANCZOS)
-    return src
-
-
-def paste_icon(im, s, x, y, size):
-    pic = sticker(s, int(size))
-    im.paste(pic, (int(x - pic.width / 2), int(y - pic.height / 2)), pic)
-
-
-def text(im, s, x, y, size, fill=BRIGHT, width=W - 64, align="l", face="Black"):
-    s = str(s).replace("\n", " ").strip()[:125]
-    if not s:
-        return
-    runs = []
-
-    def normal(part):
-        if part:
-            sym = any(ord(c) > 0x21FF and c not in "…—" for c in part)
-            runs.append((part, "Symbols" if sym else face))
-
-    pos = 0
-    for e in emoji.emoji_list(s):
-        normal(s[pos : e["match_start"]])
-        runs.append((e["emoji"], "Emoji"))
-        pos = e["match_end"]
-    normal(s[pos:])
-
-    def advance(run):
-        return size * 1.08 if run[1] == "Emoji" else font(size, run[1]).getlength(run[0])
-
-    length = sum(map(advance, runs))
-    if length > width:
-        size = max(8, int(size * width / length))
-        length = sum(map(advance, runs))
-    if align == "m":
-        x -= length / 2
-    if align == "r":
-        x -= length
-    d = ImageDraw.Draw(im)
-    for part, style in runs:
-        if style == "Emoji":
-            paste_icon(im, part, x + size * 0.54, y, size)
-        else:
-            d.text((round(x), round(y)), part, font=font(size, style), fill=fill, anchor="lm")
-        x += advance((part, style))
-
-
-@lru_cache(12)
-def background(h, tint, mascot=False):
-    # Work on a small radial gradient, then enlarge once per layout.
-    img = Image.new("RGB", (96, h // 10))
-    a = ImageColor.getrgb(tint)
-    pixels = []
-    for y in range(img.height):
-        for x in range(96):
-            k = max(0, 1 - math.hypot((x - 10) / 91, (y - 6) / max(img.height, 54))) ** 1.5
-            pixels.append(tuple(round(c * (1 - k) + v * k) for c, v in zip((20, 16, 62), a)))
-    img.putdata(pixels)
-    im = img.resize((W, h), Image.Resampling.BICUBIC)
-    d = ImageDraw.Draw(im, "RGBA")
-    for x in range(22, W, 34):
-        for y in range(25, h, 34):
-            alpha = round(16 * max(0, min(1, (492 - x) / 75))) if mascot else 16
-            if alpha:
-                d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(255, 255, 255, alpha))
-    return im
-
-
-@lru_cache(1)
-def duo():
-    with Image.open(DUO) as source:
-        return ImageOps.fit(source.convert("RGB"), (468, 468), method=Image.Resampling.LANCZOS)
-
-
-def jpeg(im):
-    dest = BytesIO()
-    im.save(dest, format="JPEG", quality=91, subsampling=0)
-    return dest.getvalue()
-
-
-def label(im, x, y, caption, color=MINT, width=190):
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((x, y - 24, x + width, y + 24), 24, color)
-    text(im, caption, x + width / 2, y, 24, "#191449", width - 26, "m")
-
-
-def star(d, x, y, k, color):
-    d.polygon(
-        [
-            (x - k, y),
-            (x - k // 5, y - k // 5),
-            (x, y - k),
-            (x + k // 5, y - k // 5),
-            (x + k, y),
-            (x + k // 5, y + k // 5),
-            (x, y + k),
-            (x - k // 5, y + k // 5),
-        ],
-        fill=color,
+@artwork
+def cover(title, subtitle="", icon="", theme="board", *, game_key=""):
+    mode, cast = next(
+        (style for key, style in COVERS.items() if t(key) == title),
+        FEATURED.get(game_key, COLLECTIONS.get(theme, COLLECTIONS["duel"])),
     )
+    if subtitle == t("Ждём второго игрока"):
+        mode, cast = "light", ("sent", "shout", "flight", "phone")
+    elif subtitle == t("Тренировка"):
+        mode, cast = "dark", ("bot", "desk", "playpad", "run")
+    elif icon == "🏆":
+        mode, cast = "dark", ("victory", "playpad", "shout", "run")
+    elif title == tr("Настройки", "Settings", "设置"):
+        mode, cast = "light", ("fix", "desk", "ok", "inspect")
+    offset = PAPERS.index(mode)
+    mode = PAPERS[(offset + variant.get()) % len(PAPERS)]
+    return _cover(title, subtitle, game_key, mode, pose(*cast))
 
 
-@lru_cache(92)
-def cover(title, subtitle="", icon="", theme="board", tag="ИГРУШЕК.НЕТ"):
-    im = background(448, THEMES.get(theme, THEMES["board"]), mascot=not icon).copy()
-    d = ImageDraw.Draw(im, "RGBA")
-    if not icon:
-        # A vignette blends the illustrated mascots into the menu.
-        alpha = Image.new("L", (468, 1))
-        alpha.putdata([round(min(1, i / 42) ** 0.7 * 255) for i in range(468)])
-        im.paste(duo(), (492, -10), alpha.resize((468, 468)))
-        tw = 418
-    else:
-        for radius, alpha in ((202, 18), (167, 25), (136, 32)):
-            d.ellipse(
-                (748 - radius, 224 - radius, 748 + radius, 224 + radius), fill=(187, 169, 255, alpha)
-            )
-        paste_icon(im, icon, 748, 224, 235)
-        star(d, 605, 103, 18, MINT)
-        star(d, 885, 331, 23, GOLD)
-        star(d, 885, 105, 12, BRIGHT)
-        tw = 500
-    label(im, 48, 77, tag, width=244)
-    words = title.split()
-    if len(words) > 1 and font(74).getlength(title) > tw:
-        pos = min(
-            range(1, len(words)), key=lambda i: max(len(" ".join(words[:i])), len(" ".join(words[i:])))
+@lru_cache(128)
+def _cover(title, subtitle, game_key, mode, art):
+    red, dark = mode == "red", mode == "dark"
+    palette = DARK if dark else LIGHT
+    paper = PRINT if mode == "print" else palette
+    ink = paper["ink"]
+    im = Image.new("RGB", (W, H), LIGHT["red"] if red else paper["paper"])
+    wordmark(im, dark=dark, red=red)
+    wide = art in {"spin", "flight", "desk"}
+    # Keep at least 24 px between the longest title and the cutout at 960 px.
+    width = 382 if wide else 427
+    cx = 682 if wide else 704
+    if mode == "print":
+        centre(im, _halftone(), cx, H / 2)
+    pic = illustration(art, 378 if wide else 334, 346, dark or red)
+    centre(im, pic, cx, H / 2)
+    lines = _headline(title, width)
+    last = display(
+        im,
+        lines,
+        PAD - 2,
+        208,
+        width,
+        92 if len(lines) == 2 else 88,
+        ink,
+        ink if red or not dark else palette["red"],
+    )
+    if len(lines) == 1 or title == t("Во что сыграем?"):
+        length = min(192, last * 0.72)
+        underline(
+            im,
+            PAD + last - length - 3,
+            (320 if "\u3400" <= title[0] <= "\u9fff" else 299) if len(lines) > 1 else 266,
+            length,
+            ink if red else palette["red"],
         )
-        lines = [" ".join(words[:pos]), " ".join(words[pos:])]
-    else:
-        lines = [title]
-    for i, line in enumerate(lines):
-        text(im, line, 47, 214 + (i - (len(lines) - 1) / 2) * 84, 78, BRIGHT if not i else GOLD, tw)
-    text(im, subtitle, 49, 363, 34, PALE, tw, face="Bold")
+    has_icon = game_key in ICONS
+    if has_icon:
+        game_icon(im, game_key, PAD + 20, 361, 42, palette["red"] if not red else ink)
+    dx = 54 if has_icon else 0
+    text(im, subtitle, PAD + dx, 360, 34, ink, width - dx, face="Text")
     return jpeg(im)
 
 
+@lru_cache(1)
+def _halftone():
+    """A small field of print dots behind the character on warm paper."""
+    im = Image.new("RGBA", (320, 320))
+    dots = ImageDraw.Draw(im)
+    for y in range(4, 320, 10):
+        for x in range(4 + (y // 10 % 2) * 5, 320, 10):
+            if (x - 160) ** 2 + (y - 160) ** 2 < 156**2:
+                dots.ellipse((x - 1, y - 1, x + 2, y + 2), ACCENT)
+    return im
+
+
+@artwork
 @lru_cache(80)
-def thumb(icon):
-    im = background(448, THEMES["board"]).crop((0, 0, 448, 448))
-    paste_icon(im, icon, 224, 224, 130)
-    return jpeg(im.resize((160, 160), Image.Resampling.LANCZOS))
+def thumb(key):
+    if key in {"series", "party"}:
+        im = Image.new("RGB", (256, 256), PAPER if key == "series" else ACCENT)
+        centre(im, illustration("flight" if key == "series" else "spin", 234, 222), 128, 128)
+        return jpeg(im)
+    if key not in ICONS:
+        raise KeyError(key)
+    return (Path(__file__).parent / "art" / "covers" / f"{key}.jpg").read_bytes()
 
 
-def paint_cell(im, d, token, x, y, k, light, theme):
-    shade = (
-        ("#544898" if light else "#392c77") if theme == "board" else ("#36547c" if light else "#223f69")
+@artwork
+def chart(title, record):
+    im = Image.new("RGB", (W, H), PAPER)
+    d = ImageDraw.Draw(im)
+    wordmark(im)
+    # A player name may contain emoji, so keep the multi-script text path.
+    text(im, title, PAD, 155, 56, INK, 477)
+    text(im, t("Всего партий  ·  {}", record.played), PAD, 221, 34, LIGHT["dim"], 457, face="Text")
+    d.line((PAD, 260, PAD + 456, 260), fill=LIGHT["line"], width=2)
+    metrics = (
+        (t("Победы"), record.wins, ACCENT, PAD),
+        (t("Поражения"), record.losses, INK, PAD + 152),
+        (t("Ничьи"), record.draws, LIGHT["line"], PAD + 360),
     )
-    special = {
-        "🟩": "#139974",
-        "🟦": "#2e77cb",
-        "🟧": "#df7617",
-        "⬛": "#232440",
-        "🟨": "#b87e12",
-        "⬜": "#50517e",
-    }
-    token = str(token).strip()
-    if token in special:
-        shade = special[token]
-        token = ""
-    elif len(token) > 1 and token[0] in special:
-        shade = special[token[0]]
-        token = token[1:]
-    r = max(5, min(k // 6, 21))
-    d.rounded_rectangle((x + 2, y + 3, x + k - 3, y + k - 2), r, "#130e3a")
-    d.rounded_rectangle((x + 2, y + 1, x + k - 3, y + k - 5), r, shade)
-    cx, cy = x + k / 2, y + k / 2 - 2
-    if token and token[0] in "♔♕♖♗♘♙♚♛♜♝♞♟":
-        u = ord(token[0]) - ord("♔")
-        d.text(
-            (cx, cy),
-            chr(ord("♚") + u % 6),
-            font=font(int(k * 0.86), "Symbols"),
-            anchor="mm",
-            fill="#fff7dc" if u < 6 else "#100c26",
-            stroke_width=1,
-            stroke_fill="#ddd4ff" if u >= 6 else "#150d30",
-        )
-    elif emoji.is_emoji(token):
-        paste_icon(im, token, cx, cy, k * 0.68)
-    elif token:
+    arc = (583, 78, 874, 369)
+    start = -90
+    for label, value, color, x in metrics:
+        text(im, str(value), x, 306, 49, INK, 121)
+        d.ellipse((x, 353, x + 14, 367), fill=color)
+        text(im, label, x + 22, 359, 26, INK, 175, face="Text")
+        if value:
+            end = start + 360 * value / record.played
+            d.arc(arc, start, end, fill=color, width=22)
+            start = end
+    centre(im, mark(46), 729, 148)
+    text(im, f"{record.rate}%", 729, 218, 68, INK, 214, "m")
+    text(im, t("побед"), 729, 277, 33, LIGHT["dim"], 168, "m", face="Bold")
+    return jpeg(im)
+
+
+def _role(i, turn, result, ready, viewer, private):
+    if private:
+        return t("Ваш флот") if turn == i else t("Соперник")
+    if result is not None:
+        if result in (3, i):
+            return t("Победа")
+        return {2: t("Ничья"), 4: t("Игра окончена")}.get(result, t("Поражение"))
+    if ready:
+        if ready[i]:
+            return t("Выбор принят")
+        if i == viewer:
+            return t("Твой выбор")
+        return t("Ждём выбора") if ready[1 - i] else t("Выбирает")
+    if i != turn:
+        return t("Ждёт хода")
+    return t("Твой ход") if i == viewer else t("Сейчас ходит")
+
+
+@lru_cache(80)
+def _role_tag(role, active, width):
+    # Only fixed status labels. Names and player text are drawn separately.
+    im = Image.new("RGB", (width, 46), INK if active else LIGHT["tint"])
+    text(im, role, 0, 22, 30, PAPER if active else LIGHT["dim"], width, face="Bold" if active else "Text")
+    return im
+
+
+def _players(im, names, top, turn, result, ready, icons, viewer, private, *, compact=False):
+    d = ImageDraw.Draw(im)
+    width = (SPAN - 16) // 2
+    for i, name in enumerate(names):
+        x = PAD + (width + 16) * i
+        active = result in (i, 3) if result is not None else (i == turn or bool(ready and not ready[i]))
+        d.rounded_rectangle((x, top, x + width, top + 106), 22, INK if active else LIGHT["tint"])
+        paste_icon(im, icons[i], x + 54, top + 53, 68)
+        available = width - 116
         text(
             im,
-            token,
-            cx,
-            cy,
-            min(112, int(k * 0.62)),
-            GOLD if token in ("①", "②", "•") else BRIGHT,
-            k * 0.86,
+            fit_name(name, available, compact=compact),
+            x + 102,
+            top + 31,
+            37,
+            PAPER if active else INK,
+            available,
+            face="Bold",
+            compact=compact,
+        )
+        role = _role(i, turn, result, ready, viewer, private)
+        if active:
+            d.ellipse((x + 103, top + 68, x + 117, top + 82), ACCENT)
+        dx = 126 if active else 102
+        im.paste(_role_tag(role, active, width - dx - 12), (x + dx, top + 52))
+
+
+@lru_cache(1)
+def _footer():
+    im = Image.new("RGB", (W, 44), PAPER)
+    _signature(im, 22)
+    return im
+
+
+def _signature(im, y):
+    d = ImageDraw.Draw(im)
+    for left, right in ((PAD, 354), (606, W - PAD)):
+        d.line((left, y, right, y), fill=LIGHT["line"], width=2)
+    display(im, ["смысла.нет"], 388, y, 184, 30, LIGHT["dim"])
+
+
+def _cipher(im, grid, y, complete):
+    """Public guesses only. A draft has its own area, separate from the two counts."""
+    d = ImageDraw.Draw(im)
+    if not complete:
+        draft = grid[-1]
+        grid = grid[:-1]
+        d.rounded_rectangle((PAD, y, W - PAD, y + 116), 22, LIGHT["tint"])
+        paste_icon(im, draft[0], PAD + 56, y + 58, 54)
+        text(im, t("Ввод"), PAD + 101, y + 57, 36, INK, 105, face="Bold")
+        for col, digit in enumerate(draft[1:4]):
+            left = 316 + 98 * col
+            d.rounded_rectangle((left, y + 15, left + 86, y + 101), 14, PAPER)
+            if digit.strip():
+                text(im, digit, left + 43, y + 57, 56, INK, 68, "m")
+            else:
+                d.line((left + 23, y + 72, left + 63, y + 72), fill=LIGHT["line"], width=5)
+        n = sum(not digit.strip() for digit in draft[1:4])
+        hint = {3: t("Введи 3 цифры"), 2: t("Ещё 2 цифры"), 1: t("Ещё 1 цифру")}[n]
+        text(im, hint, 737, y + 57, 32, INK, 235, "m", face="Bold")
+        y += 138
+    if not grid and complete:
+        text(im, t("Нет завершённых попыток"), W // 2, y + 54, 38, LIGHT["dim"], SPAN, "m", face="Bold")
+        return
+    if not grid:
+        text(im, t("Цифры от 1 до 6, без повторов"), W // 2, y + 30, 38, INK, SPAN, "m", face="Bold")
+        text(
+            im, t("Третье нажатие проверит код"), W // 2, y + 80, 33, LIGHT["dim"], SPAN, "m", face="Text"
+        )
+        return
+    for x, width, label in (
+        (144, 115, t("Игрок")),
+        (322, 198, t("Попытка")),
+        (536, 196, t("На месте")),
+        (760, 222, t("Не на месте")),
+    ):
+        text(im, label, x, y + 26, 32, LIGHT["dim"], width, "m", face="Bold")
+    y += 58
+    for row in grid:
+        d.rounded_rectangle((PAD, y, 419, y + 76), 16, LIGHT["tint"])
+        paste_icon(im, row[0], 144, y + 38, 49)
+        text(im, " ".join(row[1:4]), 322, y + 37, 46, INK, 183, "m")
+        for x, w, token in ((536, 103, row[5]), (760, 116, row[6])):
+            d.rounded_rectangle((x - w, y, x + w, y + 76), 16, SIGNALS[token[0]])
+            count = int(token[1:])
+            unit = (t("цифр"), t("цифра"), t("цифры"), t("цифры"))[count]
+            text(im, f"{count} {unit}", x, y + 37, 37, INK, w * 2 - 20, "m", face="Bold")
+        y += 84
+
+
+def _boxes(im, grid, k, top):
+    """Draw the nine squares on one lattice. Posts cover the ends of the lines."""
+    d = ImageDraw.Draw(im)
+    posts = []
+    for row, values in enumerate(grid):
+        for col, token in enumerate(values):
+            x, y = W // 2 + (col - 3) * k, top + k // 2 + row * k
+            if row % 2 and col % 2:
+                r = k - 14
+                d.rounded_rectangle((x - r, y - r, x + r, y + r), 18, LIGHT["tint"])
+                if token:
+                    paste_icon(im, token, x, y, k * 1.04)
+            elif token == "•":
+                posts.append((x, y))
+            elif token == "+":
+                d.line((x - 14, y, x + 14, y), fill=LIGHT["dim"], width=6)
+                d.line((x, y - 14, x, y + 14), fill=LIGHT["dim"], width=6)
+            elif token == "━":
+                d.line((x - k, y, x + k, y), fill=INK, width=12)
+            elif token == "┃":
+                d.line((x, y - k, x, y + k), fill=INK, width=12)
+    for x, y in posts:
+        d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=ACCENT)
+
+
+@lru_cache(144)
+def _plain_cell(token, size, shade, chess):
+    tile = Image.new("RGB", (size, size), PAPER)
+    paint_cell(tile, ImageDraw.Draw(tile), token, 0, 0, size, shade, chess)
+    return tile
+
+
+@lru_cache(56)
+def _axis(label):
+    im = Image.new("RGB", (42, 42), PAPER)
+    text(im, label, 21, 21, 32, LIGHT["dim"], 42, "m", face="Bold")
+    return im
+
+
+def _grid(im, view, k, cols, top, *, pipes=False):
+    d = ImageDraw.Draw(im)
+    x0 = (W - cols * k) // 2 + (20 if view.coords else 0)
+    if view.coords:
+        chess = view.coords == "chess"
+        alphabet = "abcdefgh" if chess else "АБВГДЕЖЗ"
+        for i, c in enumerate(alphabet[:cols]):
+            im.paste(_axis(c), (round(x0 + (i + 0.5) * k) - 21, top - 47))
+        for i in range(len(view.grid)):
+            number = len(view.grid) - i if chess else i + 1
+            im.paste(_axis(str(number)), (x0 - 49, round(top + (i + 0.5) * k) - 21))
+    for row, values in enumerate(view.grid):
+        for col, token in enumerate(values):
+            if not pipes and token in ("", "·", "•", "1", "2", "3", "4", "5", "6", "7", "8"):
+                tile = _plain_cell(token, k, (row + col) % 2, view.coords == "chess")
+                im.paste(tile, (x0 + col * k, top + row * k))
+                continue
+            paint_cell(
+                im,
+                d,
+                token,
+                x0 + col * k,
+                top + row * k,
+                k,
+                (row + col) % 2,
+                view.coords == "chess",
+                pipes=pipes,
+            )
+
+
+def _words(im, pair, top):
+    d = ImageDraw.Draw(im)
+    for i, word in enumerate(pair):
+        x = PAD + 418 * i
+        d.rounded_rectangle((x, top, x + 374, top + 156), 27, INK if i else LIGHT["red"])
+        text(im, word, x + 187, top + 77, 50, PAPER if i else INK, 350, "m")
+    d.ellipse((444, top + 42, 516, top + 114), fill=PAPER)
+    centre(im, mark(57), 480, top + 78)
+
+
+@lru_cache(16)
+def _board_title(title, tag, attempt):
+    im = Image.new("RGB", (W, 92), PAPER)
+    centre(im, mark(58), PAD + 29, 42)
+    display(im, [title], PAD + 74, 40, 460 if attempt else 543, 53)
+    text(im, tag, W - PAD, 38, 33, INK, 245 if attempt else 155, "r", face="Bold")
+    underline(im, W - PAD - 103, 66, 103)
+    return im
+
+
+def _board_lines(im, lines, cols, k, top, *, compact=False):
+    for i, line in enumerate(lines):
+        if cols == 7 and line.split() == list("1234567"):
+            for col in range(7):
+                text(
+                    im,
+                    col + 1,
+                    W / 2 + (col - 3) * k,
+                    top + 42 + i * 48,
+                    37,
+                    INK,
+                    k,
+                    "m",
+                    face="Bold",
+                )
+            continue
+        text(
+            im,
+            line,
+            W // 2,
+            top + 42 + i * 48,
+            37 if i == 0 else 34,
+            INK if i == 0 else LIGHT["dim"],
+            SPAN - 6,
             "m",
+            face="Bold" if i == 0 else "Text",
+            compact=compact,
         )
 
 
+@lru_cache(80)
+def _small_axis(label):
+    return _axis(label).reduce(3)
+
+
+@lru_cache(384)
+def _small_symbol(token, k, shade, chess):
+    # Cache only individual built-in symbols, never tile coordinates, names,
+    # entire hands, words or a composite board.
+    return _small_tile(token, k, shade, chess)
+
+
+def _small_tile(token, k, shade, chess):
+    tile = Image.new("RGB", (k, k), PAPER)
+    paint_cell(tile, ImageDraw.Draw(tile), token, 0, 0, k, shade, chess)
+    return tile.reduce(3)
+
+
+@lru_cache(24)
+def _small_title(title, tag, attempt):
+    return _board_title(title, tag, attempt).reduce(3)
+
+
+@lru_cache(1)
+def _small_footer():
+    return _footer().reduce(3)
+
+
+def _compact_grid(height, margin, leading, title_art, players, view, lines, k, cols):
+    im = Image.new("RGB", (W // 3, round(height / 3)), PAPER)
+    im.paste(title_art, (0, round((margin - 12) / 3)))
+    seats = Image.new("RGB", (W, 108), PAPER)
+    names, *details = players
+    _players(seats, names, 0, *details, compact=True)
+    im.paste(seats.reduce(3), (0, round((margin + 89) / 3)))
+    im.paste(_small_footer(), (0, round((height - margin - 45) / 3)))
+    top = margin + leading
+    x0 = (W - cols * k) // 2 + (20 if view.coords else 0)
+    chess = view.coords == "chess"
+    if view.coords:
+        alphabet = "abcdefgh" if chess else "АБВГДЕЖЗ"
+        for i, c in enumerate(alphabet[:cols]):
+            im.paste(_small_axis(c), (round((x0 + (i + 0.5) * k) / 3) - 7, round((top - 47) / 3)))
+        for i in range(len(view.grid)):
+            number = len(view.grid) - i if chess else i + 1
+            im.paste(
+                _small_axis(str(number)), (round((x0 - 49) / 3), round((top + (i + 0.5) * k) / 3) - 7)
+            )
+    xs = [round((x0 + col * k) / 3) for col in range(cols)]
+    for row, values in enumerate(view.grid):
+        y = round((top + row * k) / 3)
+        for col, token in enumerate(values):
+            draw = _small_symbol if token in TILE_SYMBOLS else _small_tile
+            im.paste(draw(token, k, (row + col) % 2, chess), (xs[col], y))
+    if lines:
+        strip = Image.new("RGB", (W, 48 * len(lines) + 24), PAPER)
+        _board_lines(strip, lines, cols, k, 0, compact=True)
+        im.paste(strip.reduce(3), (0, round((top + len(view.grid) * k) / 3)))
+    return compact_jpeg(im)
+
+
+TILE_SYMBOLS = frozenset(
+    (
+        "",
+        "·",
+        "•",
+        "❌",
+        "⭕",
+        "🟡",
+        "🔴",
+        "⚫",
+        "⚪",
+        "💥",
+        "💣",
+        "🌊",
+        "🚢",
+        "⛵",
+        "🚩",
+        "⚓",
+        "🚤",
+        *"↑→↓←",
+        "☠️",
+        "🟦",
+        "🟩",
+        "🟧",
+        "🟨",
+        "⬛",
+        "⬜",
+        *list("123456789♔♕♖♗♘♙♚♛♜♝♞♟"),
+    )
+)
+
+
+@artwork
 def board(
-    title, theme, icon, names, view: View, version, result=None, turn=None, *, private=False, ready=()
+    title,
+    theme,
+    icon,
+    names,
+    view: View,
+    version,
+    result=None,
+    turn=None,
+    *,
+    private=False,
+    ready=(),
+    icons=("🐻", "🦊"),
+    viewer=None,
+    personal=False,
+    cipher=False,
+    attempt=None,
+    compact=False,
 ):
-    grid = view.grid
     lines = [s for s in view.lines if s][:4]
     pair = lines[:2] if icon == "🌊" and len(lines) >= 3 else None
     if pair:
         lines = lines[2:]
-    rows = len(grid)
-    cols = max((len(row) for row in grid), default=0)
-    k = min(206, 764 // max(1, cols), 724 // max(1, rows))
-    if rows < 3:
-        k = min(k, 145)
-    top = 246 if view.coords and cols else 207
-    region = rows * k if cols else 200
-    h = top + region + 47 * len(lines) + 54
-    im = background(h, THEMES.get(theme, THEMES["board"])).copy()
-    d = ImageDraw.Draw(im)
-    paste_icon(im, icon, 69, 63, 68)
-    text(im, title, 121, 63, 53, width=558)
-    tag = "ФИНАЛ" if result is not None else f"ШАГ  {version + 1:02}"
-    if private:
-        tag = "ЛИЧНОЕ"
-    label(im, W - 230, 64, tag, GOLD if result is not None else MINT, 190)
-    for i, name in enumerate(names):
-        left = 38 + 450 * i
-        color = [MINT, CORAL][i]
-        highlight = turn == i if result is None else result in (i, 3)
-        d.rounded_rectangle(
-            (left, 119, left + 434, 180),
-            17,
-            fill="#1c194c",
-            outline=color if highlight else "#645593",
-            width=3 if highlight else 1,
+    rows = len(view.grid)
+    cols = max((len(r) for r in view.grid), default=0)
+    k = min(
+        148 if rows < 3 else 216, (SPAN - (48 if view.coords else 0)) // max(cols, 1), 736 // max(rows, 1)
+    )
+    field_height = rows * k if cols else 156
+    if cipher:
+        lines = []
+        draft = int(attempt is not None)
+        n = rows - draft
+        field_height = draft * 138 + (58 + n * 84 if n else 110)
+    # Allocate the chrome *inside* an 8.5% inset, even for tall chess/fleet cards.
+    leading = 222 + (44 if view.coords else 0)
+    content = leading + field_height + len(lines) * 48 + (18 if lines else 0) + 68
+    margin = max(52, round(content * 0.105))
+    height = content + 2 * margin
+    tag = (
+        t("Личное")
+        if private
+        else t("Финал")
+        if result is not None
+        else t("Вместе")
+        if theme == "coop"
+        else t("Дуэль")
+    )
+    if viewer is not None and result is None:
+        tag = t("Личное")
+    if attempt:
+        tag = t("Попытка {} из 7", attempt)
+    players = (names, turn, result, ready, icons, 0 if personal else viewer, private)
+    # Composite regular grids directly at the output size. Keep the original
+    # layout for joined strokes (pipes/boxes), code tables and illustrations.
+    if compact and cols and not cipher and icon not in {"✏️", "🚰"}:
+        return _compact_grid(
+            height,
+            margin,
+            leading,
+            _small_title(title, tag, bool(attempt)),
+            players,
+            view,
+            lines,
+            k,
+            cols,
         )
-        text(im, str(i + 1), left + 30, 149, 31, color, 50, "m")
-        confirmed = result is None and i < len(ready) and ready[i]
-        text(im, name, left + 67, 149, 33, BRIGHT, 295 if confirmed else 345)
-        if confirmed:
-            paste_icon(im, "✅", left + 396, 149, 31)
-    if cols:
-        x0 = (W - cols * k) // 2
-        if view.coords:
-            chess = view.coords == "chess"
-            alphabet = "abcdefgh" if chess else "АБВГДЕЖЗ"
-            for ci, letter in enumerate(alphabet[:cols]):
-                text(im, letter, x0 + (ci + 0.5) * k, top - 32, 33, PALE, k, "m")
-            for ri in range(rows):
-                number = rows - ri if chess else ri + 1
-                text(im, number, x0 - 32, top + (ri + 0.5) * k - 2, 33, PALE, 50, "m")
-        for ri, row in enumerate(grid):
-            for ci, tok in enumerate(row):
-                paint_cell(im, d, tok, x0 + ci * k, top + ri * k, k, (ri + ci) % 2, theme)
+    title_art = _board_title(title, tag, bool(attempt))
+
+    im = Image.new("RGB", (W, height), PAPER)
+    im.paste(title_art, (0, margin - 12))
+    _players(im, names, margin + 89, turn, result, ready, icons, 0 if personal else viewer, private)
+    im.paste(_footer(), (0, margin + content - 45))
+    top = margin + leading
+    if cipher:
+        _cipher(im, view.grid, top, attempt is None)
+    elif icon == "✏️" and cols == rows == 7:
+        _boxes(im, view.grid, k, top)
+    elif cols:
+        _grid(im, view, k, cols, top, pipes=icon == "🚰")
     elif pair:
-        for i, word in enumerate(pair):
-            left = 38 + i * 476
-            color = [MINT, GOLD][i]
-            d.rounded_rectangle(
-                (left, top + 16, left + 407, top + 174), 28, fill="#201b53", outline=color, width=3
-            )
-            text(im, word, left + 204, top + 93, 50, color, 362, "m")
-        paste_icon(im, "🌊", 480, top + 94, 54)
+        _words(im, pair, top)
     else:
-        for i in range(3):
-            x = 480 + 190 * (i - 1)
-            if i == 1:
-                paste_icon(im, icon if result is None else "🏆", x, top + 95, 156)
-            elif len(names) > 1:
-                star(d, x, top + 95, 27, MINT if not i else GOLD)
-    for i, s in enumerate(lines):
-        text(
-            im, s, 480, top + region + 40 + 47 * i, 35, BRIGHT if i == 0 else PALE, 868, "m", face="Bold"
-        )
-    return jpeg(im)
+        art = pose("spin", "playpad", "toss", "wink")
+        centre(im, illustration(art, 245, 156), W // 2, top + 78)
+    _board_lines(im, lines, cols, k, top + field_height)
+    return board_jpeg(im, compact=compact)

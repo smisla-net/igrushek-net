@@ -2,6 +2,7 @@
 
 import re
 
+from app.locales import t
 from app.model import Invalid
 
 LAYOUT = ["АБВГДЕЖЗ", "ИЙКЛМНОП", "РСТУФХЦЧ", "ШЩЪЫЬЭЮЯ"]
@@ -15,17 +16,31 @@ def typing(game, state):
     return game.key != "letters" or state.get("_typing", False)
 
 
+def validate_word(game, state, word):
+    """An unfinished clue answer must not use a turn, regardless of the input method."""
+    if game.key == "clues":
+        answer = state["cards"][len(state["cleared"])][0]
+        if len(word) != len(answer):
+            raise Invalid(
+                t(
+                    "Длина слова · {}. Сейчас набрано · {}.\n\nИсправь слово. Попытка сохранена.",
+                    len(answer),
+                    len(word),
+                )
+            )
+
+
 def edit(game, state, seat, command):
     """Apply one validated edit under the existing match lock. Return either a hint or a move."""
     if not enabled(game.view(state)) or state.get("turn", seat) != seat:
-        raise Invalid("Сейчас ввод недоступен.")
+        raise Invalid(t("Сейчас ввод недоступен."))
     if state.get("pending", [None, None])[seat] is not None:
-        raise Invalid("Слово уже принято. Ждём второго игрока.")
+        raise Invalid(t("Слово уже принято. Ждём второго игрока."))
     if command == "~open" and game.key == "letters" and not typing(game, state):
         state["_typing"] = True
         return "", False
     if not typing(game, state):
-        raise Invalid("Сначала откройте набор слова.")
+        raise Invalid(t("Сначала откройте набор слова."))
     drafts = state.setdefault("_drafts", ["", ""])
     value = drafts[seat]
     if command == "~back" and game.key == "letters":
@@ -33,22 +48,22 @@ def edit(game, state, seat, command):
         return "", False
     if command == "~ok":
         if len(value) < 2:
-            raise Invalid("Сначала выберите хотя бы две буквы.")
+            raise Invalid(t("Сначала выберите хотя бы две буквы."))
         return "text:" + value, False
     if command == "~show":
-        return "Ваше слово · " + (value.upper() or "пока пусто"), True
+        return t("Ваше слово · ") + (value.upper() or t("пока пусто")), True
     if command == "~del":
         value = value[:-1]
     elif command == "~clear":
         value = ""
     elif re.fullmatch("~[а-яё]", command):
         if len(value) >= 20:
-            raise Invalid("До 20 букв. Удалите лишние буквы или подтвердите слово.")
+            raise Invalid(t("До 20 букв. Удалите лишние буквы или подтвердите слово."))
         value += command[1]
     else:
-        raise Invalid("Выберите букву на клавиатуре.")
+        raise Invalid(t("Выберите букву на клавиатуре."))
     drafts[seat] = value
-    return "✎ " + (value.upper() or "Пусто"), False
+    return "✎ " + (value.upper() or t("Пусто")), False
 
 
 def clear(state, seat):

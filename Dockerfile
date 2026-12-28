@@ -5,7 +5,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project --no-python-downloads
 
 FROM python:3.15-slim-bookworm
-RUN apt-get update && apt-get install -y --no-install-recommends fonts-lato fonts-noto-color-emoji fonts-dejavu-core ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-color-emoji fonts-noto-cjk fonts-dejavu-core ca-certificates \
     && rm -rf /var/lib/apt/lists/* && useradd --no-create-home --uid 10051 bot
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv

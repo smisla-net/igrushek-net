@@ -2,7 +2,7 @@
 
 from itertools import combinations
 
-from app.games.duels.common import available, numbered, prompt, simultaneous, submit
+from app.games.duels.common import available, numbered, simultaneous, submit
 from app.model import Game, State, View
 
 from .field import RNG, SEAT, private
@@ -90,6 +90,10 @@ def play(s: State, player: int, action: str) -> None:
         guesses = [words[v] for v in votes]
         s["last"] = f"① {guesses[0]} · ② {guesses[1]}\nЗагадано слово {s['target']}."
         s["result"] = 3 if len(s["found"]) >= 3 and guesses == [s["target"]] * 2 else 4
+        if guesses[0] != guesses[1]:
+            s["last"] += " Вы выбрали разные слова. Для победы оба должны угадать."
+        elif guesses[0] != s["target"]:
+            s["last"] += " Оба выбрали неверное слово."
         return
     captain = turn % 2
     word = words[votes[captain]]
@@ -110,7 +114,7 @@ def secret(s: State, player: int, action: str) -> str:
     text = f"Буква {letter} точно есть в ответе. У напарника другая подсказка."
     choice = s["pending"][player]
     if choice is not None:
-        text += f" Ваш выбор — {s['ballots'][s['rounds']][choice]}."
+        text += f" Твой выбор · {s['ballots'][s['rounds']][choice]}."
     return text
 
 
@@ -123,7 +127,7 @@ def view(s: State) -> View:
         notes.append(s["last"])
         phase = "Разгадка"
         if len(s["found"]) < 3:
-            notes.append("Не хватило букв для победы.")
+            notes.append("Для выхода в финал нужно было собрать хотя бы 3 буквы.")
     else:
         rows = [
             [(w, str(i)) for i, w in enumerate(s["ballots"][s["rounds"]])],
@@ -131,11 +135,15 @@ def view(s: State) -> View:
         ]
         phase = "Финал" if final else f"Поиск {s['rounds'] + 1}/3"
         task = (
-            "Вместе выберите правильный ответ."
+            "🏁 Сверьте открытые буквы и обе личные подсказки.\nДоговоритесь об ответе и оба нажмите одно и то же слово."
             if final
-            else f"Сверьте тайные буквы и выберите слово. При споре решает {SEAT[s['rounds'] % 2]}."
+            else "🔤 Нажмите «Моя буква» и сравните подсказки.\n"
+            f"Оба выберите слово для проверки. Если ответы разные, решает {SEAT[s['rounds'] % 2]}.\n"
+            "🎯 За 3 проверки откройте хотя бы 3 разные буквы. Личные подсказки не считаются."
         )
-        notes.append(prompt(s, task))
+        if s["found"]:
+            notes.append("Буквы на поле идут по алфавиту. Их места в слове ещё неизвестны.")
+        notes.append(task)
     letters = s["target"] if done else s["found"].ljust(5, "?")
     return View(
         "\n".join(notes),
@@ -145,7 +153,7 @@ def view(s: State) -> View:
             s["theme"],
             phase,
             f"Буквы · {len(s['found'])}/5",
-            "Ответ открыт" if done else prompt(s, "Нужно хотя бы 3"),
+            "Ответ открыт" if done else "Один ответ на двоих" if final else "Нужно хотя бы 3",
         ],
     )
 
@@ -153,13 +161,14 @@ def view(s: State) -> View:
 GAME = Game(
     "fifth",
     "Пятая буква",
-    "🔤",
+    "🔠",
     "coop",
-    "Ищите общие буквы и вдвоём угадайте слово по теме.",
-    "У каждого есть тайная буква. Обсудите подсказки. Трижды голосуйте за слово из трёх. "
-    "При разногласии решает капитан, он меняется каждый ход. Откроются общие буквы выбранного "
-    "слова и ответа в алфавитном порядке. За каждую новую букву +1. Для победы соберите минимум "
-    "3 очка и в финале оба выберите загаданное слово. Все пять букв в нём разные.",
+    "Сравните буквы, проверьте три слова и угадайте ответ.",
+    "Угадайте слово из 5 разных букв. Узнайте свои буквы и обменяйтесь подсказками. "
+    "В каждом из 3 раундов оба выбирают слово из трёх. Если мнения разделились, решает капитан. "
+    "Капитаны чередуются. За каждую новую букву, общую с ответом, вы получаете 1 очко. "
+    "Буквы появятся по алфавиту. Личные буквы тоже нужно открыть проверкой. "
+    "Наберите хотя бы 3 очка, чтобы выйти в финал. Там оба должны выбрать верное слово.",
     new,
     view,
     play,

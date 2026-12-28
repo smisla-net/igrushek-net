@@ -19,7 +19,7 @@ def _fire(s: State, actions: list[str]) -> str:
     neighbors = {i: nearby(i, fleet.SIZE) for i in wounds}
     heat = {action: 0 for action in actions}
     for ship in chain.from_iterable(fleet.PLACEMENTS):
-        if any(radar[i] not in ("", "💥") for i in ship):
+        if any(radar[i] not in ("·", "💥") for i in ship):
             continue
         # A wounded square next to a candidate hull must be part of that hull.
         if any(not neighbors[p].isdisjoint(ship) for p in wounds.difference(ship)):
@@ -32,12 +32,18 @@ def _fire(s: State, actions: list[str]) -> str:
     return _best(heat)
 
 
-def _sweep(s: State, actions: list[str]) -> str:
+def _sweep(s: State, actions: list[str]) -> str | None:
+    if s.get("flag_mode"):
+        return "cancel" if "cancel" in actions else None
     visible = list(chain.from_iterable(mines.view(s).grid))
-    numbers = {i: int(v) if v.isdigit() else 0 for i, v in enumerate(visible) if v == "·" or v.isdigit()}
+    numbers = {i: int(v or 0) for i, v in enumerate(visible) if not v or v.isdigit()}
     bombs = {i for i, v in enumerate(visible) if v == "💥"}
     safe = set()
-    covered = {int(a[1:]) for a in actions}
+    # A flag is only a guess. Include it in the equations, never in the moves.
+    covered = {i for i, v in enumerate(visible) if v in ("·", "🚩")}
+    playable = {i for i in covered if visible[i] == "·" and f"c{i}" in actions}
+    if not playable:
+        return None
     # Propagate local constraints. Never infer unseen information from the actual mine list.
     while True:
         count = len(safe) + len(bombs)
@@ -49,9 +55,9 @@ def _sweep(s: State, actions: list[str]) -> str:
                 safe.update(unknown)
             elif left == len(unknown):
                 bombs.update(unknown)
-        if safe:
-            return f"c{RNG.choice(sorted(safe))}"
-        if count == len(bombs):
+        if candidates := safe & playable:
+            return f"c{RNG.choice(sorted(candidates))}"
+        if count == len(bombs) + len(safe):
             break
     # If there is no forced safe move, avoid dense neighborhoods.
     risk = {}
@@ -60,10 +66,10 @@ def _sweep(s: State, actions: list[str]) -> str:
         unknown = (area & covered) - bombs
         for loc in unknown:
             risk[loc] = max(risk.get(loc, 0), (clue - len(area & bombs)) / len(unknown))
-    choices = covered - bombs
-    default = (mines.COUNT - len(bombs)) / max(1, len(choices))
+    choices = playable - bombs
+    default = (mines.COUNT - len(bombs)) / max(1, len(covered - bombs))
     if not choices:
-        return RNG.choice(actions)
+        return f"c{RNG.choice(sorted(playable))}"
     return _best({f"c{i}": -risk.get(i, default) for i in choices})
 
 

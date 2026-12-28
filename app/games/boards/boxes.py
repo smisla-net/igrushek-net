@@ -2,7 +2,7 @@
 
 from app.model import Game, Invalid, State, View
 
-from .common import SIDES, by_score, check_turn, end_note, outcome, rows_of
+from .common import SIDES, by_score, check_turn, end_note, rows_of
 
 # Even rows hold horizontal edges, odd rows vertical ones. Keys include orientation
 # so adjacent boxes share exactly one action, regardless of which closes first.
@@ -26,8 +26,9 @@ def _view(state: State) -> View:
             grid[14 * r + 2 * c] = "•"
     for i, edge in EDGES.items():
         if edge in state["edges"]:
-            grid[i] = "─" if edge[0] == "h" else "│"
+            grid[i] = "━" if edge[0] == "h" else "┃"
         else:
+            grid[i] = "+"
             actions[i] = edge
     for i, owner in zip(CENTERS, owners):
         if owner != -1:
@@ -36,10 +37,13 @@ def _view(state: State) -> View:
     score = f"① {owners.count(0)}   ② {owners.count(1)}"
     if "result" in state:
         note = end_note(state, "Все квадраты заняты")
-        return View(f"{outcome(state)} · {note}", grid=rows_of(grid, 7), lines=[score, note])
-    status = f"Ход {SIDES[state['turn']]} · Нажмите + между точками"
+        return View(note, grid=rows_of(grid, 7), lines=[score, note])
+    status = "Нажми «+» между точками. Закрой больше квадратов, чем соперник."
+    if not state["edges"]:
+        status += "\nПоследняя сторона приносит очко и ещё один ход."
     if state["claimed"]:
-        status = f"Квадратов закрыто за ход · {state['claimed']}. Ещё один ход {SIDES[state['turn']]}"
+        note = "Два квадрата" if state["claimed"] == 2 else "Квадрат закрыт"
+        status = f"{note} · +{state['claimed']}! Ходи ещё раз, нажми «+»."
     buttons = [
         (cell or "·", "-") if action == "-" else ("+", action) for cell, action in zip(grid, actions)
     ]
@@ -55,7 +59,7 @@ def _play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     edges = state["edges"]
     if action not in EDGES.values() or action in edges:
-        raise Invalid("Выберите свободное место между соседними точками.")
+        raise Invalid("Выбери «+» между точками.")
     edges.append(action)
     owners = state["owners"]
     state["claimed"] = 0
@@ -74,10 +78,9 @@ BOXES = Game(
     "Точки и квадраты",
     "✏️",
     "board",
-    "Замкните квадрат, заберите его и ходите снова.",
-    "Нажмите +, чтобы соединить две соседние точки. Кто проводит последнюю сторону квадрата, "
-    "забирает его и ходит снова. Одной линией можно закрыть сразу два квадрата. Если квадрат "
-    "не замкнулся, ходит соперник. Побеждает тот, кому достанется больше квадратов из девяти.",
+    "Соедини две точки. Замкнёшь квадрат, ходишь снова.",
+    "Нажми «+» между точками, чтобы провести линию. Замкни квадрат и ходи снова. "
+    "Одной линией можно закрыть два квадрата. Побеждает тот, кто закрыл больше квадратов.",
     _new,
     _view,
     _play,

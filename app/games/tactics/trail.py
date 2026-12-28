@@ -39,6 +39,10 @@ def _clue(warm: bool) -> str:
     return "теплее" if warm else "холоднее"
 
 
+def _step(start: int, end: int) -> str:
+    return f"{address(start, SIZE)} → {address(end, SIZE)}"
+
+
 def _end_round(s: State, found: bool) -> None:
     moves = len(s["path"]) - 1
     seeker = 1 - s["owner"]
@@ -46,7 +50,11 @@ def _end_round(s: State, found: bool) -> None:
     distance = _distance(s["path"][-1], s["treasure"])
     s["scores"][seeker] = BUDGET + 1 - moves if found else -distance
     cell = address(s["treasure"], SIZE)
-    s["log"] = f"{SEAT[seeker]} нашёл клад в {cell}!" if found else f"Клад был в {cell}."
+    s["log"] = (
+        f"{SEAT[seeker]} нашёл клад в {cell} {_score(s['scores'][seeker])}!"
+        if found
+        else f"Клад был в {cell}. До него осталось {distance} кл."
+    )
     if s["owner"] == 0:
         s.update(_round(1))
     else:
@@ -58,7 +66,8 @@ def play(s: State, player: int, action: str) -> None:
     active(s, player)
     if s["phase"] == "hide":
         target = choose(action, SPOTS)
-        s.update(treasure=target, phase="walk", turn=1 - player, log="Клад спрятан.")
+        prefix = f"Первый поиск · {s['log']}\n" if s["owner"] else ""
+        s.update(treasure=target, phase="walk", turn=1 - player, log=prefix + "Клад спрятан.")
         return
     if s["phase"] == "walk":
         step = steps(s["path"][-1], SIZE).get(action)
@@ -84,27 +93,29 @@ def play(s: State, player: int, action: str) -> None:
 def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?clue")
     if s["treasure"] is None:
-        return "Сначала спрячьте клад в любой клетке, кроме центра."
+        return "Сначала спрячь клад в любой клетке, кроме центра."
     if s["owner"] == player:
         target = address(s["treasure"], SIZE)
-        chance = "Обман уже использован." if s["lied"] else "Можно один раз обмануть."
-        info = f"Клад в {target}. {chance}"
+        info = f"Клад в {target}."
+        if len(s["path"]) < BUDGET or s["phase"] == "hint":
+            info += " Обман уже использован." if s["lied"] else " Можно один раз обмануть."
         if s["phase"] == "hint":
-            info += f"\nЧестная подсказка — «{_clue(_warmer(s))}»."
+            info += f"\nЧестная подсказка · «{_clue(_warmer(s))}»."
         return info
     trail = [
-        f"{address(pos, SIZE)} — {_clue(warm)}"
-        for pos, warm in zip(s["path"][1:], s["clues"], strict=False)
+        f"{_step(start, end)} · {_clue(warm)}"
+        for start, end, warm in zip(s["path"], s["path"][1:], s["clues"], strict=False)
     ]
     return "\n".join(["Старт в В3", *trail, "Одна из подсказок может быть ложной."])
 
 
 def _score(value: int | None) -> str:
     if value is None:
-        return "—"
+        return "·"
     if value <= 0:
         return f"осталось {-value} кл." if value else "мимо"
-    return f"за {BUDGET + 1 - value} ш."
+    count = BUDGET + 1 - value
+    return f"за {count} " + ("шаг" if count == 1 else "шага" if count < 5 else "шагов")
 
 
 def view(s: State) -> View:
@@ -113,19 +124,33 @@ def view(s: State) -> View:
     for old, warm in zip(s["path"][1:], s["clues"], strict=False):
         cells[old] = "🔥" if warm else "❄️"
     cells[pos] = "🧭"
-    label = SEAT[s["turn"]]
     rows = []
     if s["phase"] == "hide":
+        for spot in SPOTS:
+            cells[spot] = "·"
         rows = keyboard(cells, SIZE, SPOTS)
-        status = (s["log"] + f" {label} Спрячьте клад, нажав на клетку.").strip()
+        intro = s["log"] + " Теперь поменяйтесь ролями." if s["log"] else "Сначала спрячь клад."
+        status = f"{intro}\nНажми на любую точку. У соперника будет 5 шагов, чтобы найти тайник."
     elif s["phase"] == "walk":
         rows = [
             [(f"{DIRECTIONS[key]} {address(cell, SIZE)}", key) for key, cell in steps(pos, SIZE).items()]
         ]
-        status = f"{s['log']} {label} Сделайте шаг."
+        clue = s["log"]
+        if s["clues"]:
+            warm = s["clues"][-1]
+            icon = "🔥" if warm else "❄️"
+            clue = f"{_step(*s['path'][-2:])} · {icon} {_clue(warm)}"
+        last = len(s["path"]) == BUDGET
+        status = (
+            f"{clue}\n{'Последний шаг! ' if last else ''}Выбери стрелкой, куда идти из {address(pos, SIZE)}.\n"
+            "🔥 Ближе к кладу, ❄️ дальше. Нажми «Мой дневник». Одна подсказка может быть ложной."
+        )
     elif s["phase"] == "hint":
         # Keep both buttons after a lie. Only a private alert can reveal a spent lie.
-        status = f"{label} Дайте подсказку. «Мой дневник» покажет правду."
+        status = (
+            f"Шаг искателя · {_step(*s['path'][-2:])}\nНажми «Мой дневник», чтобы узнать честную подсказку.\n"
+            "Выбери «Сказать правду» или «Обмануть». Обман разрешён раз за раунд."
+        )
         rows = [[("Сказать правду", "truth"), ("Обмануть", "lie")]]
     else:
         status = s["log"]
@@ -147,15 +172,15 @@ def view(s: State) -> View:
 
 GAME = Game(
     "trail",
-    "Горячий след",
+    "Теплее, холоднее",
     "🧭",
     "duel",
-    "Найди тайник за пять шагов. Одна подсказка может быть ложной.",
-    "① прячет клад, ② ищет его из центра за 5 шагов. После шага хозяин тайника даёт подсказку. "
-    "«Теплее» — путь до клада стал короче, «холоднее» — длиннее. Считаем шаги по сторонам клеток. "
-    "Можно обмануть раз за раунд. «Мой дневник» хранит подсказки искателя и координаты для хозяина. Затем роли "
-    "меняются. Кто нашёл клад за меньшее число шагов, побеждает. Если оба промахнулись, "
-    "выиграет тот, кто остановился ближе. Равный результат — ничья.",
+    "Найди клад за 5 шагов. Соперник может соврать один раз.",
+    "① прячет клад, ② ищет из центра за 5 шагов. Двигайся по сторонам клеток. После шага "
+    "хозяин говорит «теплее», если путь стал короче, и «холоднее», если длиннее. Раз за раунд "
+    "он может обмануть. «Мой дневник» покажет искателю подсказки, а хозяину координаты клада. "
+    "Затем роли меняются. Кто нашёл клад быстрее, побеждает. Если оба промахнулись, выигрывает "
+    "тот, кто закончил ближе к кладу по числу шагов. При равенстве ничья.",
     new,
     view,
     play,

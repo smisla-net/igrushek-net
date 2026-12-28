@@ -11,7 +11,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from app import db, service, ui
+from app import db, personal, service, ui
 from app.catalog import GAMES
 from app.games.tactics import radio
 from app.model import Invalid
@@ -83,9 +83,12 @@ async def start(pool, key):
 
 def buttons(match):
     screen = ui.match_screen(match)
+    early = ui.match_screen(match, controls_only=True)
+    assert early.image == b""
+    assert early.text == screen.text and early.keyboard == screen.keyboard
     assert screen.image.startswith(b"\xff\xd8") and screen.image.endswith(b"\xff\xd9")
     assert len(screen.text.encode("utf-16-le")) <= 2048
-    rows = screen.keyboard.inline_keyboard
+    rows = early.keyboard.inline_keyboard
     assert all(1 <= len(row) <= 8 for row in rows) and sum(map(len, rows)) <= 100
     prefix = f"g:{match['id']}:{match['version']}:"
     actions = {}
@@ -196,9 +199,16 @@ async def test_full_match(sql, key, monkeypatch):
     else:
         pytest.fail(f"{key} did not finish in 350 actions")
     assert all(counts) and "_retired" not in state
-    assert set(buttons(match)) == {"!again", "!score"}
+    assert set(buttons(match)) == {"!again", "!score", "!rules"}
     result = state["result"]
     assert result in range(5)
+    for seat, user in enumerate(PLAYERS):
+        final = personal.screen(match, user.id)
+        assert final.image.startswith(b"\xff\xd8") and final.cache_key is None
+        assert len(final.text.encode("utf-16-le")) <= 2048
+        assert "Ходи в общем чате" not in final.text
+        if result in (0, 1):
+            assert ("Твоя победа" if result == seat else "Победа соперника") in final.text
     if key in ("radio", "keys", "clues", "wave", "dig", "fifth"):
         assert result == 3
     expected = [

@@ -2,7 +2,7 @@
 
 from app.model import Game, State, View
 
-from .field import SEAT, active, address, choose, grid, keyboard, steps, winner
+from .field import active, address, choose, grid, keyboard, steps, winner
 
 SIZE = 5
 NEIGHBORS = [tuple(steps(i, SIZE).values()) for i in range(SIZE * SIZE)]
@@ -25,21 +25,23 @@ def _score(board: list) -> list[int]:
     return [board.count(player) for player in (0, 1)]
 
 
+def flips(board: list, player: int, pos: int) -> list[int]:
+    return [n for n in NEIGHBORS[pos] if n not in (0, SIZE * SIZE - 1) and board[n] == 1 - player]
+
+
 def play(s: State, player: int, action: str) -> None:
     active(s, player)
     board = s["board"]
     pos = choose(action, _moves(board, player))
     board[pos] = player
-    changed = 0
-    for other in NEIGHBORS[pos]:
-        if other not in (0, SIZE * SIZE - 1) and board[other] == 1 - player:
-            board[other] = player
-            changed += 1
-    s["log"] = f"{TOKENS[player]} {address(pos, SIZE)} · захват +{changed + 1}."
+    changed = flips(board, player, pos)
+    for other in changed:
+        board[other] = player
+    s["log"] = f"{TOKENS[player]} {address(pos, SIZE)} · +{len(changed) + 1} к территории."
     if _moves(board, 1 - player):
         s["turn"] = 1 - player
     elif _moves(board, player):
-        s["log"] += " У соперника нет хода."
+        s["log"] += " У соперника нет хода. Ходи ещё раз."
     else:
         s["result"] = winner(_score(board))
 
@@ -49,7 +51,7 @@ def view(s: State) -> View:
     turn = s["turn"]
     legal = _moves(board, turn)
     cells = ["" if owner is None else TOKENS[owner] for owner in board]
-    cells[0], cells[-1] = "🟦", "🟧"
+    cells[0], cells[-1] = "🟦🏰", "🟧🏰"
     hints = cells.copy()
     for pos in legal:
         hints[pos] = "+"
@@ -57,14 +59,17 @@ def view(s: State) -> View:
     score = _score(board)
     status = s["log"]
     if not done:
-        status += f" {SEAT[turn]} Ваш цвет {TOKENS[turn]}. Нажмите координату клетки с плюсом."
+        status += (
+            f"\nТвой цвет {TOKENS[turn]}. Нажми клетку с плюсом.\n"
+            "Ты займёшь её и перекрасишь соседей по сторонам. Крепости 🏰 сохраняют цвет.\nПобеждает тот, у кого больше клеток."
+        )
     return View(
         status.strip(),
-        [] if done else keyboard(cells, SIZE, legal),
+        [] if done else keyboard(hints, SIZE, legal),
         grid(hints, SIZE),
         [
             f"① Синие    {score[0]}",
-            f"② Рыжие    {score[1]}",
+            f"② Оранжевые    {score[1]}",
             f"Свободно   {board.count(None)}",
         ],
         coords="ru",
@@ -76,11 +81,11 @@ GAME = Game(
     "Захват территории",
     "🏰",
     "board",
-    "Расширяй владения от угла и переманивай соседние клетки.",
-    "① — синие, ② — рыжие. Выбери пустую клетку рядом со своей, чтобы занять её и перекрасить "
-    "соседей соперника. Соседство только по сторонам. Две квадратные крепости в углах всегда "
-    "сохраняют цвет. Нет доступных клеток — пропуск хода. Когда ходы закончатся у обоих, "
-    "победит самый большой отряд.",
+    "Займи клетку и перекрась соседей в свой цвет.",
+    "① играет за 🔵, ② за 🟠. Выбери клетку с плюсом рядом со своей. Она и фишки соперника "
+    "сверху, снизу, слева и справа станут твоими. Крепости 🟦 и 🟧 всегда сохраняют цвет. "
+    "Если плюсов нет, ход автоматически переходит к сопернику. Когда ходов не останется "
+    "у обоих, победит тот, у кого больше клеток.",
     new,
     view,
     play,

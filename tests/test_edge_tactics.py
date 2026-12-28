@@ -152,7 +152,7 @@ def test_fleet_private_projections_ignore_other_ships_and_own_fire():
             if any(pos in ship for ship in s["ships"][owner]):
                 expected = "💥" if hit else "🟩⚓"
             else:
-                expected = "•" if hit else ""
+                expected = "🔹" if hit else ""
             assert defense.grid[pos // 6][pos % 6] == expected
     assert fleet.view(s).grid[0][:3] == ["☠️"] * 3
 
@@ -213,10 +213,10 @@ def test_dig_last_day_two_people_can_open_an_unexplored_tomb():
     assert s["result"] == 3 and dig.view(s).grid[3][0] == "🏆"
 
 
-def test_final_pulse_counts_and_buttons_correspond_to_coordinates():
+def test_stars_final_pulse_uses_the_same_dot_as_the_board():
     s = stars.new()
     s.update(board=stars.FULL ^ ((1 << 7) | (1 << 11) | (1 << 15)), moves=7, turn=1)
-    assert stars.view(s).rows[2][3] == ("· Г3", "c11")
+    assert stars.view(s).rows[2][3] == ("·", "c11")
     stars.play(s, 1, "c11")
     assert s["result"] == 3 and s["moves"] == 8
 

@@ -41,11 +41,13 @@ def play(s: State, player: int, action: str) -> None:
     pos = choose(action, range(N))
     s["board"] ^= _pulse(pos, player)
     s["moves"] += 1
-    s["log"] = f"{SEAT[player]} Импульс в {address(pos, SIZE)}."
+    s["log"] = f"{SEAT[player]} · импульс в {address(pos, SIZE)}."
     if s["board"] == FULL:
-        s.update(result=3, log="Созвездие сияет!")
+        s["result"] = 3
+        s["log"] += " Все 16 звёзд зажжены!"
     elif s["moves"] >= LIMIT:
-        s.update(result=4, log="Энергия закончилась.")
+        s["result"] = 4
+        s["log"] += f" Энергия закончилась. Не зажжено звёзд · {N - s['board'].bit_count()}."
     else:
         s["turn"] = 1 - player
 
@@ -54,14 +56,14 @@ def view(s: State) -> View:
     done = "result" in s
     turn = s["turn"]
     cells = ["⭐" if s["board"] & (1 << pos) else "·" for pos in range(N)]
-    rows = [
-        [(f"{cells[i]} {address(i, SIZE)}", f"c{i}") for i in range(offset, offset + SIZE)]
-        for offset in range(0, N, SIZE)
-    ]
+    rows = [[(cells[i], f"c{i}") for i in range(offset, offset + SIZE)] for offset in range(0, N, SIZE)]
     status = s["log"]
     if not done:
-        mode = "по горизонтали" if turn == 0 else "по вертикали"
-        status += f" {SEAT[turn]} Выберите звезду или точку. Импульс {mode}."
+        neighbors = "слева и справа" if turn == 0 else "сверху и снизу"
+        status += (
+            "\n⭐ Нажми звезду или точку. Зажгите все 16 за 8 ходов!\n"
+            f"В этой клетке и у соседей {neighbors} точки загорятся, а звёзды погаснут."
+        )
     return View(
         status.strip(),
         [] if done else rows,
@@ -80,10 +82,12 @@ GAME = Game(
     "Созвездия",
     "🌌",
     "coop",
-    "Зажгите 16 звёзд за восемь ходов, чередуя два вида импульса.",
-    "Нажми на любую клетку. У ① переключаются эта клетка и соседи слева и справа, у ② — эта "
-    "клетка и соседи сверху и снизу. Точки загораются, звёзды гаснут. Цель — зажечь все 16 "
-    "звёзд за 8 ходов. В углах переключаются только две клетки. Договоритесь о порядке ходов!",
+    "Один меняет звёзды по горизонтали, второй по вертикали.",
+    "Зажгите все 16 звёзд за 8 ходов. Нажимайте по очереди на любую клетку. "
+    "① меняет выбранную клетку и соседей слева и справа. ② меняет её и соседей сверху и снизу. "
+    "В этих клетках точки загораются, звёзды гаснут. Если с одной стороны край поля, "
+    "меняются только две клетки. "
+    "Обсуждайте ходы вместе.",
     new,
     view,
     play,

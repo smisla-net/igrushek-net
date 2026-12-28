@@ -7,7 +7,7 @@ from unittest.mock import create_autospec
 import pytest
 from aiogram import Bot
 
-from app import db, service, ui
+from app import db, players, service, ui
 from app.catalog import GAMES
 from app.model import Invalid
 from app.telegram import Runtime
@@ -88,7 +88,7 @@ def test_all_games_can_end_early_with_only_replay_actions(no_graphics):
         buttons = [b for row in screen.keyboard.inline_keyboard for b in row]
         assert [b.callback_data for b in buttons if b.callback_data] == [
             "g:abcd1234abcd:2:!again",
-            f"r:{game.key}",
+            "g:abcd1234abcd:2:!rules",
             "g:abcd1234abcd:2:!score",
         ], game.key
 
@@ -179,7 +179,9 @@ async def test_hidden_fleet_bound_to_seat_and_room(sql):
     m = await room(sql, "fleet")
     for seat, user in enumerate((ALICE, BOB)):
         text, alert = await event(sql, move(m, "?fleet", user))
-        assert alert and text == GAMES["fleet"].secret(m["state"], seat, "?fleet")
+        assert alert and text == players.Players.of(m).translate(
+            GAMES["fleet"].secret(m["state"], seat, "?fleet")
+        )
         assert len(text) <= 200
     for callback in (
         move(m, "?fleet", OTHER),
@@ -262,6 +264,25 @@ async def test_changed_board_during_edit_gets_a_second_delivery(sql):
     assert latest["seq"] > first["seq"]
     await db.finish(sql, latest)
     assert await db.claim(sql) is None
+
+
+async def test_newer_move_during_retry_preserves_latest_and_delayed_verification(sql):
+    await db.enqueue(sql, "m:board")
+    failure = await db.claim(sql)
+    await db.finish(sql, failure, 0, uncertain=True)
+    retry = await db.claim(sql)
+    await db.enqueue(sql, "m:board")
+    assert not await db.claim(sql)
+    await db.finish(sql, retry)
+    newer = await db.claim(sql)
+    assert newer["seq"] > retry["seq"] and newer["repair_at"] == retry["repair_at"]
+    await db.finish(sql, newer)
+    assert not await db.claim(sql)
+    await sql.execute("UPDATE delivery SET repair_at=now(),due=now()")
+    repair = await db.claim(sql)
+    assert repair["repair_at"] and not repair["pending_repair"]
+    await db.finish(sql, repair)
+    assert not await sql.fetchval("SELECT count(*) FROM delivery")
 
 
 @pytest.mark.parametrize("retry", [None, 5])
@@ -356,6 +377,8 @@ async def test_letter_bank_and_invalid_guess_preserve_draft(sql):
 
 async def test_every_registration_accepts_an_invitation_and_a_move(sql):
     offers = await service.inline(sql, NS(from_user=ALICE, query=""), {})
+    offers = [card for card in offers if card.id.split(":")[-1] in GAMES]
+    assert len(offers) == len(GAMES)
     for result in offers:
         key = result.id.split(":")[-1]
         inline = "table-" + key
@@ -374,7 +397,8 @@ async def test_every_registration_accepts_an_invitation_and_a_move(sql):
             try:
                 who = (ALICE, BOB)[m["state"].get("turn", 0)]
                 if action == "input":
-                    for ch in "щ" * len(m["state"].get("word", "дом")):
+                    word = m["state"]["cards"][0][0] if key == "clues" else m["state"].get("word", "дом")
+                    for ch in "щ" * len(word):
                         await event(sql, move(m, "~" + ch, who, inline=inline))
                     action = "~ok"
                 await event(sql, move(m, action, who, inline=inline))

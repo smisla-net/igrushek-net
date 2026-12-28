@@ -1,14 +1,14 @@
 """Russian, giveaway and pool draughts. One callback selects one leg of a capture."""
 
+from functools import partial
+
 from app.model import Game, Invalid, State, View
 
 from .common import (
     DIAGONALS,
-    SIDES,
     check_turn,
     end_note,
     highlight,
-    outcome,
     piece_keyboard,
     ray,
     rows_of,
@@ -128,7 +128,7 @@ def _must_take(moves: Moves) -> bool:
     return any(victim is not None for choices in moves.values() for victim in choices.values())
 
 
-def _view(state: State) -> View:
+def _view(state: State, *, giveaway: bool = False) -> View:
     board, player, selected = state["board"], state["turn"], state["selected"]
     cells = ["×" if i in state["taken"] else PIECES[p] for i, p in enumerate(board)]
     colors = _colors(state)
@@ -138,26 +138,41 @@ def _view(state: State) -> View:
     ]
     lines = [f"① {PIECES[colors[0]]} {counts[0]}    ② {PIECES[colors[1]]} {counts[1]}"]
     if state["last"]:
-        lines.append(state["last"])
+        lines.append(state["last"].replace("–", "→"))
     if "result" in state:
-        status = f"{outcome(state)} · {end_note(state)}"
-        return View(status, grid=rows_of(cells), lines=[*lines, end_note(state)], coords="chess")
+        status = end_note(state)
+        if giveaway and state["result"] in (0, 1) and "_retired" not in state:
+            status += ".\nВ поддавках это победа."
+        return View(status, grid=rows_of(cells), lines=[*lines, *status.splitlines()], coords="chess")
 
     moves = _moves(state)
     forced = _must_take(moves)
     choices = {square(i) for i in (moves[NAMES[selected]] if selected else moves)}
     rows = piece_keyboard(cells, selected, choices, can_cancel=not state["taken"])
     if state["taken"]:
-        prompt = f"Продолжайте бой с {selected} на 🟢"
+        prompt = f"Продолжай бить с {selected}. Нажми 🟢. Через × прыгать нельзя."
     elif selected:
-        prompt = f"С {selected} на 🟢"
+        label = "Дамка" if board[NAMES[selected]].isupper() else "Шашка"
+        action = "Нажми 🟢 для взятия." if forced else "Нажми 🟢 для хода."
+        prompt = f"{label} на {selected}. {action}"
     else:
-        prompt = "Выберите шашку"
-    if forced and not state["taken"]:
-        prompt = "Взятие обязательно. " + prompt
-    lines.append(prompt)
+        color = "белую" if colors[player] == "w" else "чёрную"
+        prompt = f"Нажми {color} шашку. Если хода нет, кнопка неактивна."
+        if forced:
+            prompt = "Бить обязательно. Нажми одну из активных шашек."
+        elif not state["last"]:
+            goal = (
+                "Отдай все шашки или останься без ходов."
+                if giveaway
+                else "Оставь соперника без шашек или ходов."
+            )
+            prompt += f"\nЗатем нажми 🟢 по диагонали. {goal}"
+    if state["taken"]:
+        lines.append(f"Взято за ход · {len(state['taken'])}")
+    else:
+        lines.append(f"Выбрано {selected}" if selected else f"Доступно шашек · {len(choices)}")
     return View(
-        f"Ход {SIDES[player]} · {prompt}",
+        prompt,
         rows,
         highlight(cells, selected, choices),
         lines,
@@ -251,8 +266,8 @@ def _play(state: State, player: int, action: str, *, giveaway: bool) -> None:
     if not selected:
         if action not in {"s" + square(i) for i in moves}:
             if _must_take(moves):
-                raise Invalid("Нужно выбрать шашку, которая может бить.")
-            raise Invalid("Выберите свою шашку, у которой есть ход.")
+                raise Invalid("Выбери шашку, которая может бить.")
+            raise Invalid("Выбери свою шашку, у которой есть ход.")
         state["selected"] = action[1:]
         return
     if action == "cancel" and not state["taken"]:
@@ -261,7 +276,7 @@ def _play(state: State, player: int, action: str, *, giveaway: bool) -> None:
 
     origin = NAMES[selected]
     if action not in {"m" + selected + square(i) for i in moves[origin]}:
-        raise Invalid("Выберите зелёное поле для этой шашки.")
+        raise Invalid("Нажми 🟢 для этой шашки.")
     target = NAMES[action[3:]]
     enemy = moves[origin][target]
     board = state["board"]
@@ -290,10 +305,10 @@ def _play(state: State, player: int, action: str, *, giveaway: bool) -> None:
     state.update(turn=1 - player, taken=[], selected="")
     reply = _moves(state)
     if not reply:
+        blocked = _colors(state)[1 - player]
+        side = "белых" if blocked == "w" else "чёрных"
         reason = (
-            "Шашки закончились"
-            if _colors(state)[1 - player] not in "".join(board).lower()
-            else "Нет ходов"
+            f"У {side} нет ходов" if blocked in "".join(board).lower() else f"У {side} не осталось шашек"
         )
         state.update(result=1 - player if giveaway else player, reason=reason)
     elif reason := _draw(state, giveaway, king, enemy is not None, promotion, reply):
@@ -309,10 +324,8 @@ def _giveaway(state: State, player: int, action: str) -> None:
 
 
 _RULES = (
-    "① ⚪ снизу, ② ⚫ сверху. Нажмите шашку и 🟢. Простая ходит по диагонали на клетку вперёд, "
-    "бьёт и назад. Дамка ходит и бьёт на любое расстояние. Бить обязательно, направление выбираете "
-    "сами. На последнем ряду шашка сразу становится дамкой, даже в серии. Продолжайте бой до конца. "
-    "Побитые снимаются после серии. "
+    "Нажми шашку, затем 🟢. Ходи вперёд по диагонали. Бить надо до конца, можно назад. "
+    "На дальнем ряду сразу получишь дамку. Она ходит по всей диагонали."
 )
 
 DRAUGHTS = Game(
@@ -320,37 +333,32 @@ DRAUGHTS = Game(
     "Русские шашки",
     "⚪",
     "board",
-    "Заберите все шашки соперника или заприте их.",
-    _RULES
-    + "Кто остался без ходов, проиграл. Ничья при третьем повторении или по лимиту ходов в окончании.",
+    "Сруби все чужие шашки или запри их.",
+    "Оставь соперника без ходов. " + _RULES,
     _new,
     _view,
     _regular,
 )
 GIVEAWAY = Game(
     "giveaway",
-    "Поддавки",
+    "Шашки-поддавки",
     "🎁",
     "board",
-    "Отдайте все шашки или лишитесь ходов раньше соперника.",
-    _RULES + "Кто остался без ходов, победил. Ничья при третьем повторении или после 15 ходов "
-    "обоих игроков одними дамками без взятий.",
+    "Вынуди соперника забрать все твои шашки.",
+    "Отдай все шашки или останься без ходов. " + _RULES,
     _new,
-    _view,
+    partial(_view, giveaway=True),
     _giveaway,
 )
 
 POOL = Game(
     "pool",
     "Пул-шашки",
-    "⚫",
+    "🔘",
     "board",
-    "Чёрные начинают. Простая становится дамкой лишь в конце хода.",
-    "① ⚫ снизу, ② ⚪ сверху. Выберите шашку и 🟢. Простая идёт по диагонали вперёд, бьёт и назад. "
-    "Дамка ходит и бьёт на расстоянии. Бить обязательно до конца, путь выбираете сами. "
-    "Простая становится дамкой, только если закончила ход на дальнем ряду. Без ходов проигрыш. "
-    "Ничья при третьем повторе или 30 ходах без взятий и превращений. Против трёх дамок одной "
-    "нужно продержаться 13 ходов, на большой диагонали — 5 ходов соперника.",
+    "Начинают чёрные. Дамку получишь только в конце хода.",
+    "Оставь соперника без ходов. Нажми шашку, затем 🟢. Ходи вперёд по диагонали. "
+    "Бить надо до конца, можно назад. Дамку получишь лишь в конце хода на дальнем ряду. Она ходит по всей диагонали.",
     _pool_new,
     _view,
     _regular,

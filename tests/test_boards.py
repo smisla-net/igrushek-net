@@ -175,6 +175,7 @@ def test_reversi_flips_all_directions_and_stops_before_full():
     game.play(state, 0, "d5")
     assert board.count(0) == 17
     assert state["result"] == 0
+    assert "не осталось белых фишек" in game.view(state).status
     assert not available(game, state)
     reject(game, state, "a1")
 

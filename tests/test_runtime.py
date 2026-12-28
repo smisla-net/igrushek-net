@@ -83,7 +83,7 @@ async def publish(live, query):
         )
     )
     args = live.bot.answer_inline_query.await_args
-    assert args.kwargs["is_personal"] and args.kwargs["cache_time"] == 25
+    assert args.kwargs["is_personal"] and args.kwargs["cache_time"] == 600
     result = args.args[1][0]
     await live.act(
         update(
@@ -99,6 +99,49 @@ async def publish(live, query):
     await flush(live)
     assert live.bot.edit_message_media.await_args.kwargs["inline_message_id"] == CARD
     return result.id
+
+
+async def test_uncertain_inline_edit_repairs_latest_board_after_more_moves(live):
+    code = await publish(live, "ttt")
+    await live.act(button(3, code, FRIEND))
+    bot = live.bot
+    bot.edit_message_media.side_effect = TimeoutError()
+    await live.deliver(await db.claim(live.pool))
+    bot.edit_message_media.side_effect = None
+    await live.pool.execute("UPDATE delivery SET due=now()")
+    retry = await db.claim(live.pool)
+    assert retry["pending_repair"]
+    await live.deliver(retry)
+    assert not await db.claim(live.pool)
+
+    # A fresh move must preempt the timer without dropping the repair.
+    def action(suffix):
+        return next(
+            b.callback_data
+            for row in bot.edit_message_media.await_args.kwargs["reply_markup"].inline_keyboard
+            for b in row
+            if (b.callback_data or "").endswith(":" + suffix)
+        )
+
+    await live.act(button(4, action("a1")))
+    item = await db.claim(live.pool)
+    assert item["pending_repair"]
+    await live.deliver(item)
+    latest = bot.edit_message_media.await_args.kwargs
+    assert not await db.claim(live.pool)
+    await live.pool.execute("UPDATE delivery SET due=now(),repair_at=now()")
+    repair = await db.claim(live.pool)
+    assert not repair["pending_repair"]
+    await live.deliver(repair)
+    resent = bot.edit_message_media.await_args.kwargs
+    assert resent["media"].caption == latest["media"].caption
+    assert resent["reply_markup"] == latest["reply_markup"]
+    assert resent["media"].media != latest["media"].media
+    assert not await live.pool.fetchval("SELECT count(*) FROM delivery")
+    # Refresh must also repair an image when the text and cached digest match.
+    await live.act(button(5, action("!sync")))
+    await flush(live)
+    assert bot.edit_message_media.await_args.kwargs["media"].media != resent["media"].media
 
 
 async def test_two_users_never_started_the_bot(live):
@@ -118,7 +161,8 @@ async def test_two_users_never_started_the_bot(live):
         )
         await live.act(button(i, data, seat))
         await flush(live)
-    assert "Победа · Аня" in live.bot.edit_message_media.await_args.kwargs["media"].caption
+    outcome = live.bot.edit_message_media.await_args.kwargs["media"].caption
+    assert "Победа · " in outcome and " Аня" in outcome
     assert not await live.pool.fetchval("SELECT count(*) FROM profiles")
     assert await live.pool.fetchval("SELECT sum(wins) FROM scores") == 1
     live.bot.send_photo.assert_not_awaited()
@@ -205,7 +249,96 @@ async def test_slow_inline_edit_logs_only_timings(live, caplog, monkeypatch):
     ticks = iter([100.0, 100.1, 104.5])
     await publish(live, "ttt")
     match = await live.pool.fetchrow("SELECT id FROM matches")
-    monkeypatch.setattr(telegram, "time", NS(monotonic=Mock(side_effect=ticks)))
+    # A replay with an unchanged JPEG edits only the caption.
     await live.screen("m:" + match["id"])
+    assert live.bot.edit_message_media.await_count == live.monitor.hist["photo"].total() == 1
+    monkeypatch.setattr(telegram, "time", NS(monotonic=Mock(side_effect=ticks)))
+    await live.screen("m:" + match["id"], force_media=True)
+    assert live.bot.edit_message_media.await_count == live.monitor.hist["photo"].total() == 2
     assert "slow inline edit render=0.10s api=4.40s" in caplog.messages
     assert all(CARD not in line and match["id"] not in line for line in caplog.messages)
+
+
+async def test_controls_do_not_wait_for_media_or_block_the_next_move(live, monkeypatch):
+    import asyncio
+
+    # Hang the first board download. A move using its early buttons must
+    # immediately reach the other player and survive completion of the old JPEG.
+    monkeypatch.setattr(telegram, "RECHECK_DELAY", 20)
+    code = await publish(live, "ttt")
+    await live.act(button(3, code, FRIEND))
+    item = await db.claim(live.pool, inline_only=True)
+    pending, release, moved = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    captions = []
+
+    async def media(**kwargs):
+        assert captions and kwargs["reply_markup"] == captions[0]
+        pending.set()
+        await release.wait()
+
+    async def caption(**kwargs):
+        captions.append(kwargs["reply_markup"])
+        if len(captions) > 1:
+            moved.set()
+
+    live.bot.edit_message_caption.side_effect = caption
+    live.bot.edit_message_media.side_effect = media
+    task = asyncio.create_task(live.deliver(item))
+    try:
+        await asyncio.wait_for(pending.wait(), 2)
+        action = captions[0].inline_keyboard[0][0].callback_data
+        await live.act(button(4, action))
+        assert not live.bot.answer_callback_query.await_args.kwargs["show_alert"], (
+            action,
+            live.bot.answer_callback_query.await_args.kwargs["text"],
+        )
+        assert CARD in live.changed and not task.done()
+        await asyncio.wait_for(moved.wait(), 2)
+        assert captions[1] != captions[0]
+        assert await db.claim(live.pool) is None
+    finally:
+        release.set()
+        await asyncio.wait_for(task, 2)
+    assert captions[-1] == captions[1] and not live.changed
+    live.bot.edit_message_media.side_effect = None
+    await flush(live)
+    assert live.bot.edit_message_media.await_args.kwargs["reply_markup"] == captions[1]
+
+
+async def test_poll_acknowledges_commits_while_telegram_answers_are_pending(live):
+    import asyncio
+
+    queued, received = asyncio.Event(), asyncio.Event()
+    offsets = []
+
+    async def updates(**kw):
+        offsets.append(kw["offset"])
+        if len(offsets) == 1:
+            return [button(90, "ex:ttt")]
+        received.set()
+        await asyncio.Future()
+
+    async def slow(*args, **kwargs):
+        queued.set()
+        await asyncio.Future()
+
+    live.bot.get_updates.side_effect = updates
+    live.bot.answer_callback_query.side_effect = slow
+    task = asyncio.create_task(live.poll())
+    try:
+        await asyncio.wait_for(asyncio.gather(queued.wait(), received.wait()), 2)
+        assert offsets == [None, 91]
+        assert await live.pool.fetchval("SELECT count(*) FROM receipts WHERE id=90") == 1
+        assert len(live.replies) == 1
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    assert live.replies is None
+
+
+async def test_reserved_worker_does_not_pick_private_uploads(sql):
+    await db.enqueue(sql, "p:10")
+    assert await db.claim(sql, inline_only=True) is None
+    await db.enqueue(sql, "m:board")
+    assert (await db.claim(sql, inline_only=True))["target"] == "m:board"
+    assert (await db.claim(sql))["target"] == "p:10"

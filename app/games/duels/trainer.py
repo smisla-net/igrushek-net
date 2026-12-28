@@ -5,25 +5,42 @@ for the standard action validator. Equal candidates remain in shuffled order.
 """
 
 from collections import Counter
+from functools import lru_cache
 from itertools import permutations
 
 from app.model import State
 
 from .extra import _PRIZES, balloon_value
-from .puzzles import _DIGITS, _feedback
+from .puzzles import _DIGITS, _feedback, _nim_limit, _nim_moves
 from .table import _value
 
 
+@lru_cache(maxsize=512)
+def _nim_can_win(piles: tuple[int, ...], limit: int) -> bool:
+    """The last taker loses. Sorting the rows leaves only 286 new board shapes."""
+    if not any(piles):
+        return True
+    for i, size in enumerate(piles):
+        for take in range(1, min(limit, size) + 1):
+            child = (*piles[:i], size - take, *piles[i + 1 :])
+            if not _nim_can_win(tuple(sorted(child)), limit):
+                return True
+    return False
+
+
 def _nim(s: State, options: list[str]) -> str | None:
+    moves = _nim_moves(s)
+    fallback = None
     for action in options:
+        if action not in moves:
+            continue
+        fallback = fallback or action
+        row, take = moves[action]
         piles = s["piles"].copy()
-        piles["abc".index(action[0])] -= int(action[1])
-        a, b, c = piles
-        # With only single sticks left, the player facing an odd count loses.
-        losing_position = sum(piles) % 2 == 1 if max(piles) <= 1 else (a ^ b ^ c) == 0
-        if losing_position:
+        piles[row] -= take
+        if not _nim_can_win(tuple(sorted(piles)), _nim_limit(s)):
             return action
-    return None
+    return fallback
 
 
 def _pairs(s: State, options: list[str]) -> str | None:

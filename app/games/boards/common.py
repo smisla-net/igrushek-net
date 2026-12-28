@@ -13,9 +13,9 @@ def check_turn(state: State, player: int, action: str) -> None:
     if "result" in state:
         raise Invalid("Партия уже закончилась.")
     if player != state["turn"] or type(player) is not int:
-        raise Invalid("Сейчас ход соперника.")
+        raise Invalid("Сейчас не твоя очередь.")
     if not isinstance(action, str) or not 1 <= len(action) <= 20 or not action.isascii():
-        raise Invalid("Выберите ход на поле.")
+        raise Invalid("Выбери ход на поле.")
 
 
 def square(index: int, size: int = 8) -> str:
@@ -41,11 +41,6 @@ def by_score(first: int, second: int) -> int:
     return 0 if first > second else 1
 
 
-def outcome(state: State) -> str:
-    result = state["result"]
-    return "Ничья" if result == 2 else f"Победа {SIDES[result]}"
-
-
 def piece_keyboard(
     cells: list[str],
     selected: str,
@@ -68,7 +63,7 @@ def piece_keyboard(
             buttons.append((cell, "s" + name))
     rows = rows_of(buttons)
     if selected and can_cancel:
-        rows.append([("Отменить выбор", "cancel")])
+        rows.append([("Отмена", "cancel")])
     return rows
 
 

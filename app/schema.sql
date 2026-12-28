@@ -2,6 +2,13 @@ CREATE TABLE IF NOT EXISTS profiles (
     uid bigint PRIMARY KEY, name text NOT NULL, page text NOT NULL DEFAULT 'home',
     screen bigint, fav text[] NOT NULL DEFAULT '{}', updated timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS animal text;
+-- Only a private conversation creates a profile. New inline users never get
+-- an unsolicited delivery. A notice is a pending screen rotation, never a secret.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS auto_cards boolean NOT NULL DEFAULT true;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS card_notice text;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS screen_protected boolean NOT NULL DEFAULT false;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS can_message boolean NOT NULL DEFAULT true;
 CREATE TABLE IF NOT EXISTS offers (
     code text PRIMARY KEY, owner bigint NOT NULL, name text NOT NULL,
     games text[] NOT NULL, created timestamptz NOT NULL DEFAULT now()
@@ -13,6 +20,7 @@ CREATE TABLE IF NOT EXISTS matches (
     CONSTRAINT seats CHECK (cardinality(users)=cardinality(names) AND cardinality(users) IN (1,2))
 );
 CREATE INDEX IF NOT EXISTS offers_age ON offers(created);
+CREATE INDEX IF NOT EXISTS matches_users ON matches USING gin(users);
 CREATE INDEX IF NOT EXISTS matches_age ON matches(updated);
 CREATE TABLE IF NOT EXISTS scores (
     uid bigint NOT NULL, game text NOT NULL, played integer NOT NULL, wins integer NOT NULL,
@@ -24,7 +32,18 @@ CREATE TABLE IF NOT EXISTS delivery (
     target text PRIMARY KEY, seq bigint NOT NULL DEFAULT 1, due timestamptz NOT NULL DEFAULT now(),
     tries int NOT NULL DEFAULT 0, leased_until timestamptz NOT NULL DEFAULT '-infinity'
 );
+-- Only passive updates may be coalesced. Manual requests always win.
+ALTER TABLE delivery ADD COLUMN IF NOT EXISTS auto_card boolean NOT NULL DEFAULT false;
+-- A move may send controls first. The same lease later publishes its newest
+-- artwork. Full edits include joins, manual refreshes, results and repairs.
+ALTER TABLE delivery ADD COLUMN IF NOT EXISTS frame text NOT NULL DEFAULT 'full'
+    CHECK (frame IN ('full','turn','photo'));
 CREATE INDEX IF NOT EXISTS delivery_due ON delivery(due);
+-- An ambiguous Telegram edit may land after its retry. Keep a single, delayed
+-- resend on the same leased row, so it cannot race a new move on this board.
+ALTER TABLE delivery ADD COLUMN IF NOT EXISTS repair_at timestamptz;
+CREATE INDEX IF NOT EXISTS delivery_turns ON delivery(due,target)
+    WHERE frame='turn' AND tries=0 AND repair_at IS NULL AND target LIKE 'm:%';
 
 -- One immutable result per finished round on a Telegram card. No FK to
 -- matches: deleting expired boards must never delete anyone's results.
@@ -53,6 +72,31 @@ CREATE TABLE IF NOT EXISTS player_names (
     updated timestamptz NOT NULL
 );
 
+-- A direct match has one private dashboard per participant and no public media URL.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS direct boolean NOT NULL DEFAULT false;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS members bigint[] NOT NULL DEFAULT '{}';
+ALTER TABLE offers ADD COLUMN IF NOT EXISTS opponent bigint;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS turn_alerts boolean NOT NULL DEFAULT false;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS weekly boolean NOT NULL DEFAULT false;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS challenges boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS club_members ON matches USING gin(members);
+CREATE TABLE IF NOT EXISTS matchmaking (
+    uid bigint PRIMARY KEY REFERENCES profiles(uid) ON DELETE CASCADE,
+    game text NOT NULL, staff boolean NOT NULL, joined timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS matchmaking_order ON matchmaking(staff,joined);
+CREATE TABLE IF NOT EXISTS club_notices (
+    uid bigint NOT NULL REFERENCES profiles(uid) ON DELETE CASCADE,
+    kind text NOT NULL CHECK(kind IN ('turn','weekly','invite')),
+    subject text NOT NULL,
+    revision int NOT NULL DEFAULT 0, created timestamptz NOT NULL DEFAULT now(),
+    due timestamptz NOT NULL DEFAULT now(), attempts int NOT NULL DEFAULT 0,
+    status text NOT NULL DEFAULT 'ready' CHECK(status IN ('ready','sent','skipped','unknown','failed')),
+    PRIMARY KEY (uid,kind,subject,revision)
+);
+CREATE INDEX IF NOT EXISTS club_due ON club_notices(due) WHERE status='ready';
+CREATE INDEX IF NOT EXISTS club_recent ON club_notices(uid,kind,created DESC);
+
 -- One explicit whitelist for new finishes and migration of older boards.
 -- A pending replay request increments the card version once after the finish.
 CREATE OR REPLACE VIEW completed_matches AS
@@ -67,7 +111,7 @@ SELECT id AS match_id, version - (replay IS NOT NULL)::int AS version, game,
        CASE WHEN state->>'_host' IN (users[1]::text, users[2]::text)
             THEN (state->>'_host')::bigint END AS host_uid
 FROM matches
-WHERE inline_id IS NOT NULL AND cardinality(users)=2
+WHERE (inline_id IS NOT NULL OR direct) AND cardinality(users)=2
       AND users[1]>0 AND users[2]>0 AND users[1]<>users[2]
       AND state->>'result' IN ('0','1','2','3','4')
       AND COALESCE(state->>'_practice','false')='false';
@@ -113,3 +157,50 @@ SELECT uid,opponent_uid,opponent_name,count(*) AS played,
        max(played_at) AS last_played
 FROM player_history
 GROUP BY uid,opponent_uid,opponent_name;
+
+-- Guests can play inline without granting the bot permission to send DMs.
+CREATE TABLE IF NOT EXISTS bot_users (
+    uid bigint PRIMARY KEY CHECK(uid>0),
+    name text NOT NULL,
+    telegram_lang text NOT NULL CHECK(telegram_lang IN ('ru','en','zh')),
+    preference text CHECK(preference IN ('ru','en','zh')),
+    first_seen timestamptz NOT NULL DEFAULT now(),
+    last_seen timestamptz NOT NULL DEFAULT now(),
+    blocked boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS bot_users_recent ON bot_users(last_seen DESC);
+-- Old records provide a last activity time, not a registration date.
+INSERT INTO bot_users(uid,name,telegram_lang,first_seen,last_seen)
+SELECT DISTINCT ON(uid) uid,name,'ru',updated,updated FROM (
+    SELECT uid,name,updated FROM profiles UNION ALL SELECT uid,name,updated FROM player_names
+) previous WHERE uid>0 ORDER BY uid,updated DESC ON CONFLICT DO NOTHING;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS news boolean NOT NULL DEFAULT false;
+ALTER TABLE offers ADD COLUMN IF NOT EXISTS locale text NOT NULL DEFAULT 'ru';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS locale text NOT NULL DEFAULT 'ru';
+CREATE INDEX IF NOT EXISTS finished_at ON match_history(played_at DESC);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+    id text PRIMARY KEY, author bigint NOT NULL, audience text NOT NULL CHECK(audience IN ('all','ru','en','zh')),
+    body text NOT NULL DEFAULT '', created timestamptz NOT NULL DEFAULT now(),
+    send_at timestamptz, status text NOT NULL DEFAULT 'draft'
+       CHECK(status IN ('draft','queued','cancelled','done')),
+    finished timestamptz
+);
+CREATE TABLE IF NOT EXISTS campaign_queue (
+    campaign text REFERENCES campaigns(id) ON DELETE CASCADE, uid bigint NOT NULL,
+    status text NOT NULL DEFAULT 'ready' CHECK(status IN ('ready','sending','sent','failed','skipped','unknown')),
+    due timestamptz NOT NULL DEFAULT now(), attempts integer NOT NULL DEFAULT 0,
+    PRIMARY KEY(campaign,uid)
+);
+CREATE INDEX IF NOT EXISTS campaign_ready ON campaign_queue(due,campaign) WHERE status='ready';
+CREATE INDEX IF NOT EXISTS campaign_active ON campaign_queue(campaign) WHERE status IN ('ready','sending');
+CREATE TABLE IF NOT EXISTS moderation (
+    actor bigint NOT NULL, subject bigint NOT NULL, blocked boolean NOT NULL,
+    ts timestamptz NOT NULL DEFAULT now()
+);
+
+-- Time-bounded aggregate histograms only. No per-request or player references.
+CREATE TABLE IF NOT EXISTS latency_samples (
+    sampled timestamptz NOT NULL, source text NOT NULL, summary jsonb NOT NULL,
+    PRIMARY KEY (sampled,source)
+);

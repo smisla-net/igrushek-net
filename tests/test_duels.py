@@ -8,6 +8,7 @@ from copy import deepcopy
 
 import pytest
 
+from app import ui
 from app.games.duels import GAMES
 from app.games.duels.lexicon import CLUES, SEEDS, TOPICS
 from app.games.duels.puzzles import CIPHER, NIM, PAIRS
@@ -369,7 +370,7 @@ def test_keys_private_hints_and_shared_locks(monkeypatch):
     s.update(word="полёт", positions=[3, 4, 0, 1, 2], hints=["Крылья", "Ускорение", "В облаках"])
     assert "Крылья" not in str(KEYS.view(s)) and "Ускорение" not in str(KEYS.view(s))
     assert "Крылья" in KEYS.secret(s, 0, "?key") and "Крылья" not in KEYS.secret(s, 1, "?key")
-    assert "Ускорение" in KEYS.secret(s, 1, "?key") and "4 — Ё" in KEYS.secret(s, 0, "?key")
+    assert "Ускорение" in KEYS.secret(s, 1, "?key") and "4 · Ё" in KEYS.secret(s, 0, "?key")
     rejected(KEYS, s, 1, "text:полет")
     rejected(KEYS, s, 0, "text:мост")
     KEYS.play(s, 0, "text:нефть")
@@ -422,9 +423,21 @@ def test_auction_sold_out():
 @pytest.mark.parametrize("g", [RPS, ELEMENTS, AUCTION, BULLETS, TUG, WAVE])
 def test_first_move_changes_banner_while_remaining_secret(g):
     s = g.new()
-    before = g.view(s)
+    match = {
+        "id": "both",
+        "names": ["Лена", "Маша"],
+        "game": g.key,
+        "state": s,
+        "version": 1,
+        "inline_id": "card",
+        "replay": None,
+    }
+    before = ui.match_screen(match)
     action = "text:метафизика" if g is WAVE else buttons(g, s)[0]
     g.play(s, 0, action)
-    after = g.view(s)
-    assert after.lines != before.lines
+    after = ui.match_screen(match)
+    assert after.image != before.image and "Сейчас выбирает" in after.text and "Маша" in after.text
+    other = deepcopy(match)
+    other["state"]["pending"][0] = "скрыто"
+    assert ui.match_screen(other) == after
     contract(g, s)

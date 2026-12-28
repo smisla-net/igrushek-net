@@ -53,7 +53,7 @@ def test_wave_two_keyboards_same_card_and_reveal():
     alternate["pending"][1] = "телескоп"
     alternate["_drafts"][0] = "улитка"
     assert _screen(alternate, 2) == pending
-    assert "Ждём игрока ①" in pending.text and pending.image != opening.image
+    assert "Сейчас выбирает" in pending.text and "Ира" in pending.text and pending.image != opening.image
     for action in ("~дел", "~del", "~ok", "~а"):
         with pytest.raises(Invalid):
             drafts.edit(WAVE, s, 1, action)

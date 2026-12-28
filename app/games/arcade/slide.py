@@ -52,8 +52,11 @@ def _view(state: State) -> View:
         else (str(tile) if tile else "·", "-")
         for i, tile in enumerate(board)
     ]
-    lines = [f"Ходов осталось · {state['remaining']}", "Цель   1 2 3  /  4 5 6  /  7 8 □"]
-    return screen(state, 3, cells, rows_of(buttons, 3), "Сдвиньте плитку со стрелкой", lines)
+    lines = [f"Осталось ходов · {state['remaining']}", "Цель   1 2 3  /  4 5 6  /  7 8 □"]
+    prompt = "Нажми плитку со стрелкой, чтобы сдвинуть её на пустое место.\nСоберите ряды 123, 456 и 78. Зелёные плитки на месте."
+    if state["remaining"] == 1:
+        prompt = "Последний ход! Нажми плитку со стрелкой."
+    return screen(state, 3, cells, rows_of(buttons, 3), prompt, lines)
 
 
 def _play(state: State, player: int, action: str) -> None:
@@ -62,7 +65,7 @@ def _play(state: State, player: int, action: str) -> None:
     blank = board.index(0)
     choices = {f"n{board[i]}": i for i in neighbors(blank, 3)}
     if action not in choices:
-        raise Invalid("Выберите плитку у пустой клетки по горизонтали или вертикали.")
+        raise Invalid("Нажми плитку со стрелкой рядом с пустой клеткой.")
     pos = choices[action]
     board[blank], board[pos] = board[pos], 0
     state["remaining"] -= 1
@@ -78,10 +81,9 @@ SLIDE = Game(
     "Пятнашки 3×3",
     "🔢",
     "coop",
-    "Расставьте восемь плиток за общее число ходов.",
-    "Вместе соберите числа по порядку слева направо. Сверху 1, 2, 3, в середине 4, 5, 6, снизу 7, 8 "
-    "и пустая клетка справа. Ходите по очереди. Нажмите плитку со стрелкой, чтобы сдвинуть её в пустую "
-    "клетку. Зелёным отмечены верные места. Успейте до конца общего запаса ходов.",
+    "Двигайте плитки по очереди. Соберите числа от 1 до 8.",
+    "Соберите ряды 1 2 3 / 4 5 6 / 7 8 □, пока есть ходы. По очереди нажимайте плитку со стрелкой. "
+    "Она сдвинется в пустую клетку. Зелёные плитки уже на месте.",
     _new,
     _view,
     _play,

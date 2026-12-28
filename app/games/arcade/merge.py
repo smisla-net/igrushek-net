@@ -39,10 +39,10 @@ def _view(state: State) -> View:
         label = str(value) if value else ""
         if i == selected:
             cells.append("🟦" + label)
-            buttons.append(("🔵", "-"))
+            buttons.append(("🔵 " + label, "-"))
         elif selected >= 0 and i in pairs[selected]:
             cells.append("🟩" + label)
-            buttons.append(("🟢", f"m{selected}x{i}"))
+            buttons.append(("🟢 " + label, f"m{selected}x{i}"))
         elif selected == -1 and i in pairs:
             cells.append("🟩" + label)
             buttons.append(("🟢 " + label, f"s{i}"))
@@ -51,12 +51,17 @@ def _view(state: State) -> View:
             buttons.append((label or "·", "-"))
     rows = rows_of(buttons, 4)
     if selected >= 0:
-        rows.append([("Отменить выбор", "cancel")])
-        prompt = f"Куда перенести {board[selected]}? Выберите 🟢"
+        rows.append([("Сменить число", "cancel")])
+        prompt = f"Нажми 🟢 рядом с 🔵. Здесь появится сумма. За пару +{2 * board[selected]}."
     else:
-        prompt = "Выберите число с парой 🟢"
+        prompt = "Нажми число с 🟢, затем такое же рядом по горизонтали или вертикали.\nСумма добавится к счёту. Набери больше соперника."
     a, b = state["scores"]
-    lines = [f"① {a}    ② {b}     Пар · {sum(map(len, pairs.values())) // 2}"]
+    lines = [f"Очки   ① {a}    ② {b}"]
+    if selected >= 0:
+        number = board[selected]
+        lines.append(f"{number} + {number} = {2 * number}   ·   Вариантов {len(pairs[selected])}")
+    elif "result" not in state:
+        lines.append(f"Вариантов слияния · {sum(map(len, pairs.values())) // 2}")
     if state["last"]:
         lines.append(state["last"])
     return screen(state, 4, cells, rows, prompt, lines)
@@ -69,7 +74,7 @@ def _play(state: State, player: int, action: str) -> None:
     if selected < 0:
         origins = {f"s{i}": i for i in pairs}
         if action not in origins:
-            raise Invalid("У этого числа нет равного соседа.")
+            raise Invalid("У этого числа нет пары. Выбери число с 🟢.")
         state["selected"] = origins[action]
         return
     if action == "cancel":
@@ -77,7 +82,7 @@ def _play(state: State, player: int, action: str) -> None:
         return
     targets = {f"m{selected}x{i}": i for i in pairs[selected]}
     if action not in targets:
-        raise Invalid("Выберите равное число в соседней клетке по стороне.")
+        raise Invalid("Выбери такое же число рядом по горизонтали или вертикали.")
     target = targets[action]
     points = board[target] * 2
     board[target] = points
@@ -96,12 +101,9 @@ MERGE = Game(
     "Слияние чисел",
     "➕",
     "board",
-    "Соединяйте равные числа, оставляя сопернику мелкие пары.",
-    "Нажмите число с 🟢, затем соседнее равное число по стороне. Во второй клетке появится "
-    "их сумма. Столько же очков получите вы. Всё над освободившейся клеткой падает вниз, "
-    "даже новая сумма. "
-    "Новые пары достаются сопернику. Когда пар больше нет, сравните очки. Больше очков — победа, "
-    "поровну — ничья.",
+    "Соедини равные числа по соседству. Их сумма даёт очки.",
+    "Нажми два одинаковых числа с 🟢 рядом по горизонтали или вертикали. Сумма попадает во вторую "
+    "клетку и в твой счёт. Числа падают вниз. Когда пар нет, побеждает тот, у кого больше очков.",
     _new,
     _view,
     _play,

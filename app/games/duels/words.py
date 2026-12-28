@@ -11,7 +11,6 @@ from .common import (
     available,
     check,
     numbered,
-    prompt,
     reject,
     scores,
     simultaneous,
@@ -32,7 +31,7 @@ def _read(action: str) -> str:
         reject()
     word = action[5:].strip()
     if not re.fullmatch("[А-Яа-яЁё]{2,20}", word):
-        raise Invalid("Введите одно слово из 2–20 русских букв.")
+        raise Invalid("Введи одно слово без пробелов, от 2 до 20 русских букв.")
     return word.lower()
 
 
@@ -49,7 +48,7 @@ def _wave_play(s: State, p: int, action: str) -> None:
     available(s, p)
     word = _read(action)
     if _key(word) in {_key(w) for w in [*s["used"], *s["pair"]]}:
-        raise Invalid("Такое слово уже было на поле. Попробуйте новую ассоциацию.")
+        raise Invalid("Такое слово уже было на поле. Попробуй новую ассоциацию.")
     if (words := submit(s, p, word)) is None:
         return
     s["used"].extend(s["pair"])
@@ -67,7 +66,7 @@ def _wave_history(s: State, p: int, action: str) -> str:
     # Only previously revealed pairs. A submitted answer and a draft are private.
     past = s["used"]
     pairs = [f"{a}  ·  {b}" for a, b in zip(past[::2], past[1::2], strict=True)]
-    return "\n".join(["Эти слова уже были. Не повторяйте их.", *pairs])
+    return "\n".join(["Эти слова уже были. Не повторяй их.", *pairs])
 
 
 def _wave_view(s: State) -> View:
@@ -87,11 +86,15 @@ def _wave_view(s: State) -> View:
         rows.append([("Ранее на поле", "?past")])
     else:
         topic = f"«{left}» и «{right}»"
-    question = prompt(s, "Не сговариваясь, придумайте одно слово, которое связывает эту пару.")
-    status = f"Раунд {step} из 4  ·  {topic}\n{question}"
+    question = (
+        "💭 Не договаривайтесь. Победа за одинаковые ответы! Какое новое слово связывает эту пару?"
+        if not s["used"]
+        else "💭 Не повторяйте прежние слова. Какое новое слово связывает эту пару?"
+    )
+    status = f"🎯 Раунд {step} из 4  ·  {topic}\n{question}"
     if any(word is not None for word in s["pending"]):
-        status += " Оба ответа откроются вместе."
-    lines = [left.upper(), right.upper(), prompt(s, f"Попытка {step} из 4")]
+        status += "\n🔒 Ответы откроются вместе."
+    lines = [left.upper(), right.upper(), f"Попытка {step} из 4"]
     return View(status, rows, lines=lines)
 
 
@@ -100,9 +103,9 @@ WAVE = Game(
     "На одной волне",
     "🌊",
     "coop",
-    "Подберите одно слово на двоих, не договариваясь.",
+    "Кино и кукуруза. Оба подумали про попкорн? Вы выиграли!",
     "Каждый тайно ищет общее слово. Кино и кукуруза → попкорн. Откроем ответы вместе. "
-    "Совпали — победа! Иначе это новая пара. 4 раунда, 2–20 русских букв, Е = Ё. "
+    "Совпали? Победа! Иначе это новая пара. 4 раунда, от 2 до 20 букв, Е = Ё. "
     "Слова с поля повторять нельзя.",
     _wave_new,
     _wave_view,
@@ -127,7 +130,7 @@ def _clues_play(s: State, p: int, action: str) -> None:
     guess = _read(action)
     answer = s["cards"][len(s["cleared"])][0]
     if _key(guess) in s["misses"]:
-        raise Invalid("Уже пробовали это слово. Попробуйте другое.")
+        raise Invalid("Уже пробовали это слово. Набери другое.")
     got_it = _key(guess) == _key(answer)
     s["turn"] = 1 - p
     if not got_it and s["revealed"] < 3:
@@ -135,7 +138,7 @@ def _clues_play(s: State, p: int, action: str) -> None:
         s["revealed"] += 1
         s["last"] = f"«{guess}» не подошло. Открыта подсказка."
         return
-    s["last"] = f"{'Угадали' if got_it else 'Пропустили'} слово «{answer}»."
+    s["last"] = f"{'Угадали' if got_it else 'Не угадали'} слово «{answer}»."
     s["cleared"].append(got_it)
     s["misses"] = []
     s["revealed"] = 1
@@ -148,12 +151,19 @@ def _clues_play(s: State, p: int, action: str) -> None:
 def _clues_view(s: State) -> View:
     count = len(s["cleared"])
     progress = [("🟩✓" if success else "⬜×") for success in s["cleared"]] + [""] * (5 - count)
-    score = f"Угадано  ·  {sum(s['cleared'])} из 3"
+    score = f"До победы осталось угадать · {3 - sum(s['cleared'])}"
     if "result" in s:
-        return View(f"{s['last']} {score}", grid=[progress], lines=[score])
+        score = f"Угадано · {sum(s['cleared'])} из {count}"
+        reason = "Три верных ответа!" if s["result"] == 3 else "Три загадки остались без ответа."
+        return View(f"{s['last']}\n{score}. {reason}", grid=[progress[:count]], lines=[score])
     hints = s["cards"][count][1 : s["revealed"] + 1]
     length = _length(s["cards"][count][0])
-    question = f"Слово {count + 1} из 5  ·  {length}  ·  Ход {SEAT[s['turn']]}"
+    question = f"Слово {count + 1} из 5  ·  {length}  ·  попыток осталось {4 - s['revealed']}"
+    if count == 0 and s["revealed"] == 1:
+        question = (
+            "Угадайте вместе 3 слова из 5. По очереди называйте по одному существительному. "
+            "После ошибки появится подсказка.\n" + question
+        )
     status = "\n".join(filter(None, (s["last"], question, *(f"• {h}" for h in hints))))
     return View(
         status,
@@ -168,10 +178,10 @@ CLUE_GAME = Game(
     "Три подсказки",
     "💡",
     "word",
-    "Вместе отгадайте три загадки по цепочкам подсказок.",
-    "Отвечайте по очереди. После ошибки откроется ещё одна подсказка, после трёх ошибок бот "
-    "покажет разгадку и сменит вопрос. Введите одно существительное "
-    "в именительном падеже. Е и Ё равны. Для общей победы разгадайте три загадки из пяти.",
+    "Отгадайте 3 слова из 5. Ошибка откроет подсказку.",
+    "Угадайте 3 слова из 5. Отвечайте по очереди. На слово у вас 3 общие попытки. "
+    "Проверь длину перед подтверждением. Неверный ответ тратит попытку и открывает подсказку. "
+    "После третьей ошибки увидите ответ. Введите одно существительное в именительном падеже. Е = Ё.",
     _clues_new,
     _clues_view,
     _clues_play,
@@ -199,10 +209,10 @@ def _letters_play(s: State, p: int, action: str) -> None:
     target = _key(s["word"])
     if action.startswith("text:"):
         if not s["guesses"][p]:
-            raise Invalid("Нет попыток для слова целиком. Выберите букву.")
+            raise Invalid("Попытки назвать слово закончились. Нажми букву.")
         guess = _read(action)
         if len(guess) != len(target):
-            raise Invalid(f"В этом слове {_length(target)}.")
+            raise Invalid(f"Нужно {_length(target)}. Попытка не потрачена.")
         s["guesses"][p] -= 1
         if _key(guess) == target:
             remaining = sum(letter not in s["tried"] for letter in target)
@@ -214,7 +224,7 @@ def _letters_play(s: State, p: int, action: str) -> None:
     elif action.startswith("l"):
         letter = _LETTERS[numbered(action[1:], range(len(_LETTERS)))]
         if letter in s["tried"]:
-            raise Invalid("Эту букву уже называли.")
+            raise Invalid("Эту букву уже называли. Выбери другую.")
         s["tried"] += letter
         points = target.count(letter)
         s["scores"][p] += points
@@ -232,7 +242,8 @@ def _letters_view(s: State) -> View:
     cells = [letter.upper() if done or _key(letter) in s["tried"] else "·" for letter in s["word"]]
     # Keep the word on a single line, even when it has an odd number of characters.
     grid = [["🟩" + c if c != "·" else "" for c in cells]]
-    title = f"{s['topic']}  ·  {' '.join(cells)}"
+    word = "".join(cells) if done else " ".join(cells).replace("·", "□")
+    title = f"{s['topic']}  ·  {word}"
     rows = []
     status = [title, s["last"]]
     if not done:
@@ -244,7 +255,27 @@ def _letters_view(s: State) -> View:
         rows.extend(buttons[i : i + 8] for i in range(0, 32, 8))
         if s["guesses"][p]:
             rows.append([(f"Назвать целиком · {s['guesses'][p]}", "input")])
-        status.append(f"Ход {SEAT[p]} · Выберите букву.")
+        if s.get("_typing"):
+            status.append(
+                f"Введи ответ целиком · {_length(s['word'])}.\n"
+                "«Моё слово» покажет черновик только тебе. «Выбрать одну букву» отменит ввод."
+            )
+        elif s["guesses"][p]:
+            if not s["last"]:
+                status.append(
+                    "Нажми букву. За каждое совпадение получишь очко, потом ход соперника. "
+                    "Побеждает тот, у кого больше очков.\n"
+                    "Знаешь ответ? Нажми «Назвать слово». Есть 2 попытки."
+                )
+            else:
+                status.append(
+                    "Нажми букву, чтобы проверить её сразу, или «Назвать слово» для ответа целиком. "
+                    f"Попыток на слово · {s['guesses'][p]}."
+                )
+        else:
+            status.append("Нажми букву. Попытки назвать слово закончились.")
+    else:
+        status.append(f"Итог  {scores(s)}")
     return View("\n".join(filter(None, status)), rows, grid, [s["topic"], f"Очки  {scores(s)}"])
 
 
@@ -253,11 +284,10 @@ LETTERS = Game(
     "Буквенная охота",
     "🔤",
     "word",
-    "Открывайте буквы по очереди или угадайте слово сразу.",
-    "Откройте букву и получите по очку за каждое её появление. Е и Ё равны. Вместо буквы "
-    "каждый может дважды за партию назвать слово целиком. За разгадку получите по очку за "
-    "каждую скрытую букву и ещё одно сверху. Ошибка расходует попытку. Ход всегда переходит "
-    "к сопернику. Когда слово открыто, побеждает лидер по очкам, даже если разгадал другой.",
+    "Открывай буквы за очки или назови всё слово.",
+    "Нажми букву. Каждое её появление даёт очко. Вместо буквы можешь назвать слово целиком "
+    "дважды за партию. За разгадку получишь по очку за каждую скрытую букву и бонус +1. "
+    "Ход всегда переходит сопернику. Побеждает лидер по очкам, даже если разгадал другой. Е = Ё.",
     _letters_new,
     _letters_view,
     _letters_play,
@@ -288,8 +318,8 @@ def _keys_private(s: State, p: int, action: str) -> str:
     slot = s["positions"][p]
     return (
         f"Ключ {SEAT[p]} · {s['hints'][p]}\n"
-        f"Буква № {slot + 1} — {s['word'][slot].upper()}.\n"
-        "Поделитесь подсказкой с напарником."
+        f"Буква № {slot + 1} · {s['word'][slot].upper()}.\n"
+        "Поделись подсказкой с напарником."
     )
 
 
@@ -298,9 +328,9 @@ def _keys_play(s: State, p: int, action: str) -> None:
     guess = _read(action)
     target = s["word"]
     if len(guess) != len(target):
-        raise Invalid(f"Нужно слово из {len(target)} букв.")
+        raise Invalid(f"Нужно слово из {len(target)} букв. Попытка не потрачена.")
     if _key(guess) in {_key(w) for w in s["attempts"]}:
-        raise Invalid("Такая версия уже была. Попытка сохранена.")
+        raise Invalid("Такое слово уже было. Введи другое, попытка не потрачена.")
 
     s["attempts"].append(guess)
     if _key(guess) == _key(target):
@@ -333,14 +363,25 @@ def _keys_view(s: State) -> View:
         )
         points_line = f"Команда  ·  {points} {suffix}"
         return View(
-            f"Загадано слово «{answer}». {points_line}",
+            f"Загадано слово «{answer}». Попыток · {count} из 4.\n{points_line}",
             grid=grid,
             lines=[points_line, f"За скорость  +{s.get('bonus', 0)}"],
         )
-    clue = s["hints"][2] if count >= 2 else "Каждому доступен свой ключ."
-    status = f"Ход {SEAT[s['turn']]} · {len(answer)} букв · {' '.join(lock)}\n{clue}"
+    clue = f"💡 {s['hints'][2]}" if count >= 2 else "🔑 Открой «Мой ключ» и поделись подсказкой."
+    progress = f"Попытка {count + 1} из 4"
+    status = f"{progress}  ·  {len(answer)} букв"
+    if past:
+        status = (
+            f"«{past[-1]}» не подошло. Открыта ещё одна буква.\n"
+            f"{status}  ·  {' '.join(lock).replace('·', '□')}\n{clue}"
+        )
+    else:
+        status += (
+            "\nУгадайте одно слово вместе. Кнопка «Мой ключ» покажет каждому свою букву и подсказку. "
+            "Обменяйтесь ими в чате. Отвечайте по очереди."
+        )
     rows = [[("🔑 Мой ключ", "?key"), ("Назвать слово", "input")]]
-    return View(status, rows, grid, [f"Попытка {count + 1} из 4  ·  {100 - 20 * count} очков", clue])
+    return View(status, rows, grid, [f"{progress}  ·  {100 - 20 * count} очков", clue])
 
 
 KEYS = Game(
@@ -348,12 +389,11 @@ KEYS = Game(
     "Два ключа",
     "🔑",
     "word",
-    "У каждого своя подсказка. Откройте один замок на двоих.",
-    "Нажмите «Мой ключ». Каждый увидит одну букву и свою подсказку. Обсудите их и по очереди "
-    "предлагайте слово. У вас 4 общие попытки. Ошибка открывает букву в верхней строке. "
-    "После двух ошибок появится ещё подсказка. Внизу — история версий. Е и Ё равны. "
-    "За разгадку 100 очков минус 20 за каждую ошибку, плюс одно очко за каждую секунду, "
-    "оставшуюся до конца первой минуты.",
+    "Сравните личные подсказки и угадайте общее слово.",
+    "Открой «Мой ключ» и поделись буквой и подсказкой с напарником. Угадывайте слово "
+    "по очереди. У вас 4 попытки. Ошибка открывает букву, вторая даёт ещё подсказку. Е = Ё.\n"
+    "Разгадка даёт 100 очков. Каждая ошибка отнимает 20. За каждую оставшуюся секунду "
+    "первой минуты получите ещё по очку.",
     _keys_new,
     _keys_view,
     _keys_play,

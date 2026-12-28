@@ -2,7 +2,7 @@
 
 from app.model import Game, Invalid, State, View
 
-from .common import DIRECTIONS, SIDES, by_score, check_turn, end_note, outcome, ray, rows_of, square
+from .common import DIRECTIONS, SIDES, by_score, check_turn, end_note, ray, rows_of, square
 
 EMPTY = -1
 DISCS = ("⚫", "⚪")
@@ -42,19 +42,28 @@ def _view(state: State) -> View:
     score = f"① ⚫ {board.count(0)}   ② ⚪ {board.count(1)}"
     grid = ["" if p == EMPTY else DISCS[p] for p in board]
     if "result" in state:
-        note = end_note(state, "Ходов больше нет")
-        return View(f"{outcome(state)} · {note}", grid=rows_of(grid), lines=[score, note])
+        if 0 not in board or 1 not in board:
+            color = "чёрных" if 0 not in board else "белых"
+            reason = f"На поле не осталось {color} фишек"
+        elif EMPTY not in board:
+            reason = "Поле заполнено"
+        else:
+            reason = "Никто не может перевернуть фишку"
+        note = end_note(state, reason)
+        return View(f"{note}.\n{score}", grid=rows_of(grid), lines=[score, note])
 
     buttons = []
     count = 0
     for pos, cell in enumerate(grid):
         if _flips(board, player, pos):
             count += 1
-            grid[pos] = "•"
+            grid[pos] = "🟢"
             buttons.append(("🟢", square(pos)))
         else:
             buttons.append((cell or "·", "-"))
-    status = f"Ход {SIDES[player]} {DISCS[player]} · Выберите 🟢"
+    status = f"Нажми 🟢, чтобы поставить {DISCS[player]} и перевернуть зажатые фишки."
+    if board.count(EMPTY) == 60:
+        status += "\nНапример, ⚫ ⚪ 🟢 станет ⚫ ⚫ ⚫. Побеждает тот, у кого больше фишек."
     if state["passed"]:
         status = f"{SIDES[1 - player]} пропускает ход. " + status
     return View(status, rows_of(buttons), rows_of(grid), [score, f"Доступно ходов · {count}"])
@@ -64,11 +73,11 @@ def _play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     board = state["board"]
     if action not in POSITIONS:
-        raise Invalid("Выберите клетку на поле.")
+        raise Invalid("Нажми 🟢 на поле.")
     pos = POSITIONS[action]
     captures = _flips(board, player, pos)
     if not captures:
-        raise Invalid("Выберите пустую клетку, где можно перевернуть фишки.")
+        raise Invalid("Здесь нечего перевернуть. Выбери 🟢.")
     board[pos] = player
     for idx in captures:
         board[idx] = player
@@ -84,11 +93,9 @@ REVERSI = Game(
     "Реверси",
     "⚫",
     "board",
-    "Зажимайте чужие фишки между своими, чтобы их перевернуть.",
-    "① начинает за ⚫, ② играет за ⚪. Поставьте фишку на 🟢 так, чтобы между ней и другой вашей "
-    "фишкой оказался непрерывный ряд чужих. Все такие ряды по прямой и диагонали перевернутся. "
-    "Если ходов нет, очередь переходит сопернику. Когда оба без ходов, побеждает тот, у кого больше "
-    "фишек. При равном счёте ничья.",
+    "Зажми чужие фишки между своими, чтобы перевернуть их.",
+    "① играет за ⚫, ② за ⚪. Нажми 🟢. Чужие фишки между твоими перевернутся по прямой и диагонали. "
+    "Если ходов нет, ты пропускаешь ход. В конце побеждает тот, у кого больше фишек.",
     _new,
     _view,
     _play,

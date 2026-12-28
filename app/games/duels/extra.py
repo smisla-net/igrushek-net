@@ -28,7 +28,7 @@ def _unique_secret(s: State, p: int, action: str) -> str:
         reject()
     chosen = " · ".join(map(str, s["picks"][p])) or "пока нет"
     blocked = " · ".join(map(str, s["blocked"][p])) or "нет"
-    return f"Ваши числа — {chosen}\nНа отдыхе — {blocked}"
+    return f"🔒 Твои числа · {chosen}\nПропускают раунд · {blocked}"
 
 
 def _unique_play(s: State, p: int, action: str) -> None:
@@ -44,13 +44,13 @@ def _unique_play(s: State, p: int, action: str) -> None:
         if len(picks) == 3:
             reject()
         if number in s["blocked"][p]:
-            raise Invalid("Это число отдыхает до следующего раунда.")
+            raise Invalid("Это число было в твоей прошлой тройке. Выбери другое.")
         if number in picks:
-            raise Invalid("Уже выбрано. Проверьте свои числа.")
+            raise Invalid("Уже выбрано. Нажми «Мои числа», чтобы увидеть свою тройку.")
         picks.append(number)
         return
     if len(picks) != 3:
-        raise Invalid("Выберите три разных числа.")
+        raise Invalid("Сначала выбери три разных числа.")
     if not s["picks"][1 - p]:
         s["turn"] = 1 - p
         return
@@ -65,7 +65,7 @@ def _unique_play(s: State, p: int, action: str) -> None:
         lead = 0 if s["low"] in a else 1
         prize = _PRIZES[s["rounds"]]
         s["scores"][lead] += prize
-        s["last"] = f"Первое без пары — {s['low']}. Игрок {SEAT[lead]} получает +{prize}."
+        s["last"] = f"Наименьшее без пары · {s['low']}. Игрок {SEAT[lead]} получает +{prize}."
     s["rounds"] += 1
     s["turn"] = s["rounds"] % 2
     if s["rounds"] == len(_PRIZES):
@@ -77,18 +77,23 @@ def _unique_view(s: State) -> View:
     n, p = s["rounds"], s["turn"]
     lines = [f"Очки  {scores(s)}"]
     if n:
-        lines.append("Предыдущие тройки" if done else "Эти числа отдыхают")
+        lines.append("Последние тройки" if done else "Слева числа прошлого раунда")
     grid = []
     for i in (0, 1):
         old = [("🟨" if v == s["low"] else "⬜") + str(v) for v in s["blocked"][i]]
         marks = ["🟩?" if i == 0 else "🟦?"] * len(s["picks"][i])
-        grid.append([SEAT[i], *old] + ([] if done else ["│", *marks, *([""] * (3 - len(marks)))]))
+        cells = [SEAT[i], *old]
+        if not done:
+            if old:
+                cells.append("│")
+            cells.extend(marks + [""] * (3 - len(marks)))
+        grid.append(cells)
     if done:
-        return View(s["last"], [], grid, lines)
+        return View(f"{s['last']}\nИтог  {scores(s)}", [], grid, lines)
     count = len(s["picks"][p])
-    lines.insert(0, f"Раунд {n + 1} из 5   ·   Приз +{_PRIZES[n]}   ·   Ход {SEAT[p]}")
+    lines.insert(0, f"Раунд {n + 1} из 5   ·   Приз +{_PRIZES[n]}")
     if n:
-        lines.append("Справа — новый выбор")
+        lines.append("Справа новый выбор")
     rows = []
     if count < 3:
         numbers = [("·", "-") if i in s["blocked"][p] else (str(i), str(i)) for i in range(1, 10)]
@@ -98,21 +103,36 @@ def _unique_view(s: State) -> View:
     rows.append([("Мои числа", "?mine")])
     if count:
         rows[-1].append(("Стереть", "undo"))
-    instruction = "Подтвердите тройку." if count == 3 else f"Выберите три числа тайно · {count}/3."
-    status = "\n".join(filter(None, (lines[0], s["last"], instruction)))
+    if count == 3:
+        instruction = "Проверь «Мои числа» и подтверди тройку. «Стереть» убирает последнюю цифру."
+    elif not count and not n:
+        instruction = (
+            "Тайно выбери 3 разных числа. Общие числа вычеркнем. "
+            "Приз получит тот, у кого останется самое маленькое число.\nНабери больше очков за 5 раундов."
+        )
+    elif not count:
+        instruction = (
+            "Выбери тайно 3 числа. Твоя прошлая тройка сейчас недоступна. "
+            "Побеждает наименьшее число без пары."
+        )
+    else:
+        instruction = "Выбери ещё два числа." if count == 1 else "Выбери последнее число."
+        instruction += " Кнопка «Мои числа» покажет выбор только тебе."
+    last = f"Итог раунда {n} · {s['last']}" if n else ""
+    status = "\n".join(filter(None, (lines[0], last, instruction)))
     return View(status, rows, grid, lines)
 
 
 UNIQUE = Game(
     "unique",
-    "Один такой",
-    "🔢",
+    "Число без пары",
+    "🔣",
     "duel",
-    "Вычеркните совпадения и выиграйте самым маленьким числом.",
-    "По очереди тайно выберите по три разных числа от 1 до 9 и подтвердите. Кнопка «Мои числа» "
-    "показывает выбор только вам. Совпадения вычёркиваются. Приз получает владелец наименьшего "
-    "числа без пары. Если тройки совпали, приз сгорает. В следующем раунде свои три числа "
-    "повторять нельзя. За пять раундов разыгрывается 1, 2, 1, 2 и 3 очка. Побеждает наибольшая сумма.",
+    "Выберите по 3 числа. Победит наименьшее без пары.",
+    "Тайно выбери и подтверди три разных числа от 1 до 9. Совпадения вычёркиваем. Например, "
+    "у ① набор 123, у ② набор 134. Общие 1 и 3 выбывают. Выигрывает ① с двойкой.\n\n"
+    "Если тройки одинаковые, приз сгорает. Свои числа нельзя брать в следующем раунде. "
+    "Призы за 5 раундов · 1, 2, 1, 2 и 3 очка. Побеждает наибольшая сумма.",
     _unique_new,
     _unique_view,
     _unique_play,
@@ -142,7 +162,7 @@ def _balloon_play(s: State, p: int, action: str) -> None:
     points = balloon_value(size)
     if action == "bank":
         if not size:
-            raise Invalid("Сначала надуйте шар.")
+            raise Invalid("Сначала нажми «Надуть», чтобы набрать очки.")
         event = "шар завязан"
     elif action in ("pump", "patch"):
         if size >= 8:
@@ -150,13 +170,13 @@ def _balloon_play(s: State, p: int, action: str) -> None:
         protected = action == "patch"
         if protected:
             if not s["saved"][p] or size < 2:
-                raise Invalid("Запасной клапан доступен с третьего шага один раз за игру.")
+                raise Invalid("Клапан можно использовать с третьего шага один раз за игру.")
             s["saved"][p] = False
         if size + 1 < s["pop"]:
             s["size"] += 1
             return
         if protected:
-            event = "спас клапан"
+            event = "шар лопнул, клапан сохранил очки"
         else:
             event = "шар лопнул"
             points = 0
@@ -176,15 +196,19 @@ def _balloon_view(s: State) -> View:
     grid = []
     for i, color in enumerate(("🟩", "🟦")):
         history = [color + str(v) if v else "💥" for v in s["history"][i]]
-        grid.append([SEAT[i], *history, *([""] * (3 - len(history))), "🛡" if s["saved"][i] else "·"])
+        row = [SEAT[i], *history, *([""] * (3 - len(history)))]
+        if "result" not in s:
+            row.append("🛡" if s["saved"][i] else "×")
+        grid.append(row)
     if "result" in s:
         lines.append("Три шара у каждого")
-        return View(s["last"], [], grid, lines)
+        return View(f"{s['last']}\nИтог  {scores(s)}", [], grid, lines)
     p, size = s["turn"], s["size"]
     risk = 0 if size < 2 else round(100 / (9 - size))
     now, future = balloon_value(size), balloon_value(size + 1)
-    lines.insert(0, f"Шар {len(s['history'][p]) + 1} из 3   ·   Ход {SEAT[p]}")
-    lines.append(f"На кону {now}   ·   Риск {risk}%")
+    lines.insert(0, f"Шар {len(s['history'][p]) + 1} из 3")
+    lines.append(f"На кону {now}   ·   Риск {risk}%" if size < 8 else "Максимум · 36 очков")
+    lines.append("🛡 Клапан есть   ·   × Уже потрачен")
     grid.append(
         ["🟨" + str(balloon_value(i)) if i <= size else str(balloon_value(i)) for i in range(1, 9)]
     )
@@ -195,21 +219,32 @@ def _balloon_view(s: State) -> View:
             rows[0].append(("🛡 С клапаном", "patch"))
     if size:
         rows.append([(f"Забрать {now}", "bank")])
-    note = "Предел! Завяжите шар." if size == 8 else f"Риск хлопка на следующем шаге — {risk}%."
+    if size == 8:
+        note = "Шар больше не вырастет. Нажми «Забрать 36»."
+    elif size == 0:
+        note = "Нажми «Надуть до 1». Первые два шага безопасны."
+        if not s["history"][p]:
+            note += "\nЗабери очки до хлопка. Лопнувший шар даст 0. Набери больше очков за три шара."
+    elif size == 1:
+        note = "Забери 1 очко или нажми «Надуть до 3». Шар точно не лопнет."
+    else:
+        note = f"Забери {now} или надуй до {future}. Риск хлопка · {risk}%."
+        if s["saved"][p]:
+            note += f"\n🛡 Клапан сохранит {now} при хлопке. Один раз за игру, только на этот шаг."
     status = "\n".join(filter(None, (lines[0], s["last"], note)))
     return View(status, rows, grid, lines)
 
 
 BALLOON = Game(
     "balloon",
-    "Лопни шар",
+    "Не лопни шар",
     "🎈",
     "duel",
-    "Надувайте до предела или заберите очки, пока шар цел.",
-    "По очереди надувайте свои шары, по три на игрока. Шар лопнет на случайном шаге от 3 до 9. "
-    "Каждый шаг увеличивает награду. Заберите её до хлопка, иначе потеряете очки за этот шар. "
-    "Один раз за партию можно надуть с клапаном. Он сохранит текущие очки при хлопке только на этом "
-    "шаге и сгорит даже при успехе. После восьмого шага заберите приз. Выигрывает большая сумма.",
+    "Надуй шар и забери очки, пока он не лопнул.",
+    "Надувай шар, чтобы набрать очки. Первые два шага безопасны, потом шар может лопнуть. "
+    "«Забрать» сохраняет очки и передаёт ход. Лопнул? За этот шар получишь 0. Предел · 36 очков.\n"
+    "🛡 Раз за игру надуй с клапаном. Если шар лопнет на этом шаге, очки сохранятся. "
+    "Выиграй по сумме очков за три шара.",
     _balloon_new,
     _balloon_view,
     _balloon_play,

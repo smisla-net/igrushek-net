@@ -1,3 +1,21 @@
-Иллюстрация duo.png создана встроенным imagegen для этого проекта. Запрос
+# Графика «Игрушек.нет»
 
-Use case: logo-brand. Original game art for a Russian Telegram two-player board game bot. Create a square, very bold, premium collectible character illustration for a tiny profile icon, no text. Two friendly mischievous rival toy characters, a chunky turquoise rounded six-sided die with navy pips and a little cobalt bandana, and a fiery orange-red rounded toy pawn with a yellow crown slightly tilted to one side. Both have simple black eyes and smiling expressive faces. The pair lean in towards each other playfully side by side, like best friends, raising their tiny fists in a friendly fist bump in the middle. Cute iconic distinct silhouettes, 3D soft vinyl toy render, extremely appealing designer art, strong readable facial expressions and long curved highlights. Saturated deep indigo-to-violet studio backdrop with a few small hand drawn yellow impact accent lines above the fist bump, no sparkles elsewhere. Cinematic soft studio rim light, subtle tactile surface, full composition comfortably fits in circular crop, concentrated in central 78%. No letters, typography, logos, frame, UI or watermark.
+Снимок айдентики «смысла.нет» из студийного каталога `site/identity`. Сервер работает с локальными файлами и не обращается к сайту за картинками или шрифтами.
+
+- `colors.json` содержит роли brand, light, dark и print из `tokens/roles.json`. Красный знак и цвета текста берутся оттуда. У клеток есть отдельные сигнальные цвета для правил и кнопок Telegram.
+- `mascot.webp`, `mascot-spin.png`, `mascot-flight.png`, `bot.webp` и `workbench.webp` взяты из `assets/art/`. Варианты лица love и wink получены из студийных SVG в `assets/illustration/` при размере 520 × 520. Знак mark взят из `assets/brand/mark.svg` при размере 160 × 160. Иллюстрации принадлежат студии.
+- В `inter/` три начертания Inter из локальных наборов latin и cyrillic в `assets/fonts/`. FontTools зафиксировал ось wght на 590, 710 и 810 и объединил пары таблиц для Pillow. Лицензия SIL OFL в `inter/OFL.txt`.
+- Значки Lucide React 0.555.0, как на сайте студии. Лицензия в `LUCIDE.txt`. Ключи в `icons.json` по порядку соответствуют ячейкам `icons.png` слева направо, 9 столбцов, шаг 144 пикселя. Штрих в координатах 24 × 24 равен 2,3 с круглыми концами. Для новой игры добавьте её ключ и соответствующий знак в конец листа.
+- Типографика, логотип и иллюстрации собираются в `app/brand.py`. Макеты меню, приглашений, результатов и полей лежат в `app/picture.py`. За содержимое отдельных клеток отвечает `app/field_art.py`.
+
+Все значимые элементы оставляют запас минимум 8% от каждой стороны. Проверка `tests/test_brand.py` разбирает итоговые JPEG, включая личные карты, и сверяет границы с допустимой областью. После изменения макета проверьте также чтение подписей на ширине 320 пикселей.
+
+## Персонажи на баннерах
+
+В `poses/` лежат 16 прозрачных WebP из иллюстраций студии для Telegram. Это кадры без подписей из `telegram/source/studio.png`, `telegram/source/gestures.png` и второй серии `telegram/source/02/`. Чтобы собрать файлы заново, запустите из корня бота `node tools/studio_poses.mjs ../smisla.net/site/identity`. Экспортёр использует Playwright, Chromium и сценарии рисования из библиотеки студии. На сервер достаточно положить готовый каталог `poses/` вместе с остальной графикой.
+
+У обложки четыре варианта. Жесты для разделов задаёт `COVERS`, для отдельных игр `FEATURED`, для остальных игр `COLLECTIONS` в `app/picture.py`. Первый цвет определяет начало цикла светлой бумаги, графита, киновари и тёплой бумаги с точечным растром. Оформление берётся из `brand.variant` до рендера. При повторном показе той же партии сохраняйте вариант. Значки инлайн-поиска, клетки доски и обозначения игроков от него не зависят.
+
+## Обложки для inline-поиска
+
+Для каждой игры есть квадратный JPEG 256 × 256 в `covers/<ключ>.jpg`. Векторные исходники собраны в `tools/draw_covers.cjs`. Подготовка на рабочей машине требует Node.js 22+ и sharp 0.35.6. Из корня проекта выполни `node tools/draw_covers.cjs`, для сверки уже готовых JPEG добавь `--check`. Оба запуска собирают листы по 52 и 160 пикселей в `work/covers/`. В контейнере нужен только каталог готовых картинок.

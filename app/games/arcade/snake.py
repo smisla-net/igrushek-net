@@ -8,7 +8,7 @@ from app.model import Game, Invalid, State, View
 from .common import neighbors, screen
 
 HEAD = ("🔵", "🟠")
-BODY = ("🟦", "🟨")
+BODY = ("🟦", "🟧")
 DIRECTIONS = {"left": -1, "up": -7, "down": 7, "right": 1}
 ARROWS = {"left": "⬅️", "up": "⬆️", "down": "⬇️", "right": "➡️"}
 
@@ -58,14 +58,15 @@ def _view(state: State) -> View:
     buttons = [(arrow, action) if action in moves else ("·", "-") for action, arrow in ARROWS.items()]
     a, b = (len(snake) - 3 for snake in state["snakes"])
     lines = [f"① 🔵 {a} из 4    ② 🟠 {b} из 4", f"Ходов осталось · {state['remaining']}"]
-    return screen(state, 7, cells, [buttons], f"{HEAD[state['turn']]} Выберите направление", lines)
+    prompt = f"Голова змейки {HEAD[state['turn']]}. Нажми стрелку рядом с головой, чтобы сделать шаг.\nСобери 4 🍎 или запри соперника."
+    return screen(state, 7, cells, [buttons], prompt, lines)
 
 
 def _play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     moves = _options(state)
     if action not in moves:
-        raise Invalid("Змейка может ползти только в зелёную клетку.")
+        raise Invalid("Выбери стрелку в сторону зелёной клетки.")
     pos = moves[action]
     snake = state["snakes"][player]
     snake.insert(0, pos)
@@ -91,11 +92,9 @@ SNAKE = Game(
     "Две змейки",
     "🐍",
     "duel",
-    "Соберите четыре яблока или перекройте дорогу сопернику.",
-    "① управляет 🔵, ② управляет 🟠. По очереди делайте шаг на соседнюю зелёную клетку. "
-    "Яблоко удлиняет змейку. Без яблока хвост уходит, на его место можно шагнуть. Через края "
-    "и другие занятые клетки хода нет. Новые яблоки появятся, когда съедены оба. Соберите четыре "
-    "или оставьте соперника без хода. Через 40 ходов побеждает тот, кто съел больше. При равенстве ничья.",
+    "Съешь 4 яблока или запри соперника.",
+    "Собери 4 🍎 или запри соперника. Стрелкой шагни на зелёную клетку. Можно на место кончика своего хвоста. "
+    "Яблоко удлиняет змейку. После 40 ходов побеждает тот, кто съел больше.",
     _new,
     _view,
     _play,

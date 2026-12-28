@@ -2,7 +2,7 @@
 
 from app.model import Game, Invalid, State, View
 
-from .field import DIRECTIONS, RNG, active, address, grid, private, steps
+from .field import DIRECTIONS, RNG, active, address, grid, private, require_seat, steps
 
 SIZE = 6
 START, PORT = 30, 5
@@ -56,20 +56,38 @@ def new() -> State:
         "power": BATTERIES,
         "fuel": FUEL,
         "visited": [START],
-        "log": "Держите курс на порт Е1.",
+        "log": "Доведите лодку из А6 в порт Е1 за 8 ходов.",
     }
 
 
-def _direction(first: int, second: int) -> str:
+def direction(first: int, second: int) -> str:
     return next(DIRECTIONS[k] for k, v in NEIGHBORS[first].items() if v == second)
 
 
 def _course_text(s: State, dest: int) -> str:
-    return f"{_direction(s['pos'], dest)} {address(dest, SIZE)}"
+    return f"{direction(s['pos'], dest)} {address(dest, SIZE)}"
+
+
+def course_report(s: State, player: int) -> str:
+    """Lead with the selected cell. Each operator may consult just one hazard layer."""
+    require_seat(player)
+    dest = s["course"]
+    if dest is None:
+        return ""
+    cell = address(dest, SIZE)
+    if dest == PORT:
+        return f"★ {cell} · порт без сноса"
+    if player == 0:
+        return f"★ {cell} · " + (
+            "мина! Попроси ② сменить курс." if dest in s["mines"] else "без мины. Сверь снос с ②."
+        )
+    anchor = f"Якорь · {cell}" if s["power"] else "Якорей нет"
+    return f"★ Снос {cell} → {address(s['drift'][dest], SIZE)}   {anchor}"
 
 
 def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?radar")
+    course = course_report(s, player)
     if player == 0:
         cells = ["🟦"] * (SIZE * SIZE)
         for pos in s["mines"]:
@@ -79,26 +97,36 @@ def secret(s: State, player: int, action: str) -> str:
         mines = " ".join(address(pos, SIZE) for pos in sorted(s["mines"]))
         return "\n".join(
             [
-                "① Мины · А Б В Г Д Е",
+                course or "① Мины · Сверь снос с ②",
+                "    А Б В Г Д Е",
                 *[f"{n}  {''.join(row)}" for n, row in enumerate(grid(cells, SIZE), 1)],
                 mines,
-                "Сверьте течение с ②.",
             ]
         )
     # The route solver can see every current. Give the team the same information
     # without giving the second operator any mine locations. Keep the text under
     # Telegram's alert limit, including when all four directions are available.
-    arrows = ["⚓" if cell == PORT else _direction(cell, dest) for cell, dest in enumerate(s["drift"])]
+    arrows = ["⚓" if cell == PORT else direction(cell, dest) for cell, dest in enumerate(s["drift"])]
     report = [
-        "② Течения после шага",
+        course or "② Течения после шага",
         "    А Б В Г Д Е",
         *[f"{n}  {' '.join(row)}" for n, row in enumerate(grid(arrows, SIZE), 1)],
     ]
+    if course:
+        advice = "Нажми «В порт»." if s["course"] == PORT else "Сверь обе клетки с ①. Курс можно сменить."
+        return "\n".join([*report, advice])
+    anchor = "Якорь отменяет снос." if s["power"] else "Якорей нет."
+    return "\n".join(report + landings(s) + [anchor])
+
+
+def landings(s: State) -> list[str]:
+    """Public to the current operator only, independent of all mine positions."""
+    report = []
     for dest in NEIGHBORS[s["pos"]].values():
         mark = "★ " if dest == s["course"] else ""
         drift_to = "порт" if dest == PORT else address(s["drift"][dest], SIZE)
         report.append(f"{mark}{_course_text(s, dest)} → {drift_to}")
-    return "\n".join(report + ["Якорь отменяет снос."])
+    return report
 
 
 def play(s: State, player: int, action: str) -> None:
@@ -111,7 +139,7 @@ def play(s: State, player: int, action: str) -> None:
         return
 
     if action == "back":
-        s.update(turn=0, course=None, log="Курс отменён. Уточните маршрут.")
+        s.update(turn=0, course=None, log="Курс отменён. Ход и заряды не потрачены.")
         return
     if action not in ("drift", "anchor"):
         raise Invalid("Выберите режим движения.")
@@ -126,21 +154,24 @@ def play(s: State, player: int, action: str) -> None:
         route.append(s["drift"][route[0]])
 
     s.update(turn=0, course=None, fuel=s["fuel"] - 1)
-    origin = _chart(s)
-    log = [origin]
+    log = [_chart(s)]
     for cell in route:
         s["pos"] = cell
         s["visited"].append(cell)
         log.append(_chart(s))
         if cell in s["mines"]:
-            s.update(result=4, log=f"Мина в {_chart(s)}. Лодка затонула.")
+            s.update(result=4, log=" → ".join(log) + f". Мина в {_chart(s)}. Лодка затонула.")
             return
         if cell == PORT:
-            s.update(result=3, log=f"Лодка в порту за {FUEL - s['fuel']} ходов!")
+            s.update(
+                result=3,
+                log=" → ".join(log) + f". Лодка в порту! Сделано ходов · {FUEL - s['fuel']} из {FUEL}.",
+            )
             return
-    s["log"] = " → ".join(log) + "."
+    s["log"] = " → ".join(log) + (" · бросили якорь." if action == "anchor" else ".")
     if not s["fuel"]:
-        s.update(result=4, log="Топливо кончилось. Порт остался за горизонтом.")
+        s["result"] = 4
+        s["log"] += " Топливо кончилось. До порта не добрались."
 
 
 def view(s: State) -> View:
@@ -157,29 +188,40 @@ def view(s: State) -> View:
     status = s["log"]
     if not done:
         if s["turn"] == 0:
-            status += " ① Откройте радар. Сверьте мины и течения с ②, затем задайте курс."
+            if s["fuel"] == FUEL:
+                status += "\nОба нажмите «Мой радар». У ① карта мин, у ② карта течений."
+            status += "\nСверьте путь в чате. Затем ① выбирает стрелкой безопасную клетку."
             rows = [[(_course_text(s, cell), key) for key, cell in NEIGHBORS[s["pos"]].items()]]
         else:
             cells[s["course"]] = "🎯"
             dest = address(s["course"], SIZE)
             if s["course"] == PORT:
-                status = "② Подтвердите вход в порт Е1. Течение здесь не действует."
+                status = "⚓ Курс на Е1. Здесь нет течения.\nНажми «В порт», чтобы завершить путь."
             else:
-                status = f"Курс на {dest}. ② Сверьте снос на радаре с минами у ①."
+                status = (
+                    f"🎯 Курс на {dest}. Нажми «Мой радар». Снос указан в первой строке для ②.\n"
+                    "Сверь обе клетки с картой мин у ①. Обе безопасны? Жми «По течению»."
+                )
                 if s["power"]:
-                    status += f" Якорь оставит вас в {dest}."
+                    status += f"\n⚓ «Бросить якорь» остановит лодку в {dest}. От мины там он не спасёт."
+                else:
+                    status += "\n⚓ Якорей нет."
+                status += "\n↩ Сменить курс можно бесплатно."
             controls = [("В порт" if s["course"] == PORT else "По течению", "drift")]
             if s["power"] and s["course"] != PORT:
                 controls.append(("Бросить якорь", "anchor"))
             rows = [controls, [("Сменить курс", "back")]]
         rows.append([("📡 Мой радар", "?radar")])
+    progress = (
+        f"Сделано ходов · {FUEL - s['fuel']} из {FUEL}" if done else f"Осталось ходов · {s['fuel']}"
+    )
     return View(
         status,
         rows,
         grid(cells, SIZE),
         [
             f"Лодка {_chart(s)}  ·  Порт Е1",
-            f"Ходы {s['fuel']}  ·  Якорь {s['power']}",
+            f"{progress}  ·  Якорей {s['power']}",
             "① Мины   ② Течения",
         ],
         coords="ru",
@@ -191,12 +233,12 @@ GAME = Game(
     "Два радиста",
     "📡",
     "coop",
-    "Один видит мины, другой — течение. Доведите лодку до порта.",
-    "Дойдите из А6 в Е1 за 8 ходов. «Мой радар» у ① показывает мины, у ② — карту течений. "
-    "Обсудите маршрут в чате. ① выбирает соседнюю клетку. Из неё лодку снесёт ещё на одну "
-    "клетку по стрелке. ② разрешает снос или бросает якорь, чтобы остаться на выбранной клетке. "
-    "У якоря 3 заряда. До движения ② может бесплатно вернуть ход ①. Мина на любом шаге губит "
-    "лодку. В порту сноса нет.",
+    "Сравните карты мин и течений. Доведите лодку до порта.",
+    "Доберитесь из А6 в Е1 за 8 ходов. Нажмите «Мой радар» и обсудите путь в чате. "
+    "① видит мины и выбирает соседнюю клетку. ② видит течения и решает, плыть ли из неё "
+    "ещё на одну клетку по стрелке. Якорь отменяет второй шаг. У него 3 заряда. "
+    "Пока лодка не двинулась, ② может бесплатно вернуть выбор курса ①. "
+    "Мина на любом шаге губит лодку. В порту сноса нет.",
     new,
     view,
     play,

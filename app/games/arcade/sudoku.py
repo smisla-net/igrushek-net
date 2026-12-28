@@ -37,6 +37,8 @@ def _new() -> State:
 
 def _view(state: State) -> View:
     selected = state["selected"] if "result" not in state else -1
+    # Previous matches don't have feedback. Never infer it from the answer key.
+    feedback = state.get("feedback")
     cells = []
     buttons = []
     for i, digit in enumerate(state["board"]):
@@ -44,6 +46,8 @@ def _view(state: State) -> View:
         shade = "⬛" if (row // 2 + col // 2) % 2 else "⬜"
         if i == selected:
             shade = "🟦"
+        elif feedback and i == feedback["cell"]:
+            shade = "🟩" if feedback["correct"] else "🟧"
         cells.append(shade + (str(digit) if digit else ""))
         if selected >= 0 or digit:
             buttons.append(("🔵" if i == selected else str(digit or "·"), "-"))
@@ -54,14 +58,16 @@ def _view(state: State) -> View:
         rows.extend(
             [
                 [(str(value), f"d{selected}x{value}") for value in range(1, 5)],
-                [("Отменить выбор", "cancel")],
+                [("Сменить клетку", "cancel")],
             ]
         )
-        prompt = "Поставьте цифру в синюю клетку"
+        prompt = "Выбери цифру для 🔵 в ряду под полем."
     else:
-        prompt = "Выберите свободную клетку"
+        prompt = "Нажми «+», затем выбери цифру от 1 до 4."
+        if not state["last"]:
+            prompt += "\nБез повторов в строке, столбце и блоке 2×2. За верную цифру +1, за каждую закрытую группу ещё +1."
     a, b = state["scores"]
-    lines = [f"① {a}    ② {b}     Осталось · {state['board'].count(0)}"]
+    lines = [f"① {a}    ② {b}     Пустых клеток · {state['board'].count(0)}"]
     if state["last"]:
         lines.append(state["last"])
     return screen(state, 4, cells, rows, prompt, lines)
@@ -73,7 +79,7 @@ def _play(state: State, player: int, action: str) -> None:
     if pos < 0:
         choices = {f"s{i}": i for i, n in enumerate(board) if not n}
         if action not in choices:
-            raise Invalid("Нажмите на свободную клетку.")
+            raise Invalid("Выбери клетку с «+».")
         state["selected"] = choices[action]
         return
     if action == "cancel":
@@ -81,18 +87,20 @@ def _play(state: State, player: int, action: str) -> None:
         return
     guesses = {f"d{pos}x{digit}": digit for digit in range(1, 5)}
     if action not in guesses:
-        raise Invalid("Выберите цифру от 1 до 4 для отмеченной клетки.")
+        raise Invalid("Выбери цифру от 1 до 4 для 🔵.")
 
     board[pos] = state["solution"][pos]
-    if guesses[action] == board[pos]:
+    correct = guesses[action] == board[pos]
+    state["feedback"] = {"cell": pos, "correct": correct}
+    if correct:
         row, col = divmod(pos, 4)
         corner = (row // 2) * 8 + (col // 2) * 2
         groups = (board[4 * row : 4 * row + 4], board[col::4], [board[corner + j] for j in (0, 1, 4, 5)])
         points = 1 + sum(all(group) for group in groups)
-        state["last"] = f"{SIDES[player]} Верно · +{points}"
+        state["last"] = f"{SIDES[player]} 🟩 Верно · +{points}"
     else:
         points = -1
-        state["last"] = f"{SIDES[player]} Ошибка · −1    Верная цифра · {board[pos]}"
+        state["last"] = f"{SIDES[player]} 🟧 Ошибка · −1    Верная цифра · {board[pos]}"
     state["scores"][player] += points
     state.update(turn=1 - player, selected=-1)
     if 0 not in board:
@@ -104,11 +112,9 @@ SUDOKU = Game(
     "Мини-судоку",
     "🧩",
     "board",
-    "Расставьте цифры 1–4 и получите бонусы за завершённые группы.",
-    "В каждой строке, столбце и блоке 2×2 нужны цифры 1–4 без повторов. По очереди выбирайте "
-    "пустую клетку, затем цифру. Верный ответ даёт 1 очко и ещё по 1 за каждую завершённую строку, "
-    "столбец и блок. За ошибку теряете 1 очко, верная цифра открывается без бонусов. Когда поле "
-    "заполнится, побеждает игрок с большим счётом. При равенстве ничья.",
+    "Ставь цифры от 1 до 4. Закроешь ряд, получишь бонус.",
+    "Нажми «+» и цифру от 1 до 4. Без повторов в строке, столбце и блоке 2×2. "
+    "За верный ответ +1, за каждую полную группу ещё +1. При ошибке −1, бот впишет ответ. Победи по очкам.",
     _new,
     _view,
     _play,

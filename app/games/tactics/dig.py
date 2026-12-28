@@ -1,6 +1,6 @@
 """Coordinate a dig. Clues count every tomb, including those already excavated."""
 
-from app.games.duels.common import available, prompt, simultaneous, submit
+from app.games.duels.common import available, simultaneous, submit
 from app.model import Game, State, View
 
 from .field import RNG, address, choose, grid, keyboard, nearby, private
@@ -26,7 +26,8 @@ def play(s: State, player: int, action: str) -> None:
         return
     first, second = pair
     marked = []
-    for pos in set(pair):
+    visited = sorted(set(pair))
+    for pos in visited:
         if pos not in s["survey"]:
             s["survey"].append(pos)
         if pos in s["tombs"]:
@@ -35,26 +36,50 @@ def play(s: State, player: int, action: str) -> None:
         s["opened"].append(first)
         s["last"] = f"Вместе открыли гробницу в {marked[0]}!"
     elif marked:
-        s["last"] = "Найдена гробница! " + ", ".join(marked) + ". Нужны двое."
+        noun = "Вход" if len(marked) == 1 else "Входы"
+        s["last"] = f"🏺 {noun} в {' и '.join(marked)}."
     else:
-        s["last"] = "Только песок. Сверьте цифры на карте."
+        spots = " и ".join(address(i, SIZE) for i in visited)
+        s["last"] = f"В {spots} только песок."
     if len(s["opened"]) >= 2:
         s["result"] = 3
-    elif s["rounds"] == DAYS:
-        s.update(result=4, last="Время истекло. Все тайники отмечены на карте.")
+    elif len(s["opened"]) + DAYS - s["rounds"] < 2:
+        s["result"] = 4
+        s["last"] += (
+            " Время истекло."
+            if s["rounds"] == DAYS
+            else " За последний день уже не открыть две гробницы."
+        )
+
+
+def task(s: State) -> str:
+    """Use surveyed locations only. A joint blind pick can win even on the last day."""
+    visible = sorted(set(s["survey"]).intersection(s["tombs"]).difference(s["opened"]))
+    if visible:
+        spots = ", ".join(address(i, SIZE) for i in visible)
+        return f"🏺 Видимые входы · {spots}\nДоговоритесь об одном входе и оба нажмите его."
+    if DAYS - s["rounds"] <= 2 - len(s["opened"]):
+        return (
+            "⏳ Времени на разведку нет. Выберите одну точку и оба нажмите её. "
+            "Если там гробница, вы сразу её откроете."
+        )
+    return (
+        "⛏ Разведайте две разные точки. Числа покажут, сколько гробниц вокруг.\n"
+        "Если оба попадёте на одну гробницу, сразу её откроете."
+    )
 
 
 def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?pick")
     spot = s["pending"][player]
     if spot is None:
-        return "Вы ещё не выбрали клетку. Для вскрытия гробницы договоритесь о месте встречи."
-    return f"Вы выбрали {address(spot, SIZE)}. Осталось дождаться второго археолога."
+        return "Клетка пока не выбрана.\n" + task(s)
+    return f"Твой выбор · {address(spot, SIZE)}. Осталось дождаться второго археолога."
 
 
 def view(s: State) -> View:
     done = "result" in s
-    cells = [""] * len(CELLS)
+    cells = ["·"] * len(CELLS)
     for i in CELLS:
         if done or i in s["survey"]:
             if i in s["tombs"]:
@@ -64,19 +89,17 @@ def view(s: State) -> View:
     rows = []
     if not done:
         rows = keyboard(cells, SIZE, _legal(s))
-        for i in s["survey"]:
-            if cells[i] == "🏺":
-                rows[i // SIZE][i % SIZE] = (f"🏺{address(i, SIZE)}", f"c{i}")
         rows.append([("⛏ Мой выбор", "?pick")])
-    status = " ".join(filter(None, (s["last"], prompt(s, "Оба выберите место раскопок."))))
+    intro = s["last"] or "Откройте любые 2 из 3 гробниц за 6 дней."
+    status = intro if done else f"{intro}\n{task(s)}"
     return View(
         status,
         rows,
         grid(cells, SIZE),
         [
             f"День {s['rounds'] + (not done)}/{DAYS}",
-            f"Открыто {len(s['opened'])} из 2",
-            "🏺 Сюда вдвоём",
+            f"Открыто {len(s['opened'])} из {len(s['tombs'])}   ·   Цель 2",
+            "🏺 Закрыто   🏆 Открыто" if done else "🏺 Сюда вдвоём",
         ],
         coords="ru",
     )
@@ -87,11 +110,12 @@ GAME = Game(
     "Археологи",
     "🏺",
     "coop",
-    "Обследуйте пустыню и откройте две гробницы за шесть дней.",
-    "На карте 3 гробницы. Откройте любые 2 за 6 дней. Каждый день оба тайно выбирают клетку. На "
-    "песке появится число соседних гробниц, включая диагонали и уже открытые. Один "
-    "исследователь находит вход 🏺. Чтобы открыть гробницу 🏆, нажмите на одно и то же место в "
-    "один день. Разделяйтесь для разведки и встречайтесь для раскопок.",
+    "Найдите две гробницы. Чтобы открыть их, копайте вместе.",
+    "На карте 3 гробницы. Откройте любые 2 за 6 дней. Каждый день оба тайно выбирают клетку. "
+    "На разных клетках вы быстрее разведаете поле. Цифры показывают число гробниц вокруг, "
+    "включая диагонали и уже открытые гробницы. Один археолог находит вход 🏺. "
+    "Чтобы открыть гробницу 🏆, оба нажмите её в один день. Так можно открыть даже скрытую "
+    "гробницу с первой попытки. Игра заканчивается, когда на победу уже не хватает дней.",
     new,
     view,
     play,

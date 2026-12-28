@@ -7,11 +7,11 @@ SEAT = ("①", "②")
 
 def check(state: State, player: int, *, on_turn: bool = True) -> None:
     if type(player) is not int or player not in (0, 1):
-        raise Invalid("Сначала присоединитесь к партии.")
+        raise Invalid("Сначала нажми «В игру» под приглашением.")
     if "result" in state:
         raise Invalid("Партия уже завершена.")
     if on_turn and state.get("turn", player) != player:
-        raise Invalid("Сейчас ход соперника.")
+        raise Invalid("Сейчас ход другого игрока. Дождись своей очереди.")
 
 
 def winner(a: int, b: int) -> int:
@@ -24,7 +24,7 @@ def scores(state: State) -> str:
 
 
 def reject() -> None:
-    raise Invalid("Выберите доступную кнопку на поле.")
+    raise Invalid("Так ходить нельзя. Выбери другую кнопку под полем.")
 
 
 def numbered(action: str, allowed: range) -> int:
@@ -41,7 +41,7 @@ def simultaneous() -> State:
 def available(state: State, player: int) -> None:
     check(state, player)
     if state["pending"][player] is not None:
-        raise Invalid("Выбор уже принят. Ждём второго игрока.")
+        raise Invalid("Твой выбор уже принят. Ждём второго игрока.")
 
 
 def submit(state: State, player: int, choice: str | int) -> list | None:
@@ -53,14 +53,6 @@ def submit(state: State, player: int, choice: str | int) -> list | None:
     state["pending"] = [None, None]
     state["rounds"] += 1
     return both
-
-
-def prompt(state: State, instruction: str) -> str:
-    if "result" in state:
-        return ""
-    if all(v is None for v in state["pending"]):
-        return instruction
-    return f"Ждём игрока {SEAT[state['pending'].index(None)]}."
 
 
 def round_view(
@@ -75,8 +67,10 @@ def round_view(
     done = "result" in state
     current = state["rounds"] if done else state["rounds"] + 1
     intro = f"Раунд {current} из {limit}"
-    status = "\n".join(filter(None, (intro, state["last"], prompt(state, instruction))))
+    final_score = f"Итог  {scores(state)}" if done and "scores" in state else ""
+    event = state["last"]
+    if event and not done:
+        event = f"Итог раунда {current - 1} · {event}"
+    status = "\n".join(filter(None, (intro, event, final_score, "" if done else instruction)))
     stats = list(lines or [intro])
-    if not done and any(v is not None for v in state["pending"]):
-        stats.append(prompt(state, ""))
     return View(status, [] if done else rows, grid or [], stats)

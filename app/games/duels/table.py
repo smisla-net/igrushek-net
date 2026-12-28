@@ -7,7 +7,6 @@ from app.model import Game, Invalid, State, View
 from .common import SEAT, check, numbered, reject, scores, winner
 
 RNG = SystemRandom()
-_FACES = "⚀⚁⚂⚃⚄⚅"
 
 
 def _roll_dice(s: State) -> None:
@@ -29,7 +28,7 @@ def _bluff_private(s: State, p: int, action: str) -> str:
     check(s, p, on_turn=False)
     if action != "?dice":
         reject()
-    return "Ваши кубики\n" + "   ".join(str(v) for v in s["dice"][p])
+    return "🎲 Твои кубики\n" + "   ".join(str(v) for v in s["dice"][p])
 
 
 def _min_count(s: State) -> int:
@@ -56,7 +55,7 @@ def _bluff_play(s: State, p: int, action: str) -> None:
         lead = p if actual < n else 1 - p
         s["scores"][lead] += 1
         s["last"] = (
-            f"Было заявлено {n} × {_FACES[face - 1]}, выпало {actual}. Очко у {SEAT[lead]}.\n"
+            f"Грань {face}. Нужно хотя бы {n}, выпало {actual}. Очко у {SEAT[lead]}.\n"
             f"① {' '.join(map(str, first))}  ·  ② {' '.join(map(str, second))}"
         )
         if s["scores"][lead] == 2:
@@ -85,43 +84,60 @@ def _bluff_view(s: State) -> View:
     grid = [[SEAT[i]] + ["?"] * 5 for i in (0, 1)]
     if "result" in s:
         grid = [[SEAT[i]] + [str(v) for v in s["dice"][i]] for i in (0, 1)]
-        return View(s["last"], [], grid, [f"Очки  {scores(s)}"])
+        return View(s["last"] + f"\nИтог  {scores(s)}", [], grid, [f"Очки  {scores(s)}"])
     rows = []
     prev = ""
     if s["offer"]:
         n, face = s["offer"]
-        prev = f"{SEAT[1 - s['turn']]} заявляет минимум {n} шт. с числом {face}."
+        prev = f"{SEAT[1 - s['turn']]} заявляет {n} × {face}. Среди всех 10 кубиков хотя бы {n} с числом {face}."
     if s["count"] is None:
         count = [(str(i), f"n{i}") for i in range(_min_count(s), 11)]
         rows.extend(count[i : i + 5] for i in range(0, len(count), 5))
-        question = "Сколько кубиков?"
         if not count:
-            question = "Предел достигнут. Проверьте!"
+            question = "Выше уже нельзя. Нажми «Не верю!» для проверки. Есть все 10 шестёрок? Очко сопернику. Иначе тебе."
+        elif prev:
+            question = (
+                "Нажми количество для новой заявки или «Не верю!» для проверки. "
+                "Если таких кубиков меньше, очко твоё. Иначе оно у соперника."
+            )
+        elif s["last"]:
+            question = "Посмотри «Мои кубики». Для новой заявки нажми количество, потом число на грани."
+        else:
+            question = (
+                "Нажми «Мои кубики». Твои 5 кубиков видны только тебе.\n"
+                "Нажми количество, затем число на грани. Например, 3 и 6 означают, "
+                "что среди всех 10 кубиков есть хотя бы 3 шестёрки.\nМожно блефовать. Цель · 2 очка."
+            )
     else:
         rows.append([(str(i), f"d{i}") for i in range(_min_face(s), 7)])
         rows.append([("Изменить количество", "back")])
-        question = f"На {s['count']} шт. какое число?"
+        question = f"Количество · {s['count']}. Теперь нажми число на грани."
+        if not s["last"]:
+            question += f" Если нажмёшь 6, заявишь, что шестёрок хотя бы {s['count']}."
     rows.append([("Мои кубики", "?dice")])
     if prev:
         rows[-1].append(("Не верю!", "call"))
-    title = f"Ход {SEAT[s['turn']]}  ·  {question}"
     lines = [f"Очки  {scores(s)}"]
     if prev:
         lines.append(f"Заявка  ·  {n} × {face}")
-    return View("\n".join(filter(None, (s["last"], prev, title))), rows, grid, lines)
+    if s["count"] is not None:
+        # The public caption already shows the count. Keep the previous bid
+        # visible while the current player picks a face or changes the count.
+        lines.append(f"Заявка  ·  {s['count']} × ?")
+    last = f"Прошлый бросок · {s['last']}\n🎲 Кубики брошены заново." if s["last"] else ""
+    return View("\n".join(filter(None, (last, prev, question))), rows, grid, lines)
 
 
 BLUFF = Game(
     "bluff",
-    "Верю — не верю",
+    "Верю, не верю",
     "🎲",
     "duel",
-    "Проверьте, сколько шестёрок на десяти тайных кубиках.",
-    "У каждого 5 тайных кубиков. Посмотрите свои. Предскажите, сколько из всех десяти показывают "
-    "одно число. Сначала выберите количество, затем число. Следующий повышает количество или "
-    "при том же количестве называет большее число. Вместо этого можно сказать «Не верю!». "
-    "Если выпало меньше заявленного, очко получает проверяющий, иначе автор заявки. "
-    "После проверки кубики бросают заново. Игра до двух очков.",
+    "У каждого 5 кубиков. Соперник блефует или нет?",
+    "У каждого 5 тайных кубиков. Заявка 3 × 6 означает, что среди всех десяти есть хотя бы "
+    "три шестёрки. Можно блефовать.\n\nПовысь количество или оставь его и выбери грань больше. "
+    "Не веришь? Нажми «Не верю!». Если таких кубиков меньше, очко твоё, иначе оно у соперника. "
+    "После проверки бросаем заново. Цель 2 очка.",
     _bluff_new,
     _bluff_view,
     _bluff_play,
@@ -164,7 +180,7 @@ def _advance(s: State) -> None:
         result = "ничья"
         if lead != 2:
             s["scores"][lead] += 1
-            result = f"очко у {SEAT[lead]}"
+            result = ("перебор, " if max(a, b) > 21 else "") + f"очко у {SEAT[lead]}"
         s["last"] = f"Итог раздачи · ① {a}  ·  ② {b}  ·  {result}"
         if max(s["scores"]) == 2 or s["rounds"] == 5:
             s["result"] = winner(*s["scores"])
@@ -182,7 +198,7 @@ def _twenty_play(s: State, p: int, action: str) -> None:
     check(s, p)
     if action == "hit":
         if _value(s["hands"][p]) == 21:
-            raise Invalid("У вас уже 21. Нажмите «Стоп».")
+            raise Invalid("У тебя уже 21. Нажми «Стоп».")
         s["hands"][p].append(s["deck"].pop())
     elif action == "stand":
         s["stood"][p] = True
@@ -196,7 +212,8 @@ def _twenty_secret(s: State, p: int, action: str) -> str:
     if action != "?hand":
         reject()
     hand = s["hands"][p]
-    return f"У вас {_value(hand)} из 21\n{'   '.join(hand)}"
+    value = _value(hand)
+    return f"🃏 Твои карты · {value} из 21\n{'   '.join(hand)}"
 
 
 def _twenty_view(s: State) -> View:
@@ -204,14 +221,28 @@ def _twenty_view(s: State) -> View:
     lines = [f"Очки  {scores(s)}"]
     if done:
         cards = [f"{SEAT[i]} {' '.join(s['hands'][i])}" for i in (0, 1)]
-        return View("\n".join([s["last"], *cards]), lines=lines)
+        width = max(map(len, s["hands"]))
+        grid = [[SEAT[i], *hand, *([""] * (width - len(hand)))] for i, hand in enumerate(s["hands"])]
+        return View("\n".join([s["last"], *cards, f"Итог  {scores(s)}"]), grid=grid, lines=lines)
     rows = [[("Моя рука", "?hand")], [("Ещё карту", "hit"), ("Стоп", "stand")]]
-    title = f"Раздача {s['rounds'] + 1} из 5 · Ход {SEAT[s['turn']]}"
+    title = f"Раздача {s['rounds'] + 1} из 5"
     count = [len(hand) for hand in s["hands"]]
     lines.append(f"Карт  ① {count[0]}  ·  ② {count[1]}")
-    width = min(7, max(count))
+    width = max(count)
     grid = [[SEAT[i]] + ["?" if n < count[i] else "" for n in range(width)] for i in (0, 1)]
-    status = "\n".join(filter(None, (s["last"], title, "Нажмите «Моя рука», чтобы узнать сумму.")))
+    if not s["rounds"] and max(count) == 2 and not any(s["stood"]):
+        tip = (
+            "Нажми «Моя рука». Только ты увидишь свои карты. Набери больше соперника, но не больше 21.\n"
+            "Нажми «Ещё карту» или закрепи сумму кнопкой «Стоп». Выиграй 2 раздачи."
+        )
+    elif any(s["stood"]):
+        tip = "Соперник уже закончил набор. Нажми «Моя рука». Возьми ещё карту или нажми «Стоп» для сравнения."
+    else:
+        tip = "Нажми «Моя рука», чтобы проверить сумму. Бери по карте или жми «Стоп». Больше 21? Проиграешь раздачу."
+    # A draw can leave the turn, tip and buttons unchanged. Show the same
+    # public counts as the card backs, even before the new photo arrives.
+    counts = lines[-1] if max(count) > 2 else ""
+    status = "\n".join(filter(None, (s["last"], title, counts, tip)))
     return View(status, rows, grid, lines)
 
 
@@ -220,11 +251,11 @@ TWENTY = Game(
     "Двадцать одно",
     "🃏",
     "duel",
-    "Рискнуть ещё одной картой или хватит?",
-    "Нажмите «Моя рука». Берите карты по одной или нажмите «Стоп» и передайте ход. Если "
-    "сразу раздали 21, нажмите «Стоп». Туз даёт 11 или 1, картинки — 10. В раздаче побеждает "
-    "тот, у кого сумма больше. Перебор сразу приносит очко сопернику. Равенство — ничья. "
-    "Игра до двух побед или пяти раздач.",
+    "Бери карты. Набери больше соперника, но не больше 21.",
+    "Набери больше очков, чем соперник, не превышая 21. Открой «Моя рука» и бери по карте. "
+    "Хватит? Нажми «Стоп». Если сразу выпало 21, тоже жми «Стоп».\n"
+    "Туз даёт 1 или 11, картинки дают 10. Перебор приносит очко сопернику. "
+    "Поровну? Без очков. Игра до 2 побед или 5 раздач.",
     _twenty_new,
     _twenty_view,
     _twenty_play,

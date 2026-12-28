@@ -5,14 +5,13 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from app import picture, ui
+from app import brand, picture, ui
 from app.games.tactics import GAMES
 from app.model import View
 
 pytestmark = pytest.mark.skipif(
     not all(
-        (picture.FONTS / file).is_file()
-        for file in ("noto/NotoColorEmoji.ttf", "lato/Lato-Black.ttf", "dejavu/DejaVuSans.ttf")
+        (brand.FONTS / file).is_file() for file in ("noto/NotoColorEmoji.ttf", "dejavu/DejaVuSans.ttf")
     ),
     reason="Bot image fonts required",
 )
@@ -56,9 +55,9 @@ def test_inline_card_and_feedback(game):
 
 
 def test_mark_color_and_coordinate_gutters():
-    for mark, expected in (("❌", picture.MINT), ("⭕", picture.CORAL)):
+    for mark, expected in (("❌", brand.INK), ("⭕", brand.ACCENT)):
         color = tuple(bytes.fromhex(expected[1:]))
-        assert (*color, 255) in {c for _, c in picture.sticker(mark, 96).getcolors(96 * 96)}
+        assert (*color, 255) in {c for _, c in brand.sticker(mark, 96).getcolors(96 * 96)}
     layouts = []
     for coords in (None, "ru", "chess"):
         board = View("Проверка", grid=[[""] * 5] * 5, coords=coords)
