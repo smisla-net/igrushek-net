@@ -1,3 +1,5 @@
+**Русский** · [English](playing.en.md) · [简体中文](playing.zh-CN.md)
+
 [Игрушек.нет](../README.md) · [Все игры](../CATALOG.md)
 
 # Как играть

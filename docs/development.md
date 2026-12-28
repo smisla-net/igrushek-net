@@ -1,3 +1,5 @@
+**Русский** · [English](development.en.md) · [简体中文](development.zh-CN.md)
+
 [Игрушек.нет](../README.md) · [Эксплуатация](../ops/README.md)
 
 # Разработка
