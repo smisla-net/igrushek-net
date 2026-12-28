@@ -10,6 +10,9 @@ Play a game with a friend right in your Telegram chat. The board and score updat
 
 **[Open the bot](https://t.me/krestikinolikigamebot)** · **[All 45 games](CATALOG.en.md)** · [How to play](docs/playing.en.md)
 
+> **[600 simulated players · 100 moves/s](#performance)**<br>
+> In a one-minute load test, 95% of button updates took **246 ms** or less.
+
 ## Your first game
 
 1. In a chat with a friend, type `@krestikinolikigamebot fleet`.
@@ -28,6 +31,62 @@ For the full list, type the bot’s username followed by a space. To practise on
 | Guessing a word | [Two Keys and other word games](CATALOG.en.md#words) |
 
 [Daily game, series and tournaments](docs/playing.en.md#club) · [Private cards](docs/playing.en.md#cards) · [Languages and notifications](docs/playing.en.md#languages)
+
+<a id="performance"></a>
+
+## How we sped up play
+
+Players sometimes had to wait for a board image before making their next move. The [webhook handler](app/delivery/updates.py) now commits the move and its delivery job in one PostgreSQL transaction. [Buttons](app/delivery/turn_queue.py) update immediately while a [separate process](app/delivery/media_worker.py) sends the board and private cards.
+
+### Load test with 600 simulated players
+
+300 pairs made one move each across five games. In both runs we capped the app at 1.5 CPU cores and sent 100 moves/s for 3 seconds. The benchmark ran the real webhook, PostgreSQL and Pillow. A [test client](tools/load_games.py) simulated Telegram responses.
+
+| p95, ms | Before | After | Δ |
+| :--- | ---: | ---: | ---: |
+| Buttons | 231 | **208** | −10% |
+| Shared board | 3,243 | **785** | −76% |
+| Private card | 3,890 | **846** | −78% |
+
+p95 is the time by which 95% of updates finished.
+
+Between runs we [cached rendered glyphs](app/graphics/brand.py) and [batched recipient checks](app/db.py) in PostgreSQL. Boards delivered within one second went from **22 of 300** to **300 of 300**.
+
+**One-minute run.** In a separate test, 300 pairs played 20 moves each in Gomoku. At 100 moves/s, all 6,000 button updates, 6,000 boards and 12,000 private cards arrived within one second. The p95 was **246 ms** for buttons, **626 ms** for boards and **462 ms** for cards.
+
+### When the player sees the board
+
+The bot [uploads the board via MTProto](app/delivery/telegram_upload.py) and replaces the photo using its `file_id`. Telegram can acknowledge the edit well before the photo appears. We used two Telegram Web accounts to measure the time from a click to the opponent seeing the new board. We then [reduced the JPEG size](app/graphics/brand.py) and repeated the test.
+
+| Median, ms | Before | After |
+| :--- | ---: | ---: |
+| First frame | 3,247 | **1,930** |
+| Full board | 3,459 | **2,150** |
+
+We measured 21 moves before the change and 18 after. The first frame appeared **1.32 seconds earlier** at the median. Players can use the buttons while the image loads.
+
+<details>
+<summary><b>Telegram measurements across all 45 games and how to run the benchmark</b></summary>
+
+Two accounts played each game once, in sequence. [Bot monitoring](app/delivery/latency.py) included queue time and the wait for the Telegram API to acknowledge each update. Device download time is excluded.
+
+| Channel, ms | p50 | p95 | Within 1 s |
+| :--- | ---: | ---: | ---: |
+| Buttons | 130 | 230 | 770 / 771 |
+| Shared board | 460 | 700 | 763 / 769 |
+| Private card | 270 | 520 | 1,429 / 1,433 |
+
+**Reproduce the load.** The first scenario sends one move per pair. The second runs Gomoku for one minute. Timings run from the scheduled click to the simulated response. The benchmark excludes client networks and Telegram rate limits.
+
+```sh
+docker pull postgres:18.7-bookworm
+docker build -t game-bot:local .
+BENCH_IMAGE=game-bot:local tools/load_games.sh hook600/10/1 hooklong600/10/1
+```
+
+Compare `buttons_ms`, `photo_all_ms` and `private_all_ms` alongside the number of versions delivered. These measurements span several development builds. CPU contention affects the results. [Benchmark setup](docs/development.en.md#delivery).
+
+</details>
 
 ## Run locally
 
