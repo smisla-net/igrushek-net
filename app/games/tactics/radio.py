@@ -1,5 +1,6 @@
 """An asymmetric co-op puzzle. Both roles see the route, neither sees the full hazards."""
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .field import DIRECTIONS, RNG, active, address, grid, private, require_seat, steps
@@ -56,7 +57,7 @@ def new() -> State:
         "power": BATTERIES,
         "fuel": FUEL,
         "visited": [START],
-        "log": "Доведите лодку из А6 в порт Е1 за 8 ходов.",
+        "log": source("tactics.radio.sail_from_6_to_port"),
     }
 
 
@@ -76,13 +77,21 @@ def course_report(s: State, player: int) -> str:
         return ""
     cell = address(dest, SIZE)
     if dest == PORT:
-        return f"★ {cell} · порт без сноса"
+        return compose("tactics_radio.course_report_line").format(cell=cell)
     if player == 0:
         return f"★ {cell} · " + (
-            "мина! Попроси ② сменить курс." if dest in s["mines"] else "без мины. Сверь снос с ②."
+            source("tactics.radio.mine_ask_to_change_course")
+            if dest in s["mines"]
+            else source("tactics.radio.clear_check_drift_with")
         )
-    anchor = f"Якорь · {cell}" if s["power"] else "Якорей нет"
-    return f"★ Снос {cell} → {address(s['drift'][dest], SIZE)}   {anchor}"
+    anchor = (
+        compose("tactics_radio.course_report_line_2").format(cell=cell)
+        if s["power"]
+        else source("tactics.radio.no_anchors_left")
+    )
+    return compose("tactics_radio.course_report_line_3").format(
+        cell=cell, value2=address(s["drift"][dest], SIZE), anchor=anchor
+    )
 
 
 def secret(s: State, player: int, action: str) -> str:
@@ -97,8 +106,8 @@ def secret(s: State, player: int, action: str) -> str:
         mines = " ".join(address(pos, SIZE) for pos in sorted(s["mines"]))
         return "\n".join(
             [
-                course or "① Мины · Сверь снос с ②",
-                "    А Б В Г Д Е",
+                course or source("tactics.radio.mines_check_drift_with"),
+                compose("tactics_radio.secret"),
                 *[f"{n}  {''.join(row)}" for n, row in enumerate(grid(cells, SIZE), 1)],
                 mines,
             ]
@@ -108,14 +117,20 @@ def secret(s: State, player: int, action: str) -> str:
     # Telegram's alert limit, including when all four directions are available.
     arrows = ["⚓" if cell == PORT else direction(cell, dest) for cell, dest in enumerate(s["drift"])]
     report = [
-        course or "② Течения после шага",
-        "    А Б В Г Д Е",
+        course or source("tactics.radio.drift_after_step"),
+        compose("tactics_radio.secret"),
         *[f"{n}  {' '.join(row)}" for n, row in enumerate(grid(arrows, SIZE), 1)],
     ]
     if course:
-        advice = "Нажми «В порт»." if s["course"] == PORT else "Сверь обе клетки с ①. Курс можно сменить."
+        advice = (
+            source("tactics.radio.tap_dock")
+            if s["course"] == PORT
+            else source("tactics.radio.check_both_with_you_can")
+        )
         return "\n".join([*report, advice])
-    anchor = "Якорь отменяет снос." if s["power"] else "Якорей нет."
+    anchor = (
+        source("tactics.radio.anchor_stops_drift") if s["power"] else compose("tactics_radio.secret_2")
+    )
     return "\n".join(report + landings(s) + [anchor])
 
 
@@ -124,7 +139,7 @@ def landings(s: State) -> list[str]:
     report = []
     for dest in NEIGHBORS[s["pos"]].values():
         mark = "★ " if dest == s["course"] else ""
-        drift_to = "порт" if dest == PORT else address(s["drift"][dest], SIZE)
+        drift_to = compose("tactics_radio.landings") if dest == PORT else address(s["drift"][dest], SIZE)
         report.append(f"{mark}{_course_text(s, dest)} → {drift_to}")
     return report
 
@@ -134,19 +149,19 @@ def play(s: State, player: int, action: str) -> None:
     if player == 0:
         dest = NEIGHBORS[s["pos"]].get(action)
         if dest is None:
-            raise Invalid("Выберите направление из доступных.")
+            raise Invalid(source("tactics.radio.pick_an_available_direction"))
         s.update(turn=1, course=dest)
         return
 
     if action == "back":
-        s.update(turn=0, course=None, log="Курс отменён. Ход и заряды не потрачены.")
+        s.update(turn=0, course=None, log=source("tactics.radio.course_canceled_no_move_or"))
         return
     if action not in ("drift", "anchor"):
-        raise Invalid("Выберите режим движения.")
+        raise Invalid(source("tactics.radio.choose_how_to_move"))
     if action == "anchor" and s["course"] == PORT:
-        raise Invalid("В порту нет сноса. Выберите «В порт».")
+        raise Invalid(source("tactics.radio.no_drift_in_port_tap"))
     if action == "anchor" and not s["power"]:
-        raise Invalid("Якорь разряжен.")
+        raise Invalid(source("tactics.radio.no_anchors_left_2"))
     route = [s["course"]]
     if action == "anchor":
         s["power"] -= 1
@@ -160,18 +175,22 @@ def play(s: State, player: int, action: str) -> None:
         s["visited"].append(cell)
         log.append(_chart(s))
         if cell in s["mines"]:
-            s.update(result=4, log=" → ".join(log) + f". Мина в {_chart(s)}. Лодка затонула.")
+            s.update(
+                result=4,
+                log=" → ".join(log) + compose("tactics_radio.play_line").format(value1=_chart(s)),
+            )
             return
         if cell == PORT:
             s.update(
                 result=3,
-                log=" → ".join(log) + f". Лодка в порту! Сделано ходов · {FUEL - s['fuel']} из {FUEL}.",
+                log=" → ".join(log)
+                + compose("tactics_radio.play_line_2").format(value1=FUEL - s["fuel"], FUEL=FUEL),
             )
             return
-    s["log"] = " → ".join(log) + (" · бросили якорь." if action == "anchor" else ".")
+    s["log"] = " → ".join(log) + (compose("tactics_radio.play") if action == "anchor" else ".")
     if not s["fuel"]:
         s["result"] = 4
-        s["log"] += " Топливо кончилось. До порта не добрались."
+        s["log"] += compose("tactics_radio.play_2")
 
 
 def view(s: State) -> View:
@@ -189,40 +208,46 @@ def view(s: State) -> View:
     if not done:
         if s["turn"] == 0:
             if s["fuel"] == FUEL:
-                status += "\nОба нажмите «Мой радар». У ① карта мин, у ② карта течений."
-            status += "\nСверьте путь в чате. Затем ① выбирает стрелкой безопасную клетку."
+                status += compose("tactics_radio.view")
+            status += compose("tactics_radio.view_2")
             rows = [[(_course_text(s, cell), key) for key, cell in NEIGHBORS[s["pos"]].items()]]
         else:
             cells[s["course"]] = "🎯"
             dest = address(s["course"], SIZE)
             if s["course"] == PORT:
-                status = "⚓ Курс на Е1. Здесь нет течения.\nНажми «В порт», чтобы завершить путь."
+                status = compose("tactics_radio.view_3")
             else:
-                status = (
-                    f"🎯 Курс на {dest}. Нажми «Мой радар». Снос указан в первой строке для ②.\n"
-                    "Сверь обе клетки с картой мин у ①. Обе безопасны? Жми «По течению»."
-                )
+                status = compose("tactics_radio.view_line").format(dest=dest)
                 if s["power"]:
-                    status += f"\n⚓ «Бросить якорь» остановит лодку в {dest}. От мины там он не спасёт."
+                    status += compose("tactics_radio.view_line_2").format(dest=dest)
                 else:
-                    status += "\n⚓ Якорей нет."
-                status += "\n↩ Сменить курс можно бесплатно."
-            controls = [("В порт" if s["course"] == PORT else "По течению", "drift")]
+                    status += compose("tactics_radio.view_4")
+                status += compose("tactics_radio.view_5")
+            controls = [
+                (
+                    source("tactics.radio.dock")
+                    if s["course"] == PORT
+                    else source("tactics.radio.drift_2"),
+                    "drift",
+                )
+            ]
             if s["power"] and s["course"] != PORT:
-                controls.append(("Бросить якорь", "anchor"))
-            rows = [controls, [("Сменить курс", "back")]]
-        rows.append([("📡 Мой радар", "?radar")])
+                controls.append((source("tactics.radio.drop_anchor"), "anchor"))
+            rows = [controls, [(source("tactics.radio.change_course"), "back")]]
+        rows.append([(compose("tactics_radio.view_6"), "?radar")])
     progress = (
-        f"Сделано ходов · {FUEL - s['fuel']} из {FUEL}" if done else f"Осталось ходов · {s['fuel']}"
+        compose("tactics_radio.view_line_3").format(value1=FUEL - s["fuel"], FUEL=FUEL)
+        if done
+        else compose("tactics_radio.view_line_4").format(value1=s["fuel"])
     )
     return View(
         status,
         rows,
         grid(cells, SIZE),
         [
-            f"Лодка {_chart(s)}  ·  Порт Е1",
-            f"{progress}  ·  Якорей {s['power']}",
-            "① Мины   ② Течения",
+            compose("tactics_radio.view_line_5").format(value1=_chart(s)),
+            compose("tactics_radio.view_line_6").format(progress=progress, value2=s["power"]),
+            source("tactics.radio.mines_currents"),
         ],
         coords="ru",
     )
@@ -230,15 +255,11 @@ def view(s: State) -> View:
 
 GAME = Game(
     "radio",
-    "Два радиста",
+    source("games.tactics.radio.title"),
     "📡",
     "coop",
-    "Сравните карты мин и течений. Доведите лодку до порта.",
-    "Доберитесь из А6 в Е1 за 8 ходов. Нажмите «Мой радар» и обсудите путь в чате. "
-    "① видит мины и выбирает соседнюю клетку. ② видит течения и решает, плыть ли из неё "
-    "ещё на одну клетку по стрелке. Якорь отменяет второй шаг. У него 3 заряда. "
-    "Пока лодка не двинулась, ② может бесплатно вернуть выбор курса ①. "
-    "Мина на любом шаге губит лодку. В порту сноса нет.",
+    source("games.tactics.radio.summary"),
+    source("games.tactics.radio.rules"),
     new,
     view,
     play,

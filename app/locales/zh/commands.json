@@ -1,0 +1,19 @@
+{
+  "start": "主页",
+  "games": "游戏列表",
+  "profile": "战绩",
+  "settings": "设置和资讯",
+  "language": "语言",
+  "help": "玩法",
+  "club": "游戏俱乐部",
+  "daily": "今日游戏",
+  "series": "先赢三局",
+  "party": "锦标赛",
+  "quick": "快速匹配",
+  "awards": "成就",
+  "week": "周报",
+  "alerts": "通知",
+  "language_name": "简体中文",
+  "inline_placeholder": "🎲 Игры · Games · 游戏",
+  "default_settings": "设置和资讯"
+}

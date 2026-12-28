@@ -2,6 +2,7 @@
 
 from secrets import SystemRandom
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import (
@@ -27,15 +28,25 @@ def _choosing(s: State) -> list[int]:
 
 def gestures(extended: bool) -> Game:
     if extended:
-        options = ("🔥 Огонь", "💧 Вода", "🌿 Лес", "❄️ Лёд", "🪨 Камень")
+        options = (
+            source("duels.rps elements.fire"),
+            source("duels.rps elements.water"),
+            source("duels.rps elements.forest"),
+            source("duels.rps elements.ice"),
+            source("duels.rps elements.rock_2"),
+        )
         beats = ((2, 3), (0, 4), (1, 4), (1, 2), (0, 3))
-        key, title, icon = "elements", "Пять стихий", "🌿"
-        summary = "Выбери стихию тайно. Огонь побеждает лес и лёд."
+        key, title, icon = "elements", source("games.duels.elements.title"), "🌿"
+        summary = source("games.duels.elements.summary")
     else:
-        options = ("✊ Камень", "✂️ Ножницы", "✋ Бумага")
+        options = (
+            source("duels.rps elements.rock"),
+            source("duels.rps elements.scissors"),
+            source("duels.rps elements.paper"),
+        )
         beats = ((1,), (2,), (0,))
-        key, title, icon = "rps", "Камень, ножницы, бумага", "✊"
-        summary = "Выберите жесты тайно. Кто первым наберёт 3 очка?"
+        key, title, icon = "rps", source("games.duels.rps.title"), "✊"
+        summary = source("games.duels.rps.summary")
 
     icons = [opt.split()[0] for opt in options]
     choices = [(label, str(i)) for i, label in enumerate(options)]
@@ -53,11 +64,11 @@ def gestures(extended: bool) -> Game:
         if (moves := submit(s, p, index)) is None:
             return
         a, b = moves
-        event = "ничья"
+        event = source("duels.all.tie")
         if a != b:
             leader = 0 if b in beats[a] else 1
             s["scores"][leader] += 1
-            event = f"очко у {SEAT[leader]}"
+            event = compose("duels_simultaneous.play_line").format(value1=SEAT[leader])
         s["last"] = f"① {options[a]}  ·  ② {options[b]}  ·  {event}"
         s["history"].append(moves)
         if max(s["scores"]) >= 3 or s["rounds"] >= 9:
@@ -66,7 +77,7 @@ def gestures(extended: bool) -> Game:
     def view(s):
         rows = [choices[:3]]
         if extended:
-            rows += [choices[3:], [("Кто кого побеждает?", "?beats")]]
+            rows += [choices[3:], [(source("duels.rps elements.what_beats_what"), "?beats")]]
         recent = s["history"][-5:]
         grid = (
             [
@@ -82,26 +93,36 @@ def gestures(extended: bool) -> Game:
         )
         if not recent:
             hint = (
-                "Нажми на стихию. Огонь побеждает лес и лёд. Все пары покажет кнопка «Кто кого побеждает?»"
+                source("duels.rps elements.tap_an_element_fire_beats")
                 if extended
-                else "Нажми на жест. Камень бьёт ножницы, ножницы режут бумагу, бумага накрывает камень."
+                else source("duels.rps elements.tap_a_gesture_rock_beats")
             )
-            hint += "\nОба выбора откроются вместе. Набери 3 очка первым."
+            hint += compose("duels_simultaneous.view")
         else:
             hint = (
-                "Нажми на стихию. Подсказку покажет кнопка «Кто кого побеждает?»"
+                source("duels.rps elements.tap_an_element_check_what")
                 if extended
-                else "Нажми на жест. Оба выбора откроются вместе."
+                else source("duels.rps elements.tap_a_gesture_both_picks")
             )
             if s["rounds"] == 8:
-                hint = "Последний раунд. Выбери тайно. Победит тот, у кого больше очков."
-        return round_view(s, 9, rows, hint, grid=grid, lines=[f"Очки  {scores(s)}", "До 3 очков"])
+                hint = source("duels.rps elements.last_round_choose_secretly_high")
+        return round_view(
+            s,
+            9,
+            rows,
+            hint,
+            grid=grid,
+            lines=[
+                compose("duels_simultaneous.view_line").format(value1=scores(s)),
+                source("duels.rps elements.first_to_3"),
+            ],
+        )
 
     def secret(s, p, action):
         check(s, p)
         if action != "?beats":
             reject()
-        return "Стихия слева побеждает обе справа.\n" + legend
+        return compose("duels_simultaneous.secret") + legend
 
     return Game(
         key,
@@ -109,9 +130,7 @@ def gestures(extended: bool) -> Game:
         icon,
         "duel",
         summary,
-        "Оба выбирают тайно. Победитель раунда получает очко. Совпали? Никто не получает очко. "
-        "Кто первым наберёт 3 очка, победит. После 9 раундов сравним счёт.\n\n"
-        "Знак слева побеждает всё справа.\n" + legend,
+        compose("duels_simultaneous.secret_2") + legend,
         new,
         view,
         play,
@@ -131,19 +150,23 @@ def _bullets_play(s: State, p: int, action: str) -> None:
     available(s, p)
     if action == "load":
         if s["ammo"][p] == 3:
-            raise Invalid("Уже 3 патрона. Нажми «Огонь», чтобы потратить один.")
+            raise Invalid(source("duels.bullets.ammo_full_tap_fire_to"))
     elif action == "shoot":
         if not s["ammo"][p]:
-            raise Invalid("Нет патронов. Нажми «Заряд», чтобы получить один.")
+            raise Invalid(source("duels.bullets.no_ammo_tap_load_for"))
     elif action == "guard":
         if s["shields"][p]:
-            raise Invalid("Щит был в прошлом раунде. Он вернётся через ход.")
+            raise Invalid(source("duels.bullets.you_shielded_last_round_it"))
     else:
         reject()
 
     if (moves := submit(s, p, action)) is None:
         return
-    labels = {"load": "➕ заряд", "shoot": "💥 огонь", "guard": "🛡 щит"}
+    labels = {
+        "load": source("duels.bullets.load_2"),
+        "shoot": source("duels.bullets.fire_2"),
+        "guard": source("duels.bullets.shield_2"),
+    }
     last = f"① {labels[moves[0]]}  ·  ② {labels[moves[1]]}"
     for i, move in enumerate(moves):
         s["shields"][i] = move == "guard"
@@ -153,9 +176,13 @@ def _bullets_play(s: State, p: int, action: str) -> None:
             s["ammo"][i] -= 1
             if moves[1 - i] == "load":
                 s["result"] = i
-                last += f"  ·  {SEAT[i]} попал во время зарядки!"
+                last += compose("duels_simultaneous.bullets_play_line").format(value1=SEAT[i])
     if "shoot" in moves and "result" not in s:
-        last += "  ·  Щит спас!" if "guard" in moves else "  ·  Пули столкнулись!"
+        last += (
+            compose("duels_simultaneous.bullets_play")
+            if "guard" in moves
+            else compose("duels_simultaneous.bullets_play_2")
+        )
     s["last"] = last
     if s["rounds"] >= 12 and "result" not in s:
         s["result"] = 2
@@ -166,50 +193,55 @@ def _bullets_view(s: State) -> View:
     seats = _choosing(s)
     options = []
     if any(s["ammo"][p] < 3 for p in seats):
-        options.append(("➕ Заряд", "load"))
+        options.append((source("duels.bullets.load"), "load"))
     if any(s["ammo"][p] for p in seats):
-        options.append(("💥 Огонь", "shoot"))
+        options.append((source("duels.bullets.fire"), "shoot"))
     if any(not s["shields"][p] for p in seats):
-        options.append(("🛡 Щит", "guard"))
+        options.append((source("duels.bullets.shield"), "guard"))
     resting = " ".join(SEAT[p] for p in (0, 1) if s["shields"][p])
-    lines = ["Патроны"]
+    lines = [source("duels.bullets.ammo")]
     if resting and "result" not in s:
-        lines.append(f"Щит недоступен у {resting}")
-    tip = "«Огонь» побеждает «Заряд». «Щит» спасает от выстрела. Выбери действие."
+        lines.append(compose("duels_simultaneous.bullets_view_line").format(resting=resting))
+    tip = source("duels.bullets.fire_beats_load_shield_blocks")
     if not s["rounds"]:
-        tip = (
-            "Нажми «Заряд», чтобы получить патрон. В следующем раунде появится «Огонь».\n"
-            "Победишь, если выстрелишь, пока соперник заряжается. Щит спасает от выстрела."
-        )
+        tip = compose("duels_simultaneous.bullets_view")
     elif len(options) == 1:
-        tip = f"Доступно только одно действие. Нажми «{options[0][0]}»."
+        tip = compose("duels_simultaneous.bullets_view_line_2").format(value1=options[0][0])
     elif not any(s["ammo"][p] for p in seats):
-        tip = "Нажми «Заряд», чтобы получить патрон. Щит нельзя брать дважды подряд."
+        tip = source("duels.bullets.tap_load_for_ammo_you")
     elif all(s["ammo"][p] == 3 for p in seats):
-        tip = "Все патроны на месте. Стреляй или прикройся щитом."
+        tip = source("duels.bullets.ammo_full_fire_or_shield")
     view = round_view(s, 12, [options], tip, grid=grid, lines=lines)
     if s.get("result") == 2:
-        view.status += "\nНикто не попал за 12 раундов."
+        view.status += compose("duels_simultaneous.bullets_view_2")
     return view
 
 
 BULLETS = Game(
     "bullets",
-    "Три патрона",
+    source("games.duels.bullets.title"),
     "💥",
     "duel",
-    "Заряди патрон и поймай соперника на перезарядке.",
-    "Каждый тайно выбирает одно действие.\n➕ Заряд даёт один патрон. Запас до трёх.\n"
-    "💥 Огонь тратит патрон. Попади в момент зарядки и выиграй. Два выстрела гасят друг друга.\n"
-    "🛡 Щит спасает от выстрела. Нельзя "
-    "поднимать дважды подряд.\nПосле 12 раундов без попадания будет ничья.",
+    source("games.duels.bullets.summary"),
+    source("games.duels.bullets.rules"),
     _bullets_new,
     _bullets_view,
     _bullets_play,
 )
 
 
-_LOTS = ("Амулет", "Ваза", "Компас", "Кубок", "Кольцо", "Картина", "Маска", "Корона", "Часы", "Самоцвет")
+_LOTS = (
+    source("duels.auction.amulet"),
+    source("duels.auction.vase"),
+    source("duels.auction.compass"),
+    source("duels.auction.trophy"),
+    source("duels.auction.ring"),
+    source("duels.auction.painting"),
+    source("duels.auction.mask"),
+    source("duels.auction.crown"),
+    source("duels.auction.watch"),
+    source("duels.auction.gem"),
+)
 _BIDS = (0, 1, 2, 3, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100)
 
 
@@ -233,18 +265,20 @@ def _auction_play(s: State, p: int, action: str) -> None:
         if bid not in _BIDS:
             reject()
         if bid > s["cash"][p]:
-            raise Invalid(f"Осталось монет · {s['cash'][p]}. Выбери меньшую ставку или 0.")
+            raise Invalid(compose("duels_simultaneous.auction_play_line").format(value1=s["cash"][p]))
     if (offers := submit(s, p, bid)) is None:
         return
     lot = s["rounds"] - 1
     lead = winner(*offers)
     s["awards"].append(lead)
-    awarded = "ничья, никто не платит"
+    awarded = source("duels.auction.tie_neither_pays")
     if lead != 2:
         s["cash"][lead] -= offers[lead]
         s["scores"][lead] += s["values"][lot]
         awarded = f"{SEAT[lead]} +{s['values'][lot]}"
-    s["last"] = f"{s['lots'][lot]} · ставки ① {offers[0]} и ② {offers[1]} · {awarded}"
+    s["last"] = compose("duels_simultaneous.auction_play_line_2").format(
+        value1=s["lots"][lot], value2=offers[0], value3=offers[1], awarded=awarded
+    )
     if s["rounds"] == len(s["lots"]) or not any(s["cash"]):
         s["result"] = winner(*s["scores"])
         if s["result"] == 2:
@@ -256,46 +290,47 @@ def _auction_view(s: State) -> View:
     bids = [(str(n), str(n)) for n in _BIDS if n <= limit]
     rows = [bids[i : i + 4] for i in range(0, len(bids), 4)]
     if limit:
-        rows.append([("Все мои монеты", "all")])
+        rows.append([(source("duels.auction.all_my_coins"), "all")])
     n = s["rounds"]
-    cash = f"Монеты  ① {s['cash'][0]}  ·  ② {s['cash'][1]}"
-    lines = [f"Очки  {scores(s)}", cash]
+    cash = compose("duels_simultaneous.auction_view_line").format(
+        value1=s["cash"][0], value2=s["cash"][1]
+    )
+    lines = [compose("duels_simultaneous.view_line").format(value1=scores(s)), cash]
     message = ""
     marks = ("🟩①", "🟦②", "⬜×")
     grid = [[marks[owner] for owner in s["awards"]]]
     if "result" not in s:
         value = s["values"][n]
-        noun = "очка" if value in (3, 4) else "очков"
+        noun = (
+            compose("duels_simultaneous.auction_view")
+            if value in (3, 4)
+            else compose("duels_simultaneous.auction_view_2")
+        )
         lot = f"{s['lots'][n]} · {value} {noun}"
         lines.insert(0, lot)
         grid[0].append("🟨" + str(value))
         if not limit:
-            message = "Монеты закончились. Нажми 0, чтобы пропустить лот."
+            message = source("duels.auction.no_coins_left_tap_0")
         elif not n:
-            message = (
-                "Нажми сумму тайной ставки или 0 для пропуска. Кто поставит больше, заплатит и получит очки.\n"
-                "Набери больше очков за 7 лотов."
-            )
+            message = compose("duels_simultaneous.auction_view_3")
         else:
-            message = "Выбери сумму тайной ставки. Чтобы пропустить лот, нажми 0."
+            message = source("duels.auction.tap_a_secret_bid_or_2")
     grid[0].extend([""] * (len(s["lots"]) - len(grid[0])))
     view = round_view(s, len(s["lots"]), rows, message, lines=lines, grid=grid)
     if "result" not in s:
         view.status = f"{lot}  ·  {cash}\n{view.status}"
     elif s["scores"][0] == s["scores"][1]:
-        view.status += f"\nОчки поровну, сравниваем остаток. {cash}"
+        view.status += compose("duels_simultaneous.auction_view_line_2").format(cash=cash)
     return view
 
 
 AUCTION = Game(
     "auction",
-    "Тайный аукцион",
+    source("games.duels.auction.title"),
     "🪙",
     "duel",
-    "Раздели 100 монет между ставками. Кто соберёт больше очков?",
-    "У каждого 100 игровых монет на 7 лотов. Кто тайно поставил больше, платит и забирает очки "
-    "лота. При равных ставках лот сгорает. Ноль пропускает торги. Когда лоты закончились или "
-    "оба потратили все монеты, сравниваем очки. При равенстве решает остаток монет.",
+    source("games.duels.auction.summary"),
+    source("games.duels.auction.rules"),
     _auction_new,
     _auction_view,
     _auction_play,
@@ -310,15 +345,21 @@ def _tug_play(s: State, p: int, action: str) -> None:
     available(s, p)
     strength = numbered(action, range(6))
     if strength > s["energy"][p]:
-        raise Invalid(f"Запас сил · {s['energy'][p]}. Выбери меньше или нажми 0.")
+        raise Invalid(compose("duels_simultaneous.tug_play_line").format(value1=s["energy"][p]))
     if (moves := submit(s, p, strength)) is None:
         return
     for i in (0, 1):
         s["energy"][i] -= moves[i]
     stronger = winner(*moves)
     s["position"] += (-1, 1, 0)[stronger]
-    direction = ("← к ①", "к ② →", "флаг остался на месте")[stronger]
-    s["last"] = f"Усилие ① {moves[0]}  ·  ② {moves[1]}  ·  {direction}"
+    direction = (
+        source("duels.tug.toward"),
+        source("duels.tug.toward_2"),
+        source("duels.tug.flag_didnt_move"),
+    )[stronger]
+    s["last"] = compose("duels_simultaneous.tug_play_line_2").format(
+        value1=moves[0], value2=moves[1], direction=direction
+    )
     if abs(s["position"]) == 3 or s["rounds"] == 7 or not any(s["energy"]):
         s["result"] = winner(-s["position"], s["position"])
 
@@ -328,43 +369,42 @@ def _tug_view(s: State) -> View:
         ("🟩" if x < 0 else "🟦" if x > 0 else "") + ("🚩" if x == s["position"] else "━")
         for x in range(-3, 4)
     ]
-    energy = f"Силы  ① {s['energy'][0]}  ·  ② {s['energy'][1]}"
+    energy = compose("duels_simultaneous.tug_view_line").format(
+        value1=s["energy"][0], value2=s["energy"][1]
+    )
     limit = min(5, max(s["energy"][p] for p in _choosing(s)))
     rows = [[(str(n), str(n)) for n in range(limit + 1)]]
     if not limit:
-        instruction = "Сил не осталось. Нажми 0."
+        instruction = source("duels.tug.out_of_energy_tap_0")
     elif not s["rounds"]:
-        instruction = (
-            "Тайно выбери, сколько сил потратить. Флаг шагнёт к тому, кто потратит больше.\n"
-            "Дотяни флаг до своего края или удержи на своей стороне до конца."
-        )
+        instruction = compose("duels_simultaneous.tug_view")
     else:
-        instruction = "Выбери, сколько сил потратить. Флаг сдвинется к тому, кто потратит больше."
+        instruction = source("duels.tug.choose_your_energy_the_bigger")
     view = round_view(
         s,
         7,
         rows,
         instruction,
         grid=[rope],
-        lines=[energy, "① слева   ·   ② справа"],
+        lines=[energy, source("duels.tug.left_right")],
     )
     view.status = f"{energy}\n{view.status}"
     if "result" in s:
         view.status += (
-            "\nФлаг в центре." if not s["position"] else f"\nФлаг на стороне {SEAT[s['result']]}."
+            compose("duels_simultaneous.tug_view_2")
+            if not s["position"]
+            else compose("duels_simultaneous.tug_view_line_2").format(value1=SEAT[s["result"]])
         )
     return view
 
 
 TUG = Game(
     "tug",
-    "Перетяни флаг",
+    source("games.duels.tug.title"),
     "🚩",
     "duel",
-    "Тяни флаг к себе. Хватит ли сил на все 7 раундов?",
-    "У каждого 15 сил. Тайно трать от 0 до 5 за раунд. Силы не возвращаются. Флаг идёт на клетку к тому, кто потратил "
-    "больше. ① тянет влево, ② вправо. Дотяни до края или удержи на своей половине к концу "
-    "7 раундов. Если силы кончились у обоих, игра завершается раньше. Флаг в центре даёт ничью.",
+    source("games.duels.tug.summary"),
+    source("games.duels.tug.rules"),
     _tug_new,
     _tug_view,
     _tug_play,

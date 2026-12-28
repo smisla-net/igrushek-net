@@ -1,5 +1,6 @@
 """Reversi with forced passes handled as part of the preceding move."""
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import DIRECTIONS, SIDES, by_score, check_turn, end_note, ray, rows_of, square
@@ -43,12 +44,12 @@ def _view(state: State) -> View:
     grid = ["" if p == EMPTY else DISCS[p] for p in board]
     if "result" in state:
         if 0 not in board or 1 not in board:
-            color = "чёрных" if 0 not in board else "белых"
-            reason = f"На поле не осталось {color} фишек"
+            color = compose("boards_reversi.view") if 0 not in board else compose("boards_reversi.view_2")
+            reason = compose("boards_reversi.view_line").format(color=color)
         elif EMPTY not in board:
-            reason = "Поле заполнено"
+            reason = source("boards.common.board_full")
         else:
-            reason = "Никто не может перевернуть фишку"
+            reason = source("boards.reversi.neither_player_can_flip_a")
         note = end_note(state, reason)
         return View(f"{note}.\n{score}", grid=rows_of(grid), lines=[score, note])
 
@@ -61,23 +62,28 @@ def _view(state: State) -> View:
             buttons.append(("🟢", square(pos)))
         else:
             buttons.append((cell or "·", "-"))
-    status = f"Нажми 🟢, чтобы поставить {DISCS[player]} и перевернуть зажатые фишки."
+    status = compose("boards_reversi.view_line_2").format(value1=DISCS[player])
     if board.count(EMPTY) == 60:
-        status += "\nНапример, ⚫ ⚪ 🟢 станет ⚫ ⚫ ⚫. Побеждает тот, у кого больше фишек."
+        status += compose("boards_reversi.view_3")
     if state["passed"]:
-        status = f"{SIDES[1 - player]} пропускает ход. " + status
-    return View(status, rows_of(buttons), rows_of(grid), [score, f"Доступно ходов · {count}"])
+        status = compose("boards_reversi.view_line_3").format(value1=SIDES[1 - player]) + status
+    return View(
+        status,
+        rows_of(buttons),
+        rows_of(grid),
+        [score, compose("boards_reversi.view_line_4").format(count=count)],
+    )
 
 
 def _play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     board = state["board"]
     if action not in POSITIONS:
-        raise Invalid("Нажми 🟢 на поле.")
+        raise Invalid(source("boards.reversi.tap_on_the_board"))
     pos = POSITIONS[action]
     captures = _flips(board, player, pos)
     if not captures:
-        raise Invalid("Здесь нечего перевернуть. Выбери 🟢.")
+        raise Invalid(compose("boards_reversi.play_error"))
     board[pos] = player
     for idx in captures:
         board[idx] = player
@@ -90,12 +96,11 @@ def _play(state: State, player: int, action: str) -> None:
 
 REVERSI = Game(
     "reversi",
-    "Реверси",
+    source("games.boards.reversi.title"),
     "⚫",
     "board",
-    "Зажми чужие фишки между своими, чтобы перевернуть их.",
-    "① играет за ⚫, ② за ⚪. Нажми 🟢. Чужие фишки между твоими перевернутся по прямой и диагонали. "
-    "Если ходов нет, ты пропускаешь ход. В конце побеждает тот, у кого больше фишек.",
+    source("games.boards.reversi.summary"),
+    source("games.boards.reversi.rules"),
     _new,
     _view,
     _play,

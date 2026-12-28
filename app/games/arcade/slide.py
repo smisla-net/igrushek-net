@@ -5,6 +5,7 @@ from collections import deque
 from functools import cache
 
 from app.games.boards.common import check_turn, rows_of
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import neighbors, screen
@@ -52,10 +53,13 @@ def _view(state: State) -> View:
         else (str(tile) if tile else "·", "-")
         for i, tile in enumerate(board)
     ]
-    lines = [f"Осталось ходов · {state['remaining']}", "Цель   1 2 3  /  4 5 6  /  7 8 □"]
-    prompt = "Нажми плитку со стрелкой, чтобы сдвинуть её на пустое место.\nСоберите ряды 123, 456 и 78. Зелёные плитки на месте."
+    lines = [
+        compose("arcade_slide.view_line").format(value1=state["remaining"]),
+        source("boards.slide.goal_1_2_3_4"),
+    ]
+    prompt = compose("arcade_slide.view")
     if state["remaining"] == 1:
-        prompt = "Последний ход! Нажми плитку со стрелкой."
+        prompt = compose("arcade_slide.view_2")
     return screen(state, 3, cells, rows_of(buttons, 3), prompt, lines)
 
 
@@ -65,25 +69,24 @@ def _play(state: State, player: int, action: str) -> None:
     blank = board.index(0)
     choices = {f"n{board[i]}": i for i in neighbors(blank, 3)}
     if action not in choices:
-        raise Invalid("Нажми плитку со стрелкой рядом с пустой клеткой.")
+        raise Invalid(source("boards.slide.tap_a_tile_with_an_3"))
     pos = choices[action]
     board[blank], board[pos] = board[pos], 0
     state["remaining"] -= 1
     state["turn"] = 1 - player
     if tuple(board) == GOAL:
-        state.update(result=3, reason="Плитки на своих местах")
+        state.update(result=3, reason=source("boards.slide.all_tiles_in_place"))
     elif not state["remaining"]:
-        state.update(result=4, reason="Ходы закончились")
+        state.update(result=4, reason=source("boards.common.out_of_moves"))
 
 
 SLIDE = Game(
     "slide",
-    "Пятнашки 3×3",
+    source("games.boards.slide.title"),
     "🔢",
     "coop",
-    "Двигайте плитки по очереди. Соберите числа от 1 до 8.",
-    "Соберите ряды 1 2 3 / 4 5 6 / 7 8 □, пока есть ходы. По очереди нажимайте плитку со стрелкой. "
-    "Она сдвинется в пустую клетку. Зелёные плитки уже на месте.",
+    source("games.boards.slide.summary"),
+    source("games.boards.slide.rules"),
     _new,
     _view,
     _play,

@@ -1,0 +1,19 @@
+{
+  "start": "Home",
+  "games": "Games",
+  "profile": "Results",
+  "settings": "Settings and news",
+  "language": "Language",
+  "help": "How to play",
+  "club": "Game club",
+  "daily": "Daily game",
+  "series": "First to three",
+  "party": "Tournament",
+  "quick": "Quick match",
+  "awards": "Achievements",
+  "week": "Weekly recap",
+  "alerts": "Notifications",
+  "language_name": "English",
+  "inline_placeholder": "🎲 Игры · Games · 游戏",
+  "default_settings": "Settings"
+}

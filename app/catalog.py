@@ -6,55 +6,16 @@ from copy import deepcopy
 
 from app import locales as loc
 from app.games import arcade, boards, duels, tactics
+from app.locales.resources import read
 from app.model import Game, Invalid
 
 ALL = [*boards.GAMES, *duels.GAMES, *tactics.GAMES, *arcade.GAMES]
 GAMES = {g.key: g for g in ALL}
 if len(ALL) != len(GAMES):
     raise RuntimeError("Duplicate game key")
-ALIASES = {
-    "snake": "змейка змеи змейки",
-    "wave": "ассоциации одно на двоих",
-    "merge": "цифры числа",
-    "keys": "вордли угадай ключи wordly wordle",
-    "twenty": "21 блэкджек очко",
-    "cipher": "быки коровы код",
-    "pairs": "мемори память парочки",
-    "nim": "спички",
-    "letters": "виселица буквы",
-    "bluff": "блеф кубик",
-    "ttt": "xo хo хо крестики нолики",
-    "fleet": "корабли battleship море",
-    "four": "4 в ряд connect",
-    "chess": "chess",
-    "clues": "word слово вордли",
-    "draughts": "шашки",
-    "mines": "сапер сапёр мины minesweeper",
-    "radio": "радисты радар лодка порт радиосвязь кооператив",
-    "courier": "чужой маршрут гонка курьеры доставка",
-    "unique": "один такой цифры числа",
-    "balloon": "лопни шар шарик",
-    "trail": "горячий след клад тайник горячо холодно",
-    "tug": "перетягивание каната",
-    "gomoku": "гомоку 8×8 пять в ряд 5",
-    "fake": "поддельный факт правда ложь викторина",
-    "echo": "исчезающие знаки крестики нолики",
-    "reversi": "отелло othello",
-    "fifth": "слово пять букв",
-    "dig": "раскопки поиск гробниц",
-    "pipes": "трубы головоломка вода",
-    "stars": "звезды головоломка свет",
-    "slide": "пазл головоломка 15",
-    "giveaway": "поддавки шашки",
-    "pool": "пул шашки",
-    "boxes": "точки квадратики",
-    "rps": "кнб цуефа ножницы бумага камень",
-    "elements": "кнб огонь вода стихии",
-    "ferry": "паромы перевозка",
-    "bullets": "дуэль пистолет перестрелка",
-    "auction": "ставки торги",
-    "capture": "замок территория",
-    "sudoku": "судоку 4х4",
+ALIASES = read("shared", "aliases")
+_SECTION_ALIASES = {
+    alias: section for section, names in read("shared", "search")["sections"].items() for alias in names
 }
 POPULAR = [
     "fleet",
@@ -130,35 +91,18 @@ def search(q):
     if phrase in GAMES:
         return [GAMES[phrase]]
     sections = {
-        "вместе": lambda g: g.cooperative,
-        "команда": lambda g: g.cooperative,
-        "дуэли": lambda g: not g.cooperative,
-        "слова": lambda g: g.category == "word" or g.key in {"wave", "fifth"},
-        "доска": lambda g: g.category == "board",
+        "coop": lambda g: g.cooperative,
+        "duel": lambda g: not g.cooperative,
+        "word": lambda g: g.category == "word" or g.key in {"wave", "fifth"},
+        "board": lambda g: g.category == "board",
     }
-    aliases = {
-        "coop": "вместе",
-        "co op": "вместе",
-        "team": "вместе",
-        "duel": "дуэли",
-        "duels": "дуэли",
-        "board": "доска",
-        "boards": "доска",
-        "words": "слова",
-        "合作": "вместе",
-        "对战": "дуэли",
-        "棋盘": "доска",
-        "文字": "слова",
-    }
-    for alias, section in aliases.items():
+    section = None
+    for alias, key in _SECTION_ALIASES.items():
         if phrase == alias or phrase.startswith(alias + " "):
-            phrase = section + phrase[len(alias) :]
+            section = sections[key]
+            phrase = phrase[len(alias) :].strip()
             break
     words = phrase.split()
-    section = sections.get(words[0]) if words else None
-    if section:
-        words.pop(0)
-        phrase = " ".join(words)
     hits = []
     for g in ALL:
         if section and not section(g):
@@ -256,7 +200,7 @@ def train(game: Game, state: dict):
             if score > best_score:
                 best_score, best = score, test
         if best is None:
-            raise Invalid("Тренировка недоступна. Попробуйте партию с другом.")
+            raise Invalid(loc.msg("play.training_unavailable"))
         state.clear()
         state.update(best)
-    raise Invalid("Слишком длинная серия. Попробуйте другой ход.")
+    raise Invalid(loc.msg("play.move_limit"))

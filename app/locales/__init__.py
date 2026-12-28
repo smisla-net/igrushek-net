@@ -6,12 +6,14 @@ from functools import cache
 
 from app.model import View
 
-from .resources import phrases, read
+from .resources import lookup, phrases, read
 
-EXAMPLES = read("ru", "examples")
+EXAMPLES = {
+    key: fields["example"] for group in read("ru", "games").values() for key, fields in group.items()
+}
 _UI = phrases("ui")
 
-LANGUAGES = {"ru": "Русский", "en": "English", "zh": "简体中文"}
+LANGUAGES = {lang: lookup(lang, "commands.language_name") for lang in ("ru", "en", "zh")}
 _current = ContextVar("locale", default="ru")
 language = _current.get
 
@@ -30,8 +32,10 @@ def using(lang):
         _current.reset(token)
 
 
-def tr(ru, en, zh):
-    return {"ru": ru, "en": en, "zh": zh}[language()]
+def msg(ref: str, /, *args, **kwargs) -> str:
+    """Render a trusted template. User values are never interpreted as keys."""
+    text = lookup(language(), ref)
+    return text.format(*args, **kwargs) if args or kwargs else text
 
 
 @cache

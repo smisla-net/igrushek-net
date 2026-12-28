@@ -10,7 +10,7 @@ from app import locales as loc
 from app.graphics import brand as b
 from app.graphics import picture
 from app.graphics.rendering import artwork
-from app.locales import tr
+from app.locales import msg
 from app.model import Game
 
 
@@ -25,7 +25,7 @@ def _tile(im, key, center, size):
 
 
 def club(game: Game):
-    lines = tr(("Игровой", "клуб"), ("Game", "club"), ("游戏", "俱乐部"))
+    lines = (msg("club.game"), msg("club.club_2"))
     return _club(game.key, loc.title(game), lines, b.pose("victory", "spin", "toss", "playpad"))
 
 
@@ -42,7 +42,7 @@ def _club(key, title, lines, art):
 
 
 def daily(game: Game, day: date):
-    label = tr("Игра дня", "Game of the day", "今日游戏")
+    label = msg("play.game_of_the_day")
     return _daily(game.key, loc.title(game), label, day)
 
 
@@ -61,7 +61,7 @@ def _daily(key, title, label, day):
 
 
 def picks(games: list[Game]):
-    return _picks(tuple(game.key for game in games), tr("Для тебя", "For you", "为你推荐"))
+    return _picks(tuple(game.key for game in games), msg("play.for_you"))
 
 
 @artwork
@@ -82,12 +82,8 @@ def _picks(keys, title):
 
 @artwork
 def rivals(count: int):
-    title = tr("Соперники", "Rivals", "常玩伙伴")
-    sub = (
-        tr(f"Игроков  ·  {count}", f"Players  ·  {count}", f"共 {count} 位玩家")
-        if count
-        else tr("Первая встреча", "First match", "首次对局")
-    )
+    title = msg("play.rivals_2")
+    sub = msg("play.players", count=count) if count else msg("play.first_match")
     im = Image.new("RGB", (b.W, b.H), b.LIGHT["red"])
     b.wordmark(im, red=True)
     end = b.display(im, [title], b.PAD - 2, 201, 427, 88)

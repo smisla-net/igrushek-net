@@ -4,33 +4,34 @@ import random
 from dataclasses import dataclass
 
 from app import locales as loc
-from app.locales import t, tr
+from app.locales import msg, t
+from app.locales.resources import read, source
 from app.model import View
 
 ANIMALS = {
-    "bear": ("🐻", "Медведь"),
-    "fox": ("🦊", "Лиса"),
-    "frog": ("🐸", "Лягушка"),
-    "cat": ("🐱", "Кот"),
-    "panda": ("🐼", "Панда"),
-    "bird": ("🐥", "Цыплёнок"),
-    "tiger": ("🐯", "Тигр"),
-    "bunny": ("🐰", "Заяц"),
-    "koala": ("🐨", "Коала"),
-    "dog": ("🐶", "Пёс"),
-    "lion": ("🦁", "Лев"),
-    "mouse": ("🐭", "Мышка"),
+    "bear": ("🐻", source("ui.bear")),
+    "fox": ("🦊", source("ui.fox")),
+    "frog": ("🐸", source("ui.frog")),
+    "cat": ("🐱", source("ui.cat")),
+    "panda": ("🐼", source("ui.panda")),
+    "bird": ("🐥", source("ui.chick")),
+    "tiger": ("🐯", source("ui.tiger")),
+    "bunny": ("🐰", source("ui.rabbit")),
+    "koala": ("🐨", source("ui.koala")),
+    "dog": ("🐶", source("ui.dog")),
+    "lion": ("🦁", source("ui.lion")),
+    "mouse": ("🐭", source("ui.mouse")),
 }
 
 # Only explicitly selected prizes can be used as a player's identity. Keep the
 # ordinary pool separate so a random draw cannot bypass a collection lock.
 _PRIZES = {
-    "owl": ("🦉", "Сова", "Owl", "猫头鹰"),
-    "wolf": ("🐺", "Волк", "Wolf", "狼"),
-    "dolphin": ("🐬", "Дельфин", "Dolphin", "海豚"),
-    "dino": ("🦖", "Динозавр", "Dinosaur", "恐龙"),
-    "octopus": ("🐙", "Осьминог", "Octopus", "章鱼"),
-    "unicorn": ("🦄", "Единорог", "Unicorn", "独角兽"),
+    "owl": ("🦉", source("pets.owl")),
+    "wolf": ("🐺", source("pets.wolf")),
+    "dolphin": ("🐬", source("pets.dolphin")),
+    "dino": ("🦖", source("pets.dino")),
+    "octopus": ("🐙", source("pets.octopus")),
+    "unicorn": ("🦄", source("pets.unicorn")),
 }
 RARE_ANIMALS = {key: item[:2] for key, item in _PRIZES.items()}
 ALL_ANIMALS = ANIMALS | RARE_ANIMALS
@@ -38,12 +39,12 @@ ALL_ANIMALS = ANIMALS | RARE_ANIMALS
 
 def animal_label(key):
     if key in _PRIZES:
-        icon, ru, en, zh = _PRIZES[key]
-        return f"{icon} {tr(ru, en, zh)}"
+        icon, _ = _PRIZES[key]
+        return f"{icon} {msg('pets.' + key)}"
     if key in ANIMALS:
         icon, name = ANIMALS[key]
         return f"{icon} {t(name)}"
-    return t("🎲 Случайный зверёк")
+    return msg("ui.random_animal")
 
 
 async def assign(conn, users):
@@ -73,21 +74,13 @@ def animal_keys(m):
 def public_rules(rules):
     # The catalogue and invitation precede the draw.
     if loc.language() != "ru":
-        return rules.replace("①", tr("первый", "Player A", "甲方")).replace(
-            "②", tr("второй", "Player B", "乙方")
-        )
+        return rules.replace("①", msg("play.player_a")).replace("②", msg("play.player_b"))
+    grammar = read("shared", "rules")
     if rules.startswith("①"):
-        rules = "Первый" + rules[1:]
-    return (
-        rules.replace("у ①", "у первого")
-        .replace("У ①", "У первого")
-        .replace("у ②", "у второго")
-        .replace("курса ①", "курса первому")
-        .replace("①", "первый")
-        .replace("②", "второй")
-        .replace(". первый", ". Первый")
-        .replace(". второй", ". Второй")
-    )
+        rules = grammar["initial"] + rules[1:]
+    for pattern, replacement in grammar["replacements"]:
+        rules = rules.replace(pattern, replacement)
+    return rules
 
 
 @dataclass(frozen=True)
@@ -100,12 +93,12 @@ class Players:
         names = m["names"]
         users = m.get("users", [1, 2])
         if 0 in users:
-            names = [t("Бот") if uid == 0 else name for uid, name in zip(users, names)]
+            names = [msg("ui.bot") if uid == 0 else name for uid, name in zip(users, names)]
         host = m["state"].get("_host", users[0])
         party = m["state"].get("_contest", {}).get("kind") == "party"
         if not party and host in users and names[0].casefold() == names[1].casefold():
             names = [
-                name + (t(" · автор") if users[i] == host else t(" · гость"))
+                name + (msg("ui.host") if users[i] == host else msg("ui.guest"))
                 for i, name in enumerate(names)
             ]
         a, b = animal_keys(m)
@@ -131,26 +124,26 @@ class Players:
         if "turn" in state:
             turn = state["turn"]
             if private and turn == 0:
-                return t("{} Ваш ход", self.icons[0])
-            return t("Сейчас ходит {}", self.label(turn))
+                return msg("ui.your_turn_2", self.icons[0])
+            return msg("ui.next_up", self.label(turn))
         ready = state["pending"]
         if any(v is not None for v in ready):
-            return t("Сейчас выбирает {}", self.label(ready.index(None)))
+            return msg("ui.choosing_2", self.label(ready.index(None)))
         if private:
-            return t("{} Ваш выбор", self.icons[0])
-        return t("🔒 Оба выбирают тайно")
+            return msg("ui.your_choice_2", self.icons[0])
+        return msg("ui.both_choose_in_secret")
 
     def personal(self, state, seat):
-        identity = t("Вы ") + self.label(seat)
+        identity = msg("ui.you_4") + self.label(seat)
         if "result" in state:
-            now = t("Партия завершена.")
+            now = msg("ui.game_over_2")
         elif "turn" in state:
             if state["turn"] == seat:
-                now = t("Сейчас ваш ход.")
+                now = msg("ui.your_turn_now")
             else:
                 now = self.headline(state) + "."
         elif state["pending"][seat] is not None:
-            now = t("Ваш выбор принят. Выбирает {}.", self.label(1 - seat))
+            now = msg("ui.choice_saved_waiting_for", self.label(1 - seat))
         else:
-            now = t("Сделайте свой выбор.")
+            now = msg("ui.make_your_choice_2")
         return f"{identity}\n{now}"

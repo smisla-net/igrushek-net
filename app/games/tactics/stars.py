@@ -1,5 +1,6 @@
 """Alternating horizontal and vertical pulses. Every generated puzzle is solvable."""
 
+from app.locales.resources import compose, source
 from app.model import Game, State, View
 
 from .field import RNG, SEAT, active, address, choose, grid
@@ -41,13 +42,13 @@ def play(s: State, player: int, action: str) -> None:
     pos = choose(action, range(N))
     s["board"] ^= _pulse(pos, player)
     s["moves"] += 1
-    s["log"] = f"{SEAT[player]} · импульс в {address(pos, SIZE)}."
+    s["log"] = compose("tactics_stars.play_line").format(value1=SEAT[player], value2=address(pos, SIZE))
     if s["board"] == FULL:
         s["result"] = 3
-        s["log"] += " Все 16 звёзд зажжены!"
+        s["log"] += compose("tactics_stars.play")
     elif s["moves"] >= LIMIT:
         s["result"] = 4
-        s["log"] += f" Энергия закончилась. Не зажжено звёзд · {N - s['board'].bit_count()}."
+        s["log"] += compose("tactics_stars.play_line_2").format(value1=N - s["board"].bit_count())
     else:
         s["turn"] = 1 - player
 
@@ -59,18 +60,15 @@ def view(s: State) -> View:
     rows = [[(cells[i], f"c{i}") for i in range(offset, offset + SIZE)] for offset in range(0, N, SIZE)]
     status = s["log"]
     if not done:
-        neighbors = "слева и справа" if turn == 0 else "сверху и снизу"
-        status += (
-            "\n⭐ Нажми звезду или точку. Зажгите все 16 за 8 ходов!\n"
-            f"В этой клетке и у соседей {neighbors} точки загорятся, а звёзды погаснут."
-        )
+        neighbors = compose("tactics_stars.view") if turn == 0 else compose("tactics_stars.view_2")
+        status += compose("tactics_stars.view_line").format(neighbors=neighbors)
     return View(
         status.strip(),
         [] if done else rows,
         grid(cells, SIZE),
         [
-            f"Зажгли {s['board'].bit_count()} из {N}",
-            f"Осталось ходов {LIMIT - s['moves']}",
+            compose("tactics_stars.view_line_2").format(value1=s["board"].bit_count(), N=N),
+            compose("tactics_stars.view_line_3").format(value1=LIMIT - s["moves"]),
             "①  ↔    ②  ↕",
         ],
         coords="ru",
@@ -79,15 +77,11 @@ def view(s: State) -> View:
 
 GAME = Game(
     "stars",
-    "Созвездия",
+    source("games.tactics.stars.title"),
     "🌌",
     "coop",
-    "Один меняет звёзды по горизонтали, второй по вертикали.",
-    "Зажгите все 16 звёзд за 8 ходов. Нажимайте по очереди на любую клетку. "
-    "① меняет выбранную клетку и соседей слева и справа. ② меняет её и соседей сверху и снизу. "
-    "В этих клетках точки загораются, звёзды гаснут. Если с одной стороны край поля, "
-    "меняются только две клетки. "
-    "Обсуждайте ходы вместе.",
+    source("games.tactics.stars.summary"),
+    source("games.tactics.stars.rules"),
     new,
     view,
     play,

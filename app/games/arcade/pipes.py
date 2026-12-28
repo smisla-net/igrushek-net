@@ -5,6 +5,7 @@ from functools import cache
 from itertools import pairwise
 
 from app.games.boards.common import check_turn, rows_of
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import neighbors, screen
@@ -86,15 +87,15 @@ def _view(state: State) -> View:
             buttons.append((shape, f"r{i}"))
         cells.append(("🟦" if i in wet else "") + token)
     lines = [
-        f"С водой · {len(wet)}/16    Осталось ходов · {state['remaining']}",
-        f"Старт 💧 {GLYPH[state['board'][source]]}     Финиш 🌱 {GLYPH[state['board'][sink]]}",
+        compose("arcade_pipes.view_line").format(value1=len(wet), value2=state["remaining"]),
+        compose("arcade_pipes.view_line_2").format(
+            value1=GLYPH[state["board"][source]], value2=GLYPH[state["board"][sink]]
+        ),
     ]
     if sink in wet and len(wet) < 16:
-        prompt = (
-            "Вода дошла до 🌱, но часть труб сухая. Поверни трубу, чтобы вода прошла через все 16 клеток."
-        )
+        prompt = compose("arcade_pipes.view")
     else:
-        prompt = "Нажми трубу, чтобы повернуть её на 90° ↻. Синим отмечен путь воды.\nПроведите воду от 💧 до 🌱 через все клетки."
+        prompt = compose("arcade_pipes.view_2")
     return screen(state, 4, cells, rows_of(buttons, 4), prompt, lines)
 
 
@@ -102,25 +103,24 @@ def _play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     turns = {f"r{i}": i for i in range(16) if i not in (state["source"], state["sink"])}
     if action not in turns:
-        raise Invalid("Нажми на трубу. Капля и росток не крутятся.")
+        raise Invalid(compose("arcade_pipes.play_error"))
     pos = turns[action]
     state["board"][pos] = _clockwise(state["board"][pos])
     state["remaining"] -= 1
     state["turn"] = 1 - player
     if len(_flow(state)) == 16:
-        state.update(result=3, reason="Сад полит")
+        state.update(result=3, reason=source("boards.pipes.garden_watered"))
     elif not state["remaining"]:
-        state.update(result=4, reason="Ходы закончились")
+        state.update(result=4, reason=source("boards.common.out_of_moves"))
 
 
 PIPES = Game(
     "pipes",
-    "Водопровод",
+    source("games.boards.pipes.title"),
     "🚰",
     "coop",
-    "Поворачивайте трубы. Доведите воду до ростка через все клетки.",
-    "Соедините 💧 и 🌱 через все 16 клеток, пока есть ходы. Нажатие вращает трубу на 90° по часовой "
-    "стрелке. Стрелки у 💧 и 🌱 показывают места стыков. Синим отмечен путь воды.",
+    source("games.boards.pipes.summary"),
+    source("games.boards.pipes.rules"),
     _new,
     _view,
     _play,

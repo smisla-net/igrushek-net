@@ -1,5 +1,6 @@
 """Nine squares on a lattice of four by four dots."""
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import SIDES, by_score, check_turn, end_note, rows_of
@@ -36,14 +37,14 @@ def _view(state: State) -> View:
 
     score = f"① {owners.count(0)}   ② {owners.count(1)}"
     if "result" in state:
-        note = end_note(state, "Все квадраты заняты")
+        note = end_note(state, source("boards.boxes.all_boxes_claimed"))
         return View(note, grid=rows_of(grid, 7), lines=[score, note])
-    status = "Нажми «+» между точками. Закрой больше квадратов, чем соперник."
+    status = compose("boards_boxes.view")
     if not state["edges"]:
-        status += "\nПоследняя сторона приносит очко и ещё один ход."
+        status += compose("boards_boxes.view_2")
     if state["claimed"]:
-        note = "Два квадрата" if state["claimed"] == 2 else "Квадрат закрыт"
-        status = f"{note} · +{state['claimed']}! Ходи ещё раз, нажми «+»."
+        note = compose("boards_boxes.view_3") if state["claimed"] == 2 else compose("boards_boxes.view_4")
+        status = compose("boards_boxes.view_line").format(note=note, value2=state["claimed"])
     buttons = [
         (cell or "·", "-") if action == "-" else ("+", action) for cell, action in zip(grid, actions)
     ]
@@ -51,7 +52,7 @@ def _view(state: State) -> View:
         status,
         rows_of(buttons, 7),
         rows_of(grid, 7),
-        [score, f"Осталось линий · {len(EDGES) - len(state['edges'])}"],
+        [score, compose("boards_boxes.view_line_2").format(value1=len(EDGES) - len(state["edges"]))],
     )
 
 
@@ -59,7 +60,7 @@ def _play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     edges = state["edges"]
     if action not in EDGES.values() or action in edges:
-        raise Invalid("Выбери «+» между точками.")
+        raise Invalid(source("boards.boxes.choose_a_between_two_dots"))
     edges.append(action)
     owners = state["owners"]
     state["claimed"] = 0
@@ -75,12 +76,11 @@ def _play(state: State, player: int, action: str) -> None:
 
 BOXES = Game(
     "boxes",
-    "Точки и квадраты",
+    source("games.boards.boxes.title"),
     "✏️",
     "board",
-    "Соедини две точки. Замкнёшь квадрат, ходишь снова.",
-    "Нажми «+» между точками, чтобы провести линию. Замкни квадрат и ходи снова. "
-    "Одной линией можно закрыть два квадрата. Побеждает тот, кто закрыл больше квадратов.",
+    source("games.boards.boxes.summary"),
+    source("games.boards.boxes.rules"),
     _new,
     _view,
     _play,

@@ -17,6 +17,7 @@ from app.delivery import emoji_delivery, media_worker
 from app.delivery.telegram import WORKER_MODES, Runtime, location
 from app.delivery.webhook import Webhook
 from app.graphics import rendering
+from app.locales.resources import read, source
 from app.management import broadcast
 
 log = logging.getLogger("bot")
@@ -39,40 +40,16 @@ async def commands(bot):
         "week",
         "alerts",
     )
-    extras = {
-        "ru": (
-            "Игровой клуб",
-            "Игра дня",
-            "Серия до трёх побед",
-            "Турнир",
-            "Быстрая игра",
-            "Достижения",
-            "Итоги недели",
-            "Уведомления",
-        ),
-        "en": (
-            "Game club",
-            "Daily game",
-            "First to three",
-            "Tournament",
-            "Quick match",
-            "Achievements",
-            "Weekly recap",
-            "Notifications",
-        ),
-        "zh": ("游戏俱乐部", "今日游戏", "先赢三局", "锦标赛", "快速匹配", "成就", "周报", "通知"),
-    }
-    for code, labels in (
-        ("", ("Home", "Games", "Results", "Settings", "Language", "How to play")),
-        ("ru", ("Меню", "Каталог игр", "Результаты", "Настройки и новости", "Язык", "Как играть")),
-        ("en", ("Home", "Games", "Results", "Settings and news", "Language", "How to play")),
-        ("zh", ("主页", "游戏列表", "战绩", "设置和资讯", "语言", "玩法")),
-    ):
+    for code in ("", "ru", "en", "zh"):
+        labels = read(code or "en", "commands")
         try:
             await bot.set_my_commands(
                 [
-                    BotCommand(command=k, description=v)
-                    for k, v in zip(names, labels + extras[code or "en"], strict=True)
+                    BotCommand(
+                        command=k,
+                        description=labels["default_settings" if not code and k == "settings" else k],
+                    )
+                    for k in names
                 ],
                 scope=BotCommandScopeAllPrivateChats(),
                 language_code=code or None,
@@ -117,7 +94,7 @@ async def main():
             raise RuntimeError("Remove existing webhook before polling")
         await bot.set_my_settings(
             supports_inline_queries=True,
-            inline_query_placeholder="🎲 Игры · Games · 游戏",
+            inline_query_placeholder=source("commands.inline_placeholder"),
             inline_feedback_share_denominator=1,
             needs_inline_query_location=False,
             can_read_all_group_messages=False,

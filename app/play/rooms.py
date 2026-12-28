@@ -13,7 +13,7 @@ from app import locales as loc
 from app.catalog import GAMES
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture
-from app.locales import t, tr
+from app.locales import msg
 from app.management import audience
 from app.model import Invalid
 from app.play import players, ui
@@ -25,64 +25,42 @@ WAIT = timedelta(minutes=5)
 
 
 def closed():
-    return Invalid(
-        tr(
-            "Комната закрыта или ты не в списке игроков.",
-            "This room is closed or reserved.",
-            "房间已关闭或仅限受邀玩家。",
-        )
-    )
+    return Invalid(msg("play.this_room_is_closed_or"))
 
 
 def club():
-    return ui.menu_link("club", tr("‹ Игровой клуб", "‹ Game club", "‹ 游戏俱乐部"))
+    return ui.menu_link("club", msg("play.game_club_2"))
 
 
 def name(kind):
     if kind == "series":
-        return tr("Серия до трёх побед", "First to three", "先赢三局")
+        return msg("play.first_to_three")
     if kind == "party":
-        return tr("Турнир", "Tournament", "锦标赛")
+        return msg("play.tournament")
     return loc.title(GAMES[kind])
 
 
 def blurb(kind):
     if kind == "series":
-        return tr(
-            "Выиграй три дуэли. В каждом раунде новая игра, первый ход меняется. Ничья без очков.",
-            "Win three duels. Each round changes the game and who goes first. Draws score nothing.",
-            "先赢三局获胜。每轮更换游戏和先手，平局不计分。",
-        )
+        return msg("play.win_three_duels_each_round")
     if kind == "party":
-        return tr(
-            "От 2 до 8 игроков. Проигравший выбывает, победитель идёт дальше. При ничьей пара играет ещё раз.",
-            "2 to 8 players. Winners advance, losers drop out. A draw means a rematch.",
-            "2 至 8 人参加淘汰赛。胜者晋级，败者出局，平局重赛。",
-        )
+        return msg("play.2_to_8_players_winners")
     return loc.summary(GAMES[kind])
 
 
 def start_screen(kind):
     title = name(kind)
-    body = f"🏆 <b>{title}</b>\n\n{blurb(kind)}\n\n" + tr(
-        "💬 В чате выбери приглашение в подсказках Telegram. Все играют на одной карточке.",
-        "💬 Choose the invitation from Telegram’s suggestions to play on one shared board.",
-        "💬 在聊天中从 Telegram 列表选择邀请，大家共用同一张卡片。",
-    )
-    body += "\n\n" + tr(
-        "🔗 В комнате поделись ссылкой. Каждый играет у себя в боте.",
-        "🔗 Share a room link to play in your own bot chats.",
-        "🔗 分享房间链接，每个人都可在自己的机器人私聊中操作。",
-    )
+    body = f"🏆 <b>{title}</b>\n\n{blurb(kind)}\n\n" + msg("play.choose_the_invitation_from_telegrams")
+    body += "\n\n" + msg("play.share_a_room_link_to")
     rows = [
-        [ui.choose(kind, tr("💬 Играть в чате", "💬 Play in chat", "💬 在聊天中玩"))],
-        [ui.btn(tr("🔗 Создать комнату", "🔗 Create room", "🔗 创建房间"), "c:make." + kind)],
+        [ui.choose(kind, msg("play.play_in_chat"))],
+        [ui.btn(msg("play.create_room"), "c:make." + kind)],
         [club()],
     ]
     return ui.Screen(
         picture.cover(
             title,
-            tr("Игровой клуб", "Game club", "游戏俱乐部"),
+            msg("play.game_club_3"),
             "🏆",
             "coop" if kind == "party" else "duel",
         ),
@@ -93,8 +71,8 @@ def start_screen(kind):
 
 def inline_offer(kind, host, code, thumbnail=None):
     title = name(kind)
-    text = f"🏆 <b>{title}</b>\n\n👋 {user_html(host)}\n\n{blurb(kind)}\n\n" + tr(
-        "Нажми «В игру», чтобы присоединиться.", "Tap Join to take a seat.", "点「加入」参赛。"
+    text = f"🏆 <b>{title}</b>\n\n👋 {user_html(host)}\n\n{blurb(kind)}\n\n" + msg(
+        "play.tap_join_to_take_a"
     )
     key = f"j:{code}:{kind}"
     return InlineQueryResultArticle(
@@ -105,7 +83,7 @@ def inline_offer(kind, host, code, thumbnail=None):
         thumbnail_width=256 if thumbnail else None,
         thumbnail_height=256 if thumbnail else None,
         input_message_content=InputTextMessageContent(message_text=text, parse_mode="HTML"),
-        reply_markup=ui.markup([[ui.btn(t("В игру"), key, "success")]]),
+        reply_markup=ui.markup([[ui.btn(msg("ui.join"), key, "success")]]),
     )
 
 
@@ -200,7 +178,7 @@ async def start(conn, m):
     waiting = m["state"]["_lobby"]
     party = waiting["roster"]
     if len(party) < 2:
-        raise Invalid(tr("Подожди второго игрока.", "Wait for a second player.", "请等待另一位玩家。"))
+        raise Invalid(msg("play.wait_for_a_second_player"))
     ids = [p["uid"] for p in party]
     if await conn.fetchval(
         "SELECT EXISTS(SELECT 1 FROM bot_users WHERE uid=ANY($1::bigint[]) AND blocked)", ids
@@ -240,15 +218,9 @@ async def join(conn, m, user):
         raise closed()
     party = wait["roster"]
     if user.id in [p["uid"] for p in party]:
-        raise Invalid(
-            tr(
-                "Ты уже в игре. Ждём остальных.",
-                "You already joined. Waiting for others.",
-                "你已加入，正在等待其他玩家。",
-            )
-        )
+        raise Invalid(msg("play.you_already_joined_waiting_for"))
     if len(party) >= 8:
-        raise Invalid(tr("Все места заняты.", "All seats are taken.", "房间已满。"))
+        raise Invalid(msg("play.all_seats_are_taken"))
     party.append({"uid": user.id, "name": player_name(user)})
     if m["direct"]:
         m["members"].append(user.id)
@@ -257,7 +229,7 @@ async def join(conn, m, user):
         await start(conn, m)
     else:
         await db.persist(conn, m)
-    return tr("Ты в игре!", "You’re in!", "已加入！"), False
+    return msg("play.youre_in"), False
 
 
 def render_lobby(m, username, viewer=None):
@@ -272,24 +244,20 @@ def render_lobby(m, username, viewer=None):
     body += "\n".join(
         ("👑 " if not i else "• ")
         + user_html(p["name"])
-        + (tr(" · ты", " · you", " · 你") if p["uid"] == viewer else "")
+        + (msg("play.you") if p["uid"] == viewer else "")
         for i, p in enumerate(people)
     )
     prefix = f"l:{m['id']}:"
     rows = []
     if not m["direct"]:
-        rows.append([ui.btn(t("В игру"), prefix + "join", "success")])
+        rows.append([ui.btn(msg("ui.join"), prefix + "join", "success")])
     if kind == "party":
-        body += "\n\n" + tr(
-            "Ведущий начинает турнир, когда все в сборе. Через 10 минут без хода он может засчитать поражение за задержку.",
-            "The host starts when everyone joins. After 10 minutes without a move the host can call a forfeit.",
-            "人齐后由房主开始。若 10 分钟未行动，房主可判超时。",
-        )
+        body += "\n\n" + msg("play.the_host_starts_when_everyone")
         if n >= 2 and viewer in (None, host):
             rows.append(
                 [
                     ui.btn(
-                        tr("🏁 Начать турнир", "🏁 Start tournament", "🏁 开始比赛"),
+                        msg("play.start_tournament"),
                         prefix + "start",
                         "primary",
                     )
@@ -297,45 +265,29 @@ def render_lobby(m, username, viewer=None):
             )
     if m["direct"]:
         if viewer == host:
-            body += (
-                "\n\n"
-                + tr(
-                    "🔗 Пригласи по ссылке или отправь другу код",
-                    "🔗 Share the link or send this code",
-                    "🔗 分享链接或发送以下口令",
-                )
-                + f"\n<code>/join {m['id']}</code>"
-            )
+            body += "\n\n" + msg("play.share_the_link_or_send") + f"\n<code>/join {m['id']}</code>"
             if wait["target"]:
-                body += "\n" + tr(
-                    "Вход только для выбранного соперника.",
-                    "Only your chosen rival can join.",
-                    "仅限指定对手加入。",
-                )
+                body += "\n" + msg("play.only_your_chosen_rival_can")
             link = f"https://t.me/{username}?start=join_{m['id']}"
             rows.append(
                 [
                     ui.btn(
-                        tr("🔗 Поделиться", "🔗 Share", "🔗 分享"),
+                        msg("play.share"),
                         url="https://t.me/share/url?" + urlencode({"url": link, "text": title}),
                         style="primary",
                     )
                 ]
             )
         else:
-            body += "\n\n" + tr(
-                "Ждём старта. Эту карточку обновит бот.",
-                "Waiting for the host. This card updates automatically.",
-                "等待房主开始，卡片将自动刷新。",
-            )
+            body += "\n\n" + msg("play.waiting_for_the_host_this")
     if viewer != host and kind == "party":
-        rows.append([ui.btn(tr("Выйти", "Leave", "退出"), prefix + "leave")])
+        rows.append([ui.btn(msg("play.leave"), prefix + "leave")])
     if viewer in (None, host):
-        rows.append([ui.btn(tr("Закрыть набор", "Cancel lobby", "取消房间"), prefix + "cancel")])
+        rows.append([ui.btn(msg("play.cancel_lobby"), prefix + "cancel")])
     if m["direct"]:
         rows.append([club()])
     return ui.Screen(
-        picture.cover(title, seats + "   /   " + tr("Сбор игроков", "Lobby", "等待加入"), "🏆", "coop"),
+        picture.cover(title, seats + "   /   " + msg("play.lobby"), "🏆", "coop"),
         body,
         ui.markup(rows),
     )
@@ -347,9 +299,9 @@ def entry(m):
     host = user_html(wait["roster"][0]["name"])
     body = f"🏆 <b>{name(kind)}</b>\n\n👋 {host}\n\n{blurb(kind)}"
     return ui.Screen(
-        picture.cover(name(kind), tr("Приглашение", "Invitation", "邀请"), "🏆", "coop"),
+        picture.cover(name(kind), msg("play.invitation"), "🏆", "coop"),
         body,
-        ui.markup([[ui.btn(t("В игру"), "l:" + m["id"] + ":join", "success")], [club()]]),
+        ui.markup([[ui.btn(msg("ui.join"), "l:" + m["id"] + ":join", "success")], [club()]]),
     )
 
 
@@ -362,7 +314,7 @@ async def verify(conn, cb, page=None):
         cb.message.message_id,
     )
     if not actual or page and page != actual:
-        raise Invalid(t("Кнопка устарела."))
+        raise Invalid(msg("ui.button_expired"))
     return actual
 
 
@@ -398,9 +350,7 @@ async def lobby_action(conn, cb):
             await open_panel(conn, uid, "party")
         await db.persist(conn, m)
     elif uid != host:
-        raise Invalid(
-            tr("Это может сделать только ведущий.", "Only the host can do that.", "仅限房主操作。")
-        )
+        raise Invalid(msg("play.only_the_host_can_do"))
     elif action == "start":
         await start(conn, m)
     else:
@@ -410,13 +360,11 @@ async def lobby_action(conn, cb):
 
 
 def ended():
-    title = tr("Комната закрыта", "Room closed", "房间已关闭")
+    title = msg("play.room_closed")
     return ui.Screen(
         picture.cover(title),
         f"🏁 <b>{title}</b>",
-        ui.markup(
-            [[ui.btn(tr("Другие игры", "More games", "更多游戏"), switch_inline_query_current_chat="")]]
-        ),
+        ui.markup([[ui.btn(msg("play.more_games"), switch_inline_query_current_chat="")]]),
     )
 
 
@@ -431,11 +379,11 @@ async def quick(conn, user, key, staff=False):
     if not await conn.fetchval(
         "SELECT true FROM profiles WHERE uid=$1 AND page='quick' AND can_message FOR UPDATE", uid
     ):
-        raise Invalid(t("Кнопка устарела."))
+        raise Invalid(msg("ui.button_expired"))
     if await conn.fetchval(
         "SELECT 1 FROM matchmaking WHERE uid=$1 AND joined>now()-interval '5 minutes'", uid
     ):
-        raise Invalid(tr("Поиск уже идёт.", "Search already in progress.", "正在匹配。"))
+        raise Invalid(msg("play.search_already_in_progress"))
     other = await conn.fetchrow(
         """SELECT q.uid,q.game,p.name FROM matchmaking q
         JOIN profiles p USING(uid) JOIN bot_users u USING(uid)
@@ -472,39 +420,27 @@ async def quick(conn, user, key, staff=False):
 
 
 def quick_screen(waiting, staff):
-    title = tr("Быстрая игра", "Quick match", "快速匹配")
+    title = msg("play.quick_match")
     if waiting:
         game = waiting["game"]
-        sub = tr("Ищем соперника", "Finding a rival", "正在寻找对手")
-        body = f"🔎 <b>{sub}</b>\n\n" + (
-            tr("Любая из шести игр", "Any of six games", "六款游戏随机匹配")
-            if game == "any"
-            else name(game)
-        )
+        sub = msg("play.finding_a_rival")
+        body = f"🔎 <b>{sub}</b>\n\n" + (msg("play.any_of_six_games") if game == "any" else name(game))
         if waiting["staff"]:
-            body += "  ·  " + tr("Только администраторы", "Admins only", "仅管理员")
-        body += "\n\n" + tr(
-            "Поле появится здесь. Поиск остановится через 5 минут или при выходе.",
-            "Stay here. Search ends in 5 minutes or when you leave.",
-            "请留在此页。5 分钟后或离开页面即停止匹配。",
-        )
-        rows = [[ui.btn(tr("Остановить поиск", "Stop searching", "停止匹配"), "c:stop")]]
+            body += "  ·  " + msg("play.admins_only")
+        body += "\n\n" + msg("play.stay_here_search_ends_in")
+        rows = [[ui.btn(msg("play.stop_searching"), "c:stop")]]
     else:
-        sub = tr("Один на один", "One on one", "一对一")
-        body = f"⚡ <b>{title}</b>\n\n" + tr(
-            "Выбери игру. Когда найдётся пара, у каждого появится своё поле в личке бота.\n\nСоперник увидит твоё имя и результат в истории встреч. Контактами делиться не нужно.",
-            "Choose a game. When matched, you both play in your own bot chat.\n\nYour rival sees your display name and result in match history. No contact details required.",
-            "选择游戏，匹配后双方在各自的机器人私聊中操作。\n\n对手可在交手记录中看到你的昵称和战绩，无需交换联系方式。",
-        )
+        sub = msg("play.one_on_one")
+        body = f"⚡ <b>{title}</b>\n\n" + msg("play.choose_a_game_when_matched")
         options = [ui.btn(GAMES[k].icon + " " + name(k), "c:find." + k) for k in PICKS]
-        rows = [
-            [ui.btn(tr("🎲 Любая из шести", "🎲 Any of six", "🎲 随机匹配"), "c:find.any", "primary")]
-        ] + [options[i : i + 2] for i in range(0, len(options), 2)]
+        rows = [[ui.btn(msg("play.any_of_six"), "c:find.any", "primary")]] + [
+            options[i : i + 2] for i in range(0, len(options), 2)
+        ]
         if staff:
             rows.append(
                 [
                     ui.btn(
-                        tr("🛠 Тест для админов · ❌", "🛠 Admin test · ❌", "🛠 管理员测试 · ❌"),
+                        msg("play.admin_test"),
                         "c:test.ttt",
                     )
                 ]
@@ -520,11 +456,9 @@ async def challenge(pool, uid, token):
     if target is None:
         return ended()
     label = await pool.fetchval("SELECT name FROM player_names WHERE uid=$1", target)
-    title = tr("Вызов", "Challenge", "挑战")
-    body = f"🤝 <b>{title}</b>  ·  {user_html(label or t('Игрок'))}\n\n" + tr(
-        "Выбери игру и передай ссылку другу. Если соперник включил приглашения, бот сообщит ему о вызове.",
-        "Pick a game and share the link. Rivals who enabled invitations also get a notice from the bot.",
-        "选择游戏并分享链接。若对方已开启邀请提醒，机器人也会通知对方。",
+    title = msg("play.challenge")
+    body = f"🤝 <b>{title}</b>  ·  {user_html(label or msg('ui.player'))}\n\n" + msg(
+        "play.pick_a_game_and_share"
     )
     opts = [ui.btn(GAMES[k].icon + " " + name(k), f"c:vs.{token}.{k}") for k in PICKS]
     rows = [[ui.btn("🏆 " + name("series"), f"c:vs.{token}.series", "primary")]] + [
@@ -535,14 +469,14 @@ async def challenge(pool, uid, token):
             [
                 ui.choose(
                     "vs " + token + " ",
-                    tr("💬 Все игры в чате", "💬 All games in chat", "💬 聊天中选择更多游戏"),
+                    msg("play.all_games_in_chat"),
                 )
             ],
-            [ui.menu_link("rivals", tr("‹ Соперники", "‹ Rivals", "‹ 对手"))],
+            [ui.menu_link("rivals", msg("play.rivals"))],
         ]
     )
     return ui.Screen(
-        picture.cover(title, tr("Только для двоих", "Just for two", "仅限两人"), "🤝", "duel"),
+        picture.cover(title, msg("play.just_for_two"), "🤝", "duel"),
         body,
         ui.markup(rows),
     )
@@ -577,7 +511,7 @@ async def compete(conn, m, uid, rev, action):
     from app.club import contests
 
     if rev != m["version"] or uid not in [v["uid"] for v in m["state"]["_contest"]["roster"]]:
-        raise Invalid(t("Кнопка устарела."))
+        raise Invalid(msg("ui.button_expired"))
     if action == "!advance":
         contests.advance(m, uid)
         await db.persist(conn, m, announce=True)
@@ -611,13 +545,13 @@ def render(m, username=None, viewer=None, *, controls_only=False, compact=False)
         if "_contest" not in state:
             pair = players.Players.of(m)
             page.text = (
-                tr("Ты", "You", "你")
+                msg("play.you_2")
                 + "  "
                 + user_html(pair.label(m["users"].index(viewer)))
                 + "\n\n"
                 + page.text
             )
-        page.keyboard.inline_keyboard.append([club(), ui.menu_link("cards", t("🔒 Мои партии"))])
+        page.keyboard.inline_keyboard.append([club(), ui.menu_link("cards", msg("ui.my_games"))])
     return page
 
 
@@ -636,9 +570,7 @@ async def unlocks(pool, m, uid, page):
         if earned:
             if len((page.text + earned).encode("utf-16-le")) <= 2010:
                 page.text += "\n\n" + earned
-            page.keyboard.inline_keyboard.insert(
-                -1, [ui.menu_link("awards", tr("🥇 Мои награды", "🥇 My rewards", "🥇 我的奖励"))]
-            )
+            page.keyboard.inline_keyboard.insert(-1, [ui.menu_link("awards", msg("play.my_rewards"))])
     return page
 
 

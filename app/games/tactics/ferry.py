@@ -1,6 +1,7 @@
 """Five departures for two captains. Everyone gets fresh passengers every round."""
 
 from app.games.duels.common import available, scores, simultaneous, submit
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .field import RNG, SEAT, private, winner
@@ -34,7 +35,7 @@ def play(s: State, player: int, action: str) -> None:
     available(s, player)
     tickets = _tickets(s)
     if action not in tickets:
-        raise Invalid("Выберите паром и число пассажиров.")
+        raise Invalid(source("tactics.ferry.choose_a_ferry_and_passenger"))
     orders = submit(s, player, action)
     if orders is None:
         return
@@ -48,11 +49,17 @@ def play(s: State, player: int, action: str) -> None:
         fit = demand[boat] <= s["space"][boat]
         points = count * FARES[boat] if fit else 0
         s["scores"][p] += points
-        log.append(f"{SEAT[p]} {NAMES[boat]} · {count} чел. · +{points}")
-    recap = f"Рейс {s['rounds']}"
+        log.append(
+            compose("tactics_ferry.play_line").format(
+                value1=SEAT[p], value2=NAMES[boat], count=count, points=points
+            )
+        )
+    recap = compose("tactics_ferry.play_line_2").format(value1=s["rounds"])
     for boat, total in enumerate(demand):
         if total > s["space"][boat]:
-            recap += f" · перегруз на {NAMES[boat]}. Пассажиров {total}, мест {s['space'][boat]}."
+            recap += compose("tactics_ferry.play_line_3").format(
+                value1=NAMES[boat], total=total, value3=s["space"][boat]
+            )
     s["last"] = recap + "\n" + "    ".join(log)
     if s["rounds"] == WAVES:
         s["result"] = winner(s["scores"])
@@ -64,12 +71,11 @@ def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?ticket")
     order = s["pending"][player]
     if order is None:
-        return (
-            f"Билет ещё не выбран. На пароме Б сейчас {s['space'][1]} места. "
-            "Три пассажира принесут 6 очков, если все поместятся."
-        )
+        return compose("tactics_ferry.secret_line").format(value1=s["space"][1])
     boat, count = _tickets(s)[order]
-    return f"Паром {NAMES[boat]} · {count} чел. Если все поместятся, получишь +{count * FARES[boat]}."
+    return compose("tactics_ferry.secret_line_2").format(
+        value1=NAMES[boat], count=count, value3=count * FARES[boat]
+    )
 
 
 def view(s: State) -> View:
@@ -78,21 +84,21 @@ def view(s: State) -> View:
     if not done:
         for boat, name in enumerate(NAMES):
             rows.append(
-                [(f"{name} · {n} чел.", f"b{boat}{n}") for n in range(1, min(s["space"][boat], 3) + 1)]
+                [
+                    (compose("tactics_ferry.view_line").format(name=name, n=n), f"b{boat}{n}")
+                    for n in range(1, min(s["space"][boat], 3) + 1)
+                ]
             )
-        rows.append([("🎫 Мой билет", "?ticket")])
-    task = (
-        f"⛴ Рейс {s['rounds'] + 1}/{WAVES}. Выберите паром и число пассажиров, например «Б · 3 чел.».\n"
-        "Больше пассажиров дают больше очков. Если вместе займёте больше мест, чем есть, оба получите 0 за рейс."
-    )
+        rows.append([(compose("tactics_ferry.view"), "?ticket")])
+    task = compose("tactics_ferry.view_line_2").format(value1=s["rounds"] + 1, WAVES=WAVES)
     status = "\n".join(filter(None, (s["last"], "" if done else task)))
     return View(
         status,
         rows,
         [[name, str(s["space"][i]), f"×{FARES[i]}"] for i, name in enumerate(NAMES)],
         [
-            f"Рейс {s['rounds'] + (not done)}/{WAVES}",
-            "Паром · Места · Очки за 1 чел.",
+            compose("tactics_ferry.view_line_3").format(value1=s["rounds"] + (not done), WAVES=WAVES),
+            source("tactics.ferry.ferry_seats_points_each"),
             scores(s),
         ],
     )
@@ -100,14 +106,11 @@ def view(s: State) -> View:
 
 GAME = Game(
     "ferry",
-    "Последний паром",
+    source("games.tactics.ferry.title"),
     "⛴",
     "duel",
-    "Выбирай паром тайно. При перегрузе оба останетесь без очков.",
-    "За 5 рейсов набери больше очков. Тайно выбери паром и от 1 до 3 новых пассажиров. "
-    "В таблице указаны места и очки за человека. Например, «Б · 3 чел.» принесёт 3 × 2 = 6 очков. "
-    "Если на одном пароме на двоих не хватит мест, оба получите 0 за рейс. "
-    "Иначе каждый получает очки за своих пассажиров. В следующем рейсе число мест может измениться.",
+    source("games.tactics.ferry.summary"),
+    source("games.tactics.ferry.rules"),
     new,
     view,
     play,

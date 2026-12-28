@@ -12,7 +12,7 @@ from app.catalog import GAMES, POPULAR, TRAIN
 from app.club import stats
 from app.delivery.emoji_delivery import user_html
 from app.graphics import discovery_art as art
-from app.locales import t, tr
+from app.locales import msg
 from app.model import Game
 from app.play import ui
 
@@ -69,42 +69,38 @@ def daily(day: date) -> Game:
 
 
 def _back():
-    return [ui.menu_link("club", tr("‹ Клуб", "‹ Club", "‹ 俱乐部")), ui.menu_link("home", ui.HOME)]
+    return [ui.menu_link("club", msg("club.club")), ui.menu_link("home", ui.HOME)]
 
 
 def _club(day):
     game = daily(day)
-    heading = tr("Игровой клуб", "Game club", "游戏俱乐部")
-    intro = tr(
-        "Позови друга на серию, собери компанию на турнир или найди соперника для быстрой игры.",
-        "Challenge a friend to a series, host a tournament or find a quick match.",
-        "邀请朋友参加系列赛，组织多人锦标赛，或快速匹配对手。",
-    )
-    spotlight = tr("Игра дня", "Game of the day", "今日游戏")
+    heading = msg("club.game_club")
+    intro = msg("club.challenge_a_friend_to_a")
+    spotlight = msg("club.game_of_the_day")
     body = (
         f"🎮 <b>{heading}</b>\n\n{intro}\n\n"
         f"📅 <b>{spotlight}</b>  ·  {escape(loc.title(game))}\n{escape(loc.summary(game))}"
     )
     links = [
         [
-            ui.menu_link("daily", tr("📅 Игра дня", "📅 Today's game", "📅 今日游戏"), "primary"),
-            ui.menu_link("suggestions", tr("🎯 Для тебя", "🎯 For you", "🎯 为你推荐")),
+            ui.menu_link("daily", msg("club.todays_game"), "primary"),
+            ui.menu_link("suggestions", msg("club.for_you")),
         ],
         [
-            ui.menu_link("series", tr("🏆 До 3 побед", "🏆 First to 3", "🏆 先赢三局")),
-            ui.menu_link("party", tr("🎉 Турнир", "🎉 Tournament", "🎉 锦标赛")),
+            ui.menu_link("series", msg("club.first_to_3")),
+            ui.menu_link("party", msg("club.tournament")),
         ],
         [
-            ui.menu_link("quick", tr("⚡ Быстрая игра", "⚡ Quick match", "⚡ 快速匹配")),
-            ui.menu_link("rivals", tr("👥 Соперники", "👥 Rivals", "👥 常玩伙伴")),
+            ui.menu_link("quick", msg("club.quick_match")),
+            ui.menu_link("rivals", msg("club.rivals")),
         ],
         [
-            ui.menu_link("awards", tr("🥇 Достижения", "🥇 Badges", "🥇 成就")),
-            ui.menu_link("collection", tr("🐾 Коллекция", "🐾 Collection", "🐾 收藏")),
+            ui.menu_link("awards", msg("club.badges")),
+            ui.menu_link("collection", msg("club.collection")),
         ],
         [
-            ui.menu_link("week", tr("📊 Моя неделя", "📊 My week", "📊 本周战绩")),
-            ui.menu_link("alerts", tr("🔔 Уведомления", "🔔 Alerts", "🔔 提醒")),
+            ui.menu_link("week", msg("club.my_week")),
+            ui.menu_link("alerts", msg("club.alerts")),
         ],
         [ui.menu_link("home", ui.HOME)],
     ]
@@ -113,21 +109,17 @@ def _club(day):
 
 def _daily(day):
     game = daily(day)
-    tag = tr("Игра дня", "Game of the day", "今日游戏")
-    hint = tr("Пример хода", "Example move", "操作示例")
-    note = tr(
-        "Новая игра каждый день в 00:00 UTC.",
-        "A new game every day at 00:00 UTC.",
-        "每天 UTC 00:00 更新游戏。",
-    )
+    tag = msg("club.game_of_the_day")
+    hint = msg("club.example_move")
+    note = msg("club.a_new_game_every_day")
     body = (
         f"{game.icon} <b>{escape(loc.title(game))}</b>  ·  {tag}\n\n{escape(loc.summary(game))}\n\n"
         f"💡 <b>{hint}</b>\n{escape(loc.example(game.key))}\n\n<i>{note}</i>"
     )
-    controls = [ui.menu_link("game." + game.key + "/daily", t("Правила"))]
+    controls = [ui.menu_link("game." + game.key + "/daily", msg("ui.rules"))]
     if game.key in TRAIN:
-        controls.append(ui.menu_link("train." + game.key, t("🤖 Потренироваться")))
-    rows = [[ui.choose(game.key, t("🤝 Позвать друга"))], controls, _back()]
+        controls.append(ui.menu_link("train." + game.key, msg("ui.practice")))
+    rows = [[ui.choose(game.key, msg("ui.invite_a_friend"))], controls, _back()]
     return ui.Screen(art.daily(game, day), body, ui.markup(rows))
 
 
@@ -199,36 +191,26 @@ def _recommend(favorites, scores, recent, day):
         if source:
             title = loc.title(GAMES[source])
             if source in favorites:
-                reason = tr(
-                    f"Похоже на любимую игру «{title}»",
-                    f"Like your favorite, {title}",
-                    f"和你收藏的《{title}》相似",
-                )
+                reason = msg("club.like_your_favorite", title=title)
             elif source in recent:
-                reason = tr(
-                    f"Похоже на недавнюю игру «{title}»",
-                    f"Like {title}, which you played recently",
-                    f"和最近玩过的《{title}》相似",
-                )
+                reason = msg("club.like_which_you_played_recently", title=title)
             else:
-                reason = tr(f"Похоже на «{title}»", f"Similar to {title}", f"和《{title}》相似")
+                reason = msg("club.similar_to", title=title)
         elif key in favorites:
-            reason = tr("Из любимых", "One of your favorites", "来自你的收藏")
+            reason = msg("club.one_of_your_favorites")
         elif key in seen:
-            reason = tr("Попробуй ещё раз", "Play it again", "再玩一局")
+            reason = msg("club.play_it_again")
         elif GAMES[key].cooperative:
-            reason = tr("Попробуйте вместе", "Try a co-op game", "试试合作游戏")
+            reason = msg("club.try_a_co_op_game")
         else:
-            reason = tr("Для знакомства", "A good place to start", "推荐入门")
+            reason = msg("club.a_good_place_to_start")
         picks.append((GAMES[key], reason))
     return picks
 
 
 def _suggestions(picks):
-    label = tr("Для тебя", "For you", "为你推荐")
-    guide = tr(
-        "Выбери игру, чтобы посмотреть правила.", "Tap a game to see its rules.", "点选游戏查看规则。"
-    )
+    label = msg("club.for_you_2")
+    guide = msg("club.tap_a_game_to_see")
     blocks = [f"🎯 <b>{label}</b>\n\n{guide}"]
     rows = []
     for i, (game, reason) in enumerate(picks, 1):
@@ -276,46 +258,26 @@ async def _page(pool, uid, index):
 
 def _rivals(records, index):
     count = records[0]["total"] if records else 0
-    title = tr("Соперники", "Rivals", "常玩伙伴")
+    title = msg("club.rivals_2")
     rows = []
     blocks = [f"👥 <b>{title}</b>"]
     if records:
-        blocks.append(
-            tr(
-                "Нажми на имя, чтобы бросить вызов. Или выбери «В чат» и отправь приглашение в переписку.",
-                "Tap a name to challenge them. Or choose “In chat” to send an invitation in your conversation.",
-                "点名字发起挑战，或点「发到聊天」将邀请发送到对话中。",
-            )
-        )
+        blocks.append(msg("club.tap_a_name_to_challenge"))
     else:
-        blocks.append(
-            tr(
-                "Закончите с другом партию на счёт. Здесь можно будет позвать его на реванш.",
-                "Finish a ranked game with a friend. Then you can challenge them again here.",
-                "和好友完成一场计分对局，即可在这里邀请对方再战。",
-            )
-        )
-        rows.append([ui.choose(caption=t("🤝 Позвать друга"))])
+        blocks.append(msg("club.finish_a_ranked_game_with"))
+        rows.append([ui.choose(caption=msg("ui.invite_a_friend"))])
     for number, r in enumerate(records, index * _PER_PAGE + 1):
         name = stats._name(r["opponent_name"])
         details = []
         if r["played"] > r["coop_played"]:
             won = r["wins"] - r["coop_wins"]
             lost = r["losses"] - (r["coop_played"] - r["coop_wins"])
-            details.append(
-                tr(
-                    f"Твои победы {won}  ·  Поражения {lost}",
-                    f"You won {won}  ·  Lost {lost}",
-                    f"胜 {won}  ·  负 {lost}",
-                )
-            )
+            details.append(msg("club.you_won_lost", won=won, lost=lost))
             if r["draws"]:
-                details.append(tr("Ничьи", "Draws", "平") + f" {r['draws']}")
+                details.append(msg("club.draws") + f" {r['draws']}")
         if r["coop_played"]:
-            details.append(
-                tr("Общие победы", "Co-op wins", "合作获胜") + f" {r['coop_wins']}/{r['coop_played']}"
-            )
-        played = tr("Партий", "Games", "场次")
+            details.append(msg("club.co_op_wins") + f" {r['coop_wins']}/{r['coop_played']}")
+        played = msg("club.games")
         stamp = r["last_played"].astimezone(UTC).strftime("%d.%m.%y")
         blocks.append(
             f"<b>{number}. {user_html(name)}</b>  ·  {played} {r['played']}  ·  {stamp}\n"
@@ -325,7 +287,7 @@ def _rivals(records, index):
         rows.append(
             [
                 ui.menu_link("challenge." + token, f"⚔️ {number}. {name}"),
-                ui.btn(tr("💬 В чат", "💬 In chat", "💬 发到聊天"), switch_inline_query=f"vs {token} "),
+                ui.btn(msg("club.in_chat"), switch_inline_query=f"vs {token} "),
             ]
         )
     pages = (count + _PER_PAGE - 1) // _PER_PAGE

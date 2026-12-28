@@ -8,7 +8,7 @@ from app.catalog import GAMES
 from app.graphics import brand as b
 from app.graphics.field_art import paint_cell
 from app.graphics.rendering import artwork
-from app.locales import title, tr
+from app.locales import msg, title
 from app.play.players import ALL_ANIMALS
 
 LEFT, RIGHT = b.PAD, b.W - b.PAD
@@ -20,7 +20,7 @@ def icon(c, entrant):
 
 def _name(c, entrant, viewer):
     player = c["roster"][entrant]
-    return tr("Ты", "You", "你") if player["uid"] == viewer else player["name"]
+    return msg("play.you_2") if player["uid"] == viewer else player["name"]
 
 
 def _line(im, top, bottom, *, color=b.LIGHT["line"]):
@@ -82,13 +82,9 @@ def _hero(im, c, stamp, champion, default, grid):
 def series(c, viewer, grid=None):
     im = Image.new("RGB", (b.W, 646), b.PAPER)
     n = c["number"]
-    stamp = tr(f"Партия {n}", f"Game {n}", f"第 {n} 局")
+    stamp = msg("play.game", n=n)
     champion = next((i for i, v in enumerate(c["score"]) if v == 3), None)
-    heading = (
-        tr("Победа в серии", "Series winner", "系列赛冠军")
-        if champion is not None
-        else tr("До трёх побед", "First to three", "先赢三局")
-    )
+    heading = msg("play.series_winner") if champion is not None else msg("play.first_to_three_2")
     _hero(im, c, stamp, champion, heading, grid)
     d = ImageDraw.Draw(im)
     for entrant, score in enumerate(c["score"]):
@@ -113,7 +109,7 @@ def series(c, viewer, grid=None):
         b.game_icon(im, game.key, LEFT + 23, 551, 46, b.ACCENT)
         b.text(
             im,
-            tr("Дальше", "Next", "下一局") + "  ·  " + title(game),
+            msg("play.next_2") + "  ·  " + title(game),
             LEFT + 62,
             551,
             40,
@@ -124,7 +120,7 @@ def series(c, viewer, grid=None):
     else:
         b.text(
             im,
-            tr("Серия завершена", "Series complete", "系列赛已结束"),
+            msg("play.series_complete"),
             b.W // 2,
             551,
             39,
@@ -138,10 +134,10 @@ def series(c, viewer, grid=None):
 
 def stage(size):
     return {
-        8: tr("Четвертьфинал", "Quarterfinal", "八强赛"),
-        4: tr("Полуфинал", "Semifinal", "半决赛"),
-        2: tr("Финал", "Final", "决赛"),
-        1: tr("Кубок", "Cup", "奖杯"),
+        8: msg("play.quarterfinal"),
+        4: msg("play.semifinal"),
+        2: msg("play.final"),
+        1: msg("play.cup"),
     }[size]
 
 
@@ -155,11 +151,11 @@ def bracket(c, focus, viewer, grid=None):
     height = 450 + count * pitch
     im = Image.new("RGB", (b.W, height), b.PAPER)
     d = ImageDraw.Draw(im)
-    stamp = tr("Турнир", "Tournament", "锦标赛")
+    stamp = msg("play.tournament")
     if champion is not None:
-        heading = tr("Победа в турнире", "Tournament winner", "锦标赛冠军")
+        heading = msg("play.tournament_winner")
     else:
-        heading = tr("Сетка турнира", "The bracket", "对阵表")
+        heading = msg("play.the_bracket")
     _hero(im, c, stamp, champion, heading, grid)
     # Keep quarters, semis and the final separated even on a 320px-wide phone.
     name_width = {8: 282, 4: 325, 2: 374}[count]
@@ -213,7 +209,7 @@ def bracket(c, focus, viewer, grid=None):
                 if entrant is None:
                     b.text(
                         im,
-                        tr("Без соперника", "Bye", "轮空"),
+                        msg("play.bye"),
                         LEFT + 18,
                         y,
                         29,

@@ -3,6 +3,7 @@
 import random
 
 from app.games.boards.common import SIDES, by_score, check_turn, rows_of
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import screen
@@ -58,16 +59,16 @@ def _view(state: State) -> View:
         rows.extend(
             [
                 [(str(value), f"d{selected}x{value}") for value in range(1, 5)],
-                [("Сменить клетку", "cancel")],
+                [(source("boards.sudoku.change_square"), "cancel")],
             ]
         )
-        prompt = "Выбери цифру для 🔵 в ряду под полем."
+        prompt = source("boards.sudoku.choose_a_digit_for_below")
     else:
-        prompt = "Нажми «+», затем выбери цифру от 1 до 4."
+        prompt = source("boards.sudoku.tap_then_choose_a_digit")
         if not state["last"]:
-            prompt += "\nБез повторов в строке, столбце и блоке 2×2. За верную цифру +1, за каждую закрытую группу ещё +1."
+            prompt += compose("arcade_sudoku.view")
     a, b = state["scores"]
-    lines = [f"① {a}    ② {b}     Пустых клеток · {state['board'].count(0)}"]
+    lines = [compose("arcade_sudoku.view_line").format(a=a, b=b, value3=state["board"].count(0))]
     if state["last"]:
         lines.append(state["last"])
     return screen(state, 4, cells, rows, prompt, lines)
@@ -79,7 +80,7 @@ def _play(state: State, player: int, action: str) -> None:
     if pos < 0:
         choices = {f"s{i}": i for i, n in enumerate(board) if not n}
         if action not in choices:
-            raise Invalid("Выбери клетку с «+».")
+            raise Invalid(source("boards.sudoku.choose_a_square_marked"))
         state["selected"] = choices[action]
         return
     if action == "cancel":
@@ -87,7 +88,7 @@ def _play(state: State, player: int, action: str) -> None:
         return
     guesses = {f"d{pos}x{digit}": digit for digit in range(1, 5)}
     if action not in guesses:
-        raise Invalid("Выбери цифру от 1 до 4 для 🔵.")
+        raise Invalid(source("boards.sudoku.choose_a_digit_from_1"))
 
     board[pos] = state["solution"][pos]
     correct = guesses[action] == board[pos]
@@ -97,24 +98,25 @@ def _play(state: State, player: int, action: str) -> None:
         corner = (row // 2) * 8 + (col // 2) * 2
         groups = (board[4 * row : 4 * row + 4], board[col::4], [board[corner + j] for j in (0, 1, 4, 5)])
         points = 1 + sum(all(group) for group in groups)
-        state["last"] = f"{SIDES[player]} 🟩 Верно · +{points}"
+        state["last"] = compose("arcade_sudoku.play_line").format(value1=SIDES[player], points=points)
     else:
         points = -1
-        state["last"] = f"{SIDES[player]} 🟧 Ошибка · −1    Верная цифра · {board[pos]}"
+        state["last"] = compose("arcade_sudoku.play_line_2").format(
+            value1=SIDES[player], value2=board[pos]
+        )
     state["scores"][player] += points
     state.update(turn=1 - player, selected=-1)
     if 0 not in board:
-        state.update(result=by_score(*state["scores"]), reason="Поле заполнено")
+        state.update(result=by_score(*state["scores"]), reason=source("boards.common.board_full"))
 
 
 SUDOKU = Game(
     "sudoku",
-    "Мини-судоку",
+    source("games.boards.sudoku.title"),
     "🧩",
     "board",
-    "Ставь цифры от 1 до 4. Закроешь ряд, получишь бонус.",
-    "Нажми «+» и цифру от 1 до 4. Без повторов в строке, столбце и блоке 2×2. "
-    "За верный ответ +1, за каждую полную группу ещё +1. При ошибке −1, бот впишет ответ. Победи по очкам.",
+    source("games.boards.sudoku.summary"),
+    source("games.boards.sudoku.rules"),
     _new,
     _view,
     _play,

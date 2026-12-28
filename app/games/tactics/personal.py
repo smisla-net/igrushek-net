@@ -1,5 +1,6 @@
 """Private instructions for one authenticated seat. Never render on the shared board."""
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from . import capture, courier, dig, ferry, fleet, mines, radio, stars, trail
@@ -14,15 +15,20 @@ def _fleet(_game, s, seat):
         " ".join(address(i, fleet.SIZE) + ("×" if i in hits else "") for i in ship) for ship in ships
     ]
     task = (
-        "На общем поле твои выстрелы. Нажми точку, чтобы стрелять."
+        source("tactics.fleet.the_board_shows_your_shots")
         if s["turn"] == seat
-        else "На общем поле выстрелы соперника. После его промаха ход твой."
+        else source("tactics.fleet.the_board_shows_your_rivals")
     )
-    legend = "   × попадание" if any("×" in ship for ship in lines) else ""
+    legend = compose("tactics_personal.fleet") if any("×" in ship for ship in lines) else ""
     last = fleet.last_shot(s)
-    report = f"Последний выстрел · {last}\n" if last else ""
-    return (
-        f"{report}⚓ Твой флот · на плаву {afloat} из {len(ships)}{legend}\n{' / '.join(lines)}\n{task}"
+    report = compose("tactics_personal.fleet_line").format(last=last) if last else ""
+    return compose("tactics_personal.fleet_line_2").format(
+        report=report,
+        afloat=afloat,
+        value3=len(ships),
+        legend=legend,
+        value5=" / ".join(lines),
+        task=task,
     )
 
 
@@ -39,71 +45,79 @@ def radar_view(s: State, seat: int) -> View:
     if course is not None:
         cells[course] = "🟨" + cells[course]
     lines = [radio.course_report(s, seat)] if course is not None else []
-    lines.append(f"Лодка {address(s['pos'], radio.SIZE)}   ·   Порт Е1")
+    lines.append(compose("tactics_personal.radar_view_line").format(value1=address(s["pos"], radio.SIZE)))
     if seat == 1:
         # The boat covers the current on its own tile. A later move can revisit it.
         dest = address(s["drift"][s["pos"]], radio.SIZE)
-        lines.append(f"Течение под лодкой → {dest}")
-    lines.append(f"Ходов осталось {s['fuel']}   ·   Якорей {s['power']}")
+        lines.append(compose("tactics_personal.radar_view_line_2").format(dest=dest))
+    lines.append(
+        compose("tactics_personal.radar_view_line_3").format(value1=s["fuel"], value2=s["power"])
+    )
     return View("", grid=grid(cells, radio.SIZE), lines=lines, coords="ru")
 
 
 def _radio(game, s, seat):
     course = s["course"]
     if seat == 0:
-        chart = "💣 Мины · " + " ".join(address(i, radio.SIZE) for i in sorted(s["mines"]))
+        chart = compose("tactics_personal.radio") + " ".join(
+            address(i, radio.SIZE) for i in sorted(s["mines"])
+        )
         if course is None:
-            task = "Выбери стрелкой курс к Е1. Сверь с ②, куда снесёт лодку."
+            task = source("tactics.radio.pick_an_arrow_toward_1")
         elif course == radio.PORT:
-            task = "Попроси ② подтвердить вход в порт. Там нет течения."
+            task = source("tactics.radio.ask_to_dock_there_is")
         elif course in s["mines"]:
-            task = "Якорь не спасёт от мины на первом шаге."
+            task = source("tactics.radio.an_anchor_wont_stop_a")
         else:
-            task = "Проверь вторую клетку по своей карте мин."
+            task = source("tactics.radio.check_the_second_square_on")
     else:
-        chart = "Течения после шага\n" + "\n".join(radio.landings(s)) if course is None else ""
+        chart = (
+            compose("tactics_personal.radio_2") + "\n".join(radio.landings(s)) if course is None else ""
+        )
         if course is None:
-            task = "Подскажи ①, куда снесёт лодку после шага."
+            task = source("tactics.radio.tell_where_the_boat_will")
             if not s["power"]:
-                task += " Якорей нет."
+                task += compose("tactics_personal.radio_3")
         elif course == radio.PORT:
-            task = "Нажми «В порт». В Е1 нет сноса."
+            task = source("tactics.radio.tap_dock_there_is_no")
         elif s["power"]:
-            task = (
-                "Сверь обе клетки с ①. При мине на первом шаге смени курс. "
-                "Если опасен только снос, нажми «Бросить якорь». Иначе «По течению»."
-            )
+            task = source("tactics.radio.check_both_squares_with_first")
         else:
-            task = "Сверь обе клетки с ①. Опасно? Смени курс. Обе чисты? Нажми «По течению»."
+            task = source("tactics.radio.check_both_squares_with_danger")
     return "\n".join(filter(None, (radio.course_report(s, seat), task, chart)))
 
 
 def _capture(game, s, seat):
-    info = f"Твой цвет {capture.TOKENS[seat]} · клеток {s['board'].count(seat)}"
+    info = compose("tactics_personal.capture_line").format(
+        value1=capture.TOKENS[seat], value2=s["board"].count(seat)
+    )
     if s["turn"] != seat:
-        return f"{info}\nПлюсы показывают ходы соперника. Твоя угловая крепость всегда сохраняет цвет."
+        return compose("tactics_personal.capture_line_2").format(info=info)
     options = [int(action[1:]) for row in game.view(s).rows for _, action in row if action != "-"]
     example = max(options, key=lambda cell: len(capture.flips(s["board"], seat, cell)))
     changed = capture.flips(s["board"], seat, example)
     effect = (
-        "Перекрасишь " + ", ".join(address(cell, capture.SIZE) for cell in changed) + "."
+        source("tactics.capture.youll_flip")
+        + ", ".join(address(cell, capture.SIZE) for cell in changed)
+        + "."
         if changed
-        else "Пока рядом нет фишек, которые можно перекрасить."
+        else source("tactics.capture.there_are_no_adjacent_pieces")
     )
-    return (
-        f"{info}\nВыбери клетку с плюсом. Например, {address(example, capture.SIZE)} "
-        f"даст +{1 + len(changed)} к территории.\n{effect}"
+    return compose("tactics_personal.capture_line_3").format(
+        info=info, value2=address(example, capture.SIZE), value3=1 + len(changed), effect=effect
     )
 
 
 def _courier(game, s, seat):
     route = game.secret(s, seat, "?route")
     task = (
-        "Выбери стрелку на 1 или 2 клетки."
+        source("tactics.courier.pick_an_arrow_for_1_2")
         if s["pending"][seat] is None
-        else "Если вы встретитесь на одной клетке, то обменяетесь адресами до вручения заказа."
+        else source("tactics.courier.land_together_and_you_swap")
     )
-    return f"Твоя цель {courier.TARGETS[seat]} · доставлено {s['scores'][seat]}/2\n{route}\n{task}"
+    return compose("tactics_personal.courier_line").format(
+        value1=courier.TARGETS[seat], value2=s["scores"][seat], route=route, task=task
+    )
 
 
 def mine_view(s: State, seat: int) -> View:
@@ -116,7 +130,9 @@ def mine_view(s: State, seat: int) -> View:
             if pos not in s["open"]:
                 y, x = divmod(pos, mines.SIZE)
                 chart.grid[y][x] = "🚩"
-        chart.lines[0] = f"🔒 Твои флажки   {len(mine)}/{mines.COUNT}"
+        chart.lines[0] = compose("tactics_personal.mine_view_line").format(
+            value1=len(mine), value2=mines.COUNT
+        )
     return chart
 
 
@@ -124,36 +140,38 @@ def _mines(game, s, seat):
     if mines.is_private(s):
         info = mines.secret(s, seat, "?flags")
         if s["turn"] != seat:
-            task = "Пока ходит соперник, нажимай числа на общем поле для подсказок."
+            task = source("tactics.mines.tap_numbers_for_hints_while")
         elif s.get("flag_mode"):
-            task = "Отметь мину на общем поле. Прогноз нельзя изменить. Передумал? Жми «Отмена»."
+            task = source("tactics.mines.pick_a_mine_on_the")
         elif not s["open"]:
-            task = "Нажми любую точку. Первый ход безопасен. Даже за область +1 за ход."
+            task = source("tactics.mines.open_any_dot_first_move")
         elif s.get("flag_used") or len(s["private_flags"][seat]) >= mines.COUNT:
-            task = "Теперь открой точку. Нажми число для подсказки."
+            task = source("tactics.mines.open_a_dot_now_tap")
         else:
-            task = "«Прогноз» и точка ставят флажок только для тебя. Или просто открой точку."
+            task = source("tactics.mines.tap_predict_then_a_dot")
         return f"{info}\n{task}"
     count = len(s.get("flags", ()))
-    info = f"💣 Твои очки · {s['scores'][seat]}   🚩 Общих флажков · {count}"
+    info = compose("tactics_personal.mines_line").format(value1=s["scores"][seat], count=count)
     if s.get("flag_mode"):
         if s["turn"] != seat:
-            return (
-                info + "\n🚩 Соперник меняет отметки. Флажки видны обоим и не подтверждают наличие мин."
-            )
+            return info + compose("tactics_personal.mines")
         return info + "\n" + game.view(s).status
     if s["turn"] != seat:
-        task = "Ищи безопасный ход по цифрам." if s["open"] else "Первую точку откроет соперник."
-        return f"{info}\n🔎 {task}\n🚩 Флажки видны обоим. Под отметкой может быть и чистая клетка."
+        task = (
+            source("tactics.mines.use_the_numbers_to_find")
+            if s["open"]
+            else source("tactics.mines.your_rival_opens_the_first")
+        )
+        return compose("tactics_personal.mines_line_2").format(info=info, task=task)
     task = (
-        "Выбери безопасную точку «·». Нажми число для подсказки. Пустые клетки уже открыты."
+        source("tactics.mines.pick_a_safe_dot_tap")
         if s["open"]
-        else "Нажми «·». Первый ход безопасен. За ход +1 даже за целую область."
+        else source("tactics.mines.tap_first_move_safe_opening")
     )
     flag = (
-        "Лимит отметок. Нажми «Флажок», затем 🚩, чтобы снять одну."
+        source("tactics.mines.flag_limit_reached_tap_flag")
         if count >= mines.flag_limit(len(s["open"]))
-        else "Нажми «Флажок», затем клетку. Установка и снятие не тратят ход."
+        else source("tactics.mines.tap_flag_then_a_square")
     )
     return f"{info}\n🔎 {task}\n🚩 {flag}"
 
@@ -162,31 +180,35 @@ def _trail(game, s, seat):
     owner = s["owner"] == seat
     if s["phase"] == "hide":
         if owner:
-            return "🗝 Ты прячешь клад. Нажми на любую точку. Тайник увидишь только ты."
-        return (
-            "🧭 Ты ищешь клад. Старт в В3. Когда соперник спрячет клад, у тебя будет 5 шагов на поиски."
-        )
+            return compose("tactics_personal.trail")
+        return compose("tactics_personal.trail_2")
     diary = game.secret(s, seat, "?clue")
     if owner:
         if s["phase"] == "hint":
-            task = "Нажми «Сказать правду»." if s["lied"] else "Выбери «Сказать правду» или «Обмануть»."
+            task = (
+                source("tactics.trail.tap_tell_the_truth")
+                if s["lied"]
+                else source("tactics.trail.choose_tell_the_truth_or_2")
+            )
         elif len(s["path"]) == trail.BUDGET:
-            task = "Искатель делает последний шаг. Больше подсказок не потребуется."
+            task = source("tactics.trail.the_seeker_is_on_the")
         else:
-            task = "После шага искателя дай подсказку, если он ещё не нашёл клад."
+            task = source("tactics.trail.give_a_clue_after_the")
     elif s["phase"] == "walk":
         pos = address(s["path"][-1], trail.SIZE)
         left = trail.BUDGET + 1 - len(s["path"])
-        task = f"Выбери стрелкой шаг из {pos}. Осталось шагов · {left}."
+        task = compose("tactics_personal.trail_line").format(pos=pos, left=left)
     else:
-        task = "Жди подсказку. 🔥 ближе к кладу, ❄️ дальше."
+        task = source("tactics.trail.wait_for_a_clue_closer")
     return f"📒 {diary}\n{task}"
 
 
 def _dig(game, s, seat):
     if s["pending"][seat] is not None:
         return game.secret(s, seat, "?pick")
-    return f"Цель · 2 из 3. Открыто {len(s['opened'])}. День {s['rounds'] + 1}/{dig.DAYS}.\n{dig.task(s)}"
+    return compose("tactics_personal.dig_line").format(
+        value1=len(s["opened"]), value2=s["rounds"] + 1, value3=dig.DAYS, value4=dig.task(s)
+    )
 
 
 def _ferry(game, s, seat):
@@ -196,53 +218,57 @@ def _ferry(game, s, seat):
         f"{name} {space} × {price}"
         for name, space, price in zip(ferry.NAMES, s["space"], ferry.FARES, strict=True)
     )
-    return (
-        f"🎫 Твои очки · {s['scores'][seat]}\nМеста × очки за пассажира\n{places}\n"
-        "Выбери паром и число пассажиров. Если вам двоим не хватит мест, оба получите 0 за рейс."
-    )
+    return compose("tactics_personal.ferry_line").format(value1=s["scores"][seat], places=places)
 
 
 def _stars(_game, s, seat):
-    direction = "↔ слева и справа" if seat == 0 else "↕ сверху и снизу"
+    direction = compose("tactics_personal.stars") if seat == 0 else compose("tactics_personal.stars_2")
     task = (
-        "Нажми звезду или точку."
+        source("tactics.stars.tap_a_star_or_dot_2")
         if s["turn"] == seat
-        else "Обсуди с напарником, какие точки нужно зажечь."
+        else source("tactics.stars.plan_with_your_partner_which")
     )
-    return (
-        f"🌌 Зажжено {s['board'].bit_count()}/{stars.N}. Осталось ходов · {stars.LIMIT - s['moves']}.\n"
-        f"Твой импульс меняет выбранную клетку и соседей {direction}.\n{task}"
+    return compose("tactics_personal.stars_line").format(
+        value1=s["board"].bit_count(),
+        value2=stars.N,
+        value3=stars.LIMIT - s["moves"],
+        direction=direction,
+        task=task,
     )
 
 
 def _fifth(game, s, seat):
     letter = game.secret(s, seat, "?hint")
     if s["pending"][seat] is not None:
-        task = "Сравни подсказки с напарником, пока он выбирает."
+        task = source("tactics.fifth.compare_clues_while_your_partner")
     elif s["rounds"] == 3:
-        task = "В финале вам обоим нужно выбрать верное слово. Проверь все найденные буквы."
+        task = source("tactics.fifth.you_both_need_the_right")
     else:
-        priority = "Твой голос решающий." if seat == s["rounds"] % 2 else "При споре решает напарник."
-        task = f"Назови свою букву напарнику и выбери слово для проверки. {priority}"
+        priority = (
+            source("tactics.fifth.you_break_ties")
+            if seat == s["rounds"] % 2
+            else source("tactics.fifth.your_partner_breaks_ties")
+        )
+        task = compose("tactics_personal.fifth_line").format(priority=priority)
     return f"🔎 {letter}\n{task}"
 
 
 def _fake(game, s, seat):
     if s["claim"] is None:
         if s["turn"] != seat:
-            return "🔎 Ты проверяешь вывод. Прочти условие на общем поле. Когда появится заголовок, реши, верить ли ему."
+            return compose("tactics_personal.fake")
         options = game.secret(s, seat, "?cards")
         task = (
-            f"Выбери заголовок. Осталось подделок · {s['lies'][seat]}."
+            compose("tactics_personal.fake_line").format(value1=s["lies"][seat])
             if s["lies"][seat]
-            else "Нажми «Правда». Подделки закончились."
+            else source("tactics.fake.tap_fact_no_fakes_left")
         )
-        return f"📰 Ты автор. {task}\n{options}"
+        return compose("tactics_personal.fake_line_2").format(task=task, options=options)
     if s["turn"] != seat:
-        return "📰 Твой заголовок опубликован. Если соперник ошибётся, очки получишь ты."
-    task = "🔎 Проверь вывод на общем поле. Если он верный, нажми «Верю», иначе «Не верю»."
+        return compose("tactics_personal.fake_2")
+    task = compose("tactics_personal.fake_3")
     if s["boost"][seat]:
-        task += "\nКнопка ×2 удвоит ставку для обоих один раз за игру."
+        task += compose("tactics_personal.fake_4")
     return task
 
 
@@ -266,7 +292,7 @@ def hint(game: Game, state: State, seat: int) -> str:
     """Return plain text for the recipient only. The caller authenticates the seat."""
     require_seat(seat)
     if "result" in state:
-        raise Invalid("Партия завершена.")
+        raise Invalid(source("tactics.common.the_game_has_ended"))
     if game.key not in KEYS:
-        raise Invalid("Для этой игры нет личной подсказки.")
+        raise Invalid(source("tactics.common.this_game_has_no_private"))
     return _HINTS[game.key](game, state, seat)

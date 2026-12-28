@@ -1,5 +1,6 @@
 """Personal progress and button guidance, with no access to puzzle answers."""
 
+from app.locales.resources import compose, source
 from app.model import Game, State
 
 from . import pipes, snake
@@ -9,56 +10,59 @@ KEYS: frozenset[str] = frozenset({"slide", "pipes", "snake", "sudoku", "merge"})
 
 def _location(i: int, size: int) -> str:
     row, col = divmod(i, size)
-    return f"ряд {row + 1}, столбец {col + 1}"
+    return compose("arcade_personal.location_line").format(value1=row + 1, value2=col + 1)
 
 
 def hint(game: Game, state: State, seat: int) -> str:
     """Rows are counted from the top, columns from the left, for both players."""
     active = state["turn"] == seat
-    press = "Нажми" if active else "В свой ход нажми"
+    press = compose("arcade_personal.hint") if active else compose("arcade_personal.hint_2")
     match game.key:
         case "slide":
             placed = sum(tile == i + 1 for i, tile in enumerate(state["board"]))
-            progress = f"На месте {placed} из 8 плиток. Ходов осталось {state['remaining']}."
-            if not active and state["remaining"] == 1:
-                return f"{progress}\nВ свой ход напарник может сдвинуть ещё одну плитку."
-            return (
-                f"{progress}\n"
-                f"{press} плитку со стрелкой. Расставь числа по порядку, оставь пустую клетку внизу справа."
+            progress = compose("arcade_personal.hint_line").format(
+                placed=placed, value2=state["remaining"]
             )
+            if not active and state["remaining"] == 1:
+                return compose("arcade_personal.hint_line_2").format(progress=progress)
+            return compose("arcade_personal.hint_line_3").format(progress=progress, press=press)
         case "pipes":
             wet = pipes._flow(state)
-            progress = f"С водой · {len(wet)} из 16 клеток. Ходов осталось {state['remaining']}."
+            progress = compose("arcade_personal.hint_line_4").format(
+                value1=len(wet), value2=state["remaining"]
+            )
             if not active and state["remaining"] == 1:
-                return f"{progress}\nВ свой ход напарник может повернуть ещё одну трубу."
+                return compose("arcade_personal.hint_line_5").format(progress=progress)
             if state["sink"] in wet:
-                return f"{progress}\nРосток уже полит. {press} трубу, чтобы подключить сухой участок."
-            return f"{progress}\n{press} трубу для поворота на 90° ↻. Соедини 💧 и 🌱 через все клетки."
+                return compose("arcade_personal.hint_line_6").format(progress=progress, press=press)
+            return compose("arcade_personal.hint_line_7").format(progress=progress, press=press)
         case "snake":
             body = state["snakes"][seat]
             if not active and state["remaining"] == 1:
-                return f"Твоя змейка {snake.HEAD[seat]} · яблок {len(body) - 3} из 4.\nВ свой ход соперник сделает последний шаг."
-            return (
-                f"Голова твоей змейки {snake.HEAD[seat]} · {_location(body[0], 7)}. Яблок {len(body) - 3} из 4.\n"
-                f"{press} стрелку к зелёной клетке. Собери 4 🍎 или запри соперника."
+                return compose("arcade_personal.hint_line_8").format(
+                    value1=snake.HEAD[seat], value2=len(body) - 3
+                )
+            return compose("arcade_personal.hint_line_9").format(
+                value1=snake.HEAD[seat], value2=_location(body[0], 7), value3=len(body) - 3, press=press
             )
         case "sudoku":
             pos = state["selected"]
             if active and pos >= 0:
-                action = "Выбери цифру для 🔵 в ряду под полем."
+                action = source("boards.sudoku.choose_a_digit_for_below")
             else:
-                action = f"{press} «+», затем цифру от 1 до 4."
-            return (
-                f"Твои очки · {state['scores'][seat]}. Набери больше соперника.\n{action} "
-                "В строке, столбце и блоке 2×2 цифры не повторяются."
+                action = compose("arcade_personal.hint_line_10").format(press=press)
+            return compose("arcade_personal.hint_line_11").format(
+                value1=state["scores"][seat], action=action
             )
         case "merge":
             pos = state["selected"]
             if active and pos >= 0:
                 value = state["board"][pos]
-                action = f"Выбрано 🔵 {value}. Нажми 🟢 рядом. За пару +{value * 2}."
+                action = compose("arcade_personal.hint_line_12").format(value=value, value2=value * 2)
             else:
-                action = f"{press} число с 🟢, затем такое же рядом. Сумма пойдёт в твой счёт."
-            return f"Твои очки · {state['scores'][seat]}. Набери больше соперника.\n{action}"
+                action = compose("arcade_personal.hint_line_13").format(press=press)
+            return compose("arcade_personal.hint_line_14").format(
+                value1=state["scores"][seat], action=action
+            )
         case _:
             raise ValueError(f"Unknown arcade game {game.key!r}")

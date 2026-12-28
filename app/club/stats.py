@@ -9,7 +9,7 @@ from app import locales as loc
 from app.catalog import GAMES
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture
-from app.locales import t
+from app.locales import msg
 from app.model import Record
 from app.play import ui
 
@@ -29,12 +29,12 @@ def _total(rows):
 
 def _name(raw):
     cleaned = re.sub(r"[\x00-\x1f\u202a-\u202e\u2066-\u2069]", "", raw or "")
-    return cleaned.strip()[:19] or t("Игрок")
+    return cleaned.strip()[:19] or msg("ui.player")
 
 
 def _game(key):
     game = GAMES.get(key)
-    return f"{game.icon} {loc.title(game)}" if game else t("🎲 Игра из архива")
+    return f"{game.icon} {loc.title(game)}" if game else msg("ui.archived_game")
 
 
 def _team(key):
@@ -75,7 +75,7 @@ def _nav(rows, prefix, page, pages):
                 ui.menu_link(f"{prefix}.{(page + 1) % pages}", "›"),
             ]
         )
-    rows.append([ui.menu_link("stats", t("‹ Результаты")), _home()])
+    rows.append([ui.menu_link("stats", msg("ui.results_2")), _home()])
 
 
 def _page(index, count, size):
@@ -85,24 +85,13 @@ def _page(index, count, size):
 
 def _breakdown(total, team):
     items = [
-        t(
-            "Победы <b>{}</b>  ·  Поражения <b>{}</b>  ·  Ничьи <b>{}</b>",
-            total.wins,
-            total.losses,
-            total.draws,
-        ),
-        t("Доля побед  <b>{}%</b>  ·  Всего партий  <b>{}</b>", total.rate, total.played),
+        msg("ui.wins_losses_draws", total.wins, total.losses, total.draws),
+        msg("ui.win_rate_games", total.rate, total.played),
     ]
     if team.played:
         if team.played < total.played:
-            items.append(
-                t(
-                    "⚔️ Друг против друга  ·  побед {} из {}",
-                    total.wins - team.wins,
-                    total.played - team.played,
-                )
-            )
-        items.append(t("🤝 Вместе  ·  общих побед {} из {}", team.wins, team.played))
+            items.append(msg("ui.duels_won_of", total.wins - team.wins, total.played - team.played))
+        items.append(msg("ui.co_op_won_of", team.wins, team.played))
     return "\n".join(items)
 
 
@@ -128,14 +117,10 @@ async def _streak(conn, uid, played, game=None, peer=None):
     )
     recorded = int(run["recorded"] or 0)
     if not recorded:
-        return t("<i>Серии и встречи появятся после первой партии с историей.</i>")
-    result = t(
-        "🔥 <b>Победы подряд</b>\nСейчас  {}  ·  Рекорд  {}", run["current_wins"] or 0, run["best"]
-    )
+        return msg("ui.play_a_recorded_game_to")
+    result = msg("ui.win_streak_current_best", run["current_wins"] or 0, run["best"])
     if recorded < played:
-        result += t(
-            "\n<i>В истории {} из {} партий. Серии и встречи считаются по ним.</i>", recorded, played
-        )
+        result += msg("ui.history_covers_of_games_streaks", recorded, played)
     return result
 
 
@@ -157,15 +142,15 @@ async def _recent(conn, uid, limit, offset=0, *, game=None, peer=None):
 def _events(records, *, with_name=True, with_game=True):
     if not records:
         return ""
-    labels = {"win": t("Победа"), "loss": t("Поражение"), "draw": t("Ничья")}
+    labels = {"win": msg("ui.win"), "loss": msg("ui.loss"), "draw": msg("ui.draw_2")}
     lines = []
     for event in records:
         outcome = labels[event["outcome"]]
         if event["coop"]:
-            outcome = t("Общая победа") if event["outcome"] == "win" else t("Общее поражение")
+            outcome = msg("ui.team_win") if event["outcome"] == "win" else msg("ui.team_loss")
         if event["retired_uid"] is not None:
-            other = t("напарник") if event["coop"] else t("соперник")
-            outcome += t(" · ты сдался") if event["surrendered"] else t(" · {} сдался", other)
+            other = msg("ui.teammate_2") if event["coop"] else msg("ui.opponent_2")
+            outcome += msg("ui.you_resigned") if event["surrendered"] else msg("ui.resigned_2", other)
         title = [_game(event["game"])] if with_game else []
         if with_name:
             title.append(user_html(_name(event["opponent_name"])))
@@ -178,15 +163,16 @@ async def _overview(conn, uid, scores):
     total = _total(scores)
     if not total.played:
         return _Page(
-            t("Мои результаты"),
-            t("Первая партия впереди"),
-            t(
-                "🏆 <b>Мои результаты</b>\n\nЗаверши первую партию с другом. Здесь появятся победы, серии и история встреч.\n\n<i>Тренировки с ботом не учитываются.</i>"
-            ),
+            msg("ui.my_results"),
+            msg("ui.your_first_game_awaits"),
+            msg("ui.my_results_finish_a_game"),
             [
-                [ui.choose(caption=t("🤝 Позвать друга"))],
-                [ui.menu_link("animal", t("🐾 Мой зверёк")), ui.menu_link("cards", t("🔒 Мои партии"))],
-                [ui.menu_link("cat.all.0", t("Все игры")), _home()],
+                [ui.choose(caption=msg("ui.invite_a_friend"))],
+                [
+                    ui.menu_link("animal", msg("ui.my_animal_2")),
+                    ui.menu_link("cards", msg("ui.my_games")),
+                ],
+                [ui.menu_link("cat.all.0", msg("ui.all_games")), _home()],
             ],
         )
     team = _total([row for row in scores if _team(row["game"])])
@@ -198,39 +184,37 @@ async def _overview(conn, uid, scores):
         uid,
     )
     favorite = f"{_game(scores[0]['game'])}  ·  {scores[0]['played']}"
-    frequent = t("🎯 <b>Чаще всего</b>\n{}", favorite)
+    frequent = msg("ui.most_played", favorite)
     if top:
-        frequent += t(
-            "\nС кем  ·  {}  ·  встреч {}", user_html(_name(top["opponent_name"])), top["played"]
-        )
+        frequent += msg("ui.with_games", user_html(_name(top["opponent_name"])), top["played"])
     lines = [
-        t("🏆 <b>Мои результаты</b>"),
+        msg("ui.my_results_2"),
         _breakdown(total, team),
         await _streak(conn, uid, total.played),
         frequent,
-        t("<i>Тренировки с ботом не учитываются.</i>"),
+        msg("ui.practice_with_the_bot_does"),
     ]
     rows = [
-        [ui.menu_link("animal", t("🐾 Мой зверёк")), ui.menu_link("cards", t("🔒 Мои партии"))],
-        [ui.menu_link("stats.recent.0", t("🕘 Последние партии"), "primary")],
+        [ui.menu_link("animal", msg("ui.my_animal_2")), ui.menu_link("cards", msg("ui.my_games"))],
+        [ui.menu_link("stats.recent.0", msg("ui.recent_games"), "primary")],
         [
-            ui.menu_link("stats.games.0", t("🎮 По играм")),
-            ui.menu_link("stats.people.0", t("🤝 Встречи")),
+            ui.menu_link("stats.games.0", msg("ui.by_game")),
+            ui.menu_link("stats.people.0", msg("ui.players")),
         ],
-        [ui.menu_link("cat.all.0", t("Все игры")), _home()],
+        [ui.menu_link("cat.all.0", msg("ui.all_games")), _home()],
     ]
-    return _Page(t("Мои результаты"), "", "\n\n".join(lines), rows, record=total)
+    return _Page(msg("ui.my_results"), "", "\n\n".join(lines), rows, record=total)
 
 
 async def _history(conn, uid, index):
     count = await conn.fetchval("SELECT count(*) FROM player_history WHERE uid=$1", uid)
     page, pages = _page(index, count, _RECENT_SIZE)
     events = await _recent(conn, uid, _RECENT_SIZE, page * _RECENT_SIZE)
-    body = t("🕘 <b>Последние партии</b>\n\n")
-    body += _events(events) + t("\n\n<i>Время по UTC.</i>") if events else t("Записей пока нет.")
+    body = msg("ui.recent_games_2")
+    body += _events(events) + msg("ui.times_in_utc") if events else msg("ui.no_games_recorded_yet")
     rows = []
     _nav(rows, "stats.recent", page, pages)
-    return _Page(t("Последние партии"), t("Страница {} из {}", page + 1, pages), body, rows, "🕘", "word")
+    return _Page(msg("ui.recent_games_3"), msg("ui.page_of", page + 1, pages), body, rows, "🕘", "word")
 
 
 async def _listing(conn, uid, index, scores, people):
@@ -246,13 +230,13 @@ async def _listing(conn, uid, index, scores, people):
             _LIST_SIZE,
             page * _LIST_SIZE,
         )
-        section, title, icon = "people", t("Встречи"), "🤝"
-        explanation = t("Выбери игрока, чтобы посмотреть ваши дуэли и общие победы.")
+        section, title, icon = "people", msg("ui.players_2"), "🤝"
+        explanation = msg("ui.pick_a_player_to_see")
     else:
         page, pages = _page(index, len(scores), _LIST_SIZE)
         items = scores[page * _LIST_SIZE : (page + 1) * _LIST_SIZE]
-        section, title, icon = "games", t("По играм"), "🎮"
-        explanation = t("Выбери игру, чтобы посмотреть свои результаты и последние партии.")
+        section, title, icon = "games", msg("ui.by_game_2"), "🎮"
+        explanation = msg("ui.pick_a_game_for_results")
     rows = []
     for row in items:
         if people:
@@ -263,11 +247,11 @@ async def _listing(conn, uid, index, scores, people):
             target = f"stats.game.{row['game']}.{page}"
         rows.append([ui.menu_link(target, f"{label}  ·  {row['wins']} / {row['played']}")])
     body = f"{icon} <b>{title}</b>\n\n"
-    hint = t("{}\n\n<i>На кнопках указаны победы и число партий. Сверху больше партий.</i>", explanation)
-    body += hint if items else t("Записей пока нет.")
+    hint = msg("ui.buttons_show_wins_games_sorted", explanation)
+    body += hint if items else msg("ui.no_games_recorded_yet")
     _nav(rows, f"stats.{section}", page, pages)
     return _Page(
-        title, t("Страница {} из {}", page + 1, pages), body, rows, icon, "coop" if people else "board"
+        title, msg("ui.page_of", page + 1, pages), body, rows, icon, "coop" if people else "board"
     )
 
 
@@ -283,26 +267,29 @@ async def _details(conn, uid, token, index, scores, people):
         )
         if not pair:
             return await _listing(conn, uid, index, scores, True)
-        title, theme = t("Личные встречи"), "coop"
+        title, theme = msg("ui.head_to_head"), "coop"
         heading = "🤝 " + user_html(_name(pair["opponent_name"]))
         total = Record(pair["played"], pair["wins"], pair["draws"])
         team = Record(pair["coop_played"], pair["coop_wins"])
         peer, game = pair["opponent_uid"], None
-        section, back = "people", t("‹ Встречи")
+        section, back = "people", msg("ui.players_3")
     else:
         score = next((r for r in scores if r["game"] == token), None)
         if not score:
             return await _listing(conn, uid, index, scores, False)
         g = GAMES.get(token)
-        title, theme = (loc.title(g), g.category) if g else (t("Архив"), "board")
+        title, theme = (loc.title(g), g.category) if g else (msg("ui.archive"), "board")
         heading = _game(token)
         total = _total([score])
         team = total if _team(token) else Record(0, 0)
         peer, game = None, token
-        section, back = "games", t("‹ По играм")
+        section, back = "games", msg("ui.by_game_3")
         if g:
             rows.append(
-                [ui.choose(g.key, t("🤝 Позвать друга")), ui.menu_link(f"game.{g.key}", t("Правила"))]
+                [
+                    ui.choose(g.key, msg("ui.invite_a_friend")),
+                    ui.menu_link(f"game.{g.key}", msg("ui.rules")),
+                ]
             )
     info = [
         f"<b>{heading}</b>",
@@ -311,12 +298,13 @@ async def _details(conn, uid, token, index, scores, people):
     ]
     recent = await _recent(conn, uid, 3, game=game, peer=peer)
     if recent:
-        info.append(
-            t("<b>Последние партии</b>  ·  UTC\n")
-            + _events(recent, with_name=not people, with_game=people)
-        )
+        info.append(msg("ui.recent_games_utc") + _events(recent, with_name=not people, with_game=people))
     rows.append(
-        [ui.menu_link(f"stats.{section}.{index}", back), ui.menu_link("stats", t("Результаты")), _home()]
+        [
+            ui.menu_link(f"stats.{section}.{index}", back),
+            ui.menu_link("stats", msg("ui.results_3")),
+            _home(),
+        ]
     )
     return _Page(title, "", "\n\n".join(info), rows, theme=theme, record=total)
 

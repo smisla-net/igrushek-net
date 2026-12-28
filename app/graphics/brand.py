@@ -10,6 +10,9 @@ from pathlib import Path
 import emoji
 from PIL import Image, ImageDraw, ImageFont
 
+from app.locales import msg
+from app.locales.resources import lookup
+
 ART = Path(__file__).parents[1] / "art"
 FONTS = Path("/usr/share/fonts/truetype")
 ROLES = json.loads((ART / "colors.json").read_text())
@@ -138,10 +141,17 @@ def _measure(part, size, face, compact):
     return font(size, face).getlength(part)
 
 
+_ROLE_LABELS = {
+    lookup(language, "ui." + seat).removeprefix(" · ")
+    for language in ("ru", "en", "zh")
+    for seat in ("host", "guest")
+}
+
+
 def fit_name(name, width, face="Bold", min_size=29, *, compact=False):
     """Keep a role suffix readable when Telegram shows two copies of the same name."""
     prefix, _, role = name.rpartition(" · ")
-    if prefix and role in {"автор", "гость", "host", "guest", "房主", "来宾"}:
+    if prefix and role in _ROLE_LABELS:
         name, suffix = prefix, " · " + role
     else:
         suffix = ""
@@ -261,10 +271,19 @@ def mark(size):
         return source.resize((size, size), AA)
 
 
-def wordmark(im, y=72, *, dark=False, red=False):
+def wordmark(im, y=72, *, dark=False, red=False, credit=None):
     if not red:
         centre(im, mark(46), PAD + 23, y)
-    display(im, ["смысла.нет"], PAD if red else PAD + 56, y - 1, 235, 34, DARK["ink"] if dark else INK)
+    text(
+        im,
+        credit or msg("play.studio"),
+        PAD if red else PAD + 56,
+        y,
+        26,
+        DARK["ink"] if dark else INK,
+        315,
+        face="Bold",
+    )
 
 
 def underline(im, x, y, w, fill=ACCENT):

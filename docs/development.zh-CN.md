@@ -21,12 +21,20 @@ uv run --frozen python -m pytest -q
 - [对局模块](../app/play/)负责回合、私人视图和再来一局。[俱乐部](../app/club/)处理连续对局。修改隐藏信息的显示方式后，分别从两名玩家的视角验证结果。
 - [图形模块](../app/graphics/)使用[随项目提供的素材](../app/art/)绘制棋盘。[消息投递模块](../app/delivery/)处理 Telegram 请求和队列。[PostgreSQL](../app/schema.sql)保存对局状态和待处理任务。
 
+[Runtime](../app/delivery/telegram.py) 管理单个机器人实例的队列。[更新处理模块](../app/delivery/updates.py)负责排序与事务提交，[按钮应答模块](../app/delivery/replies.py)向点击者显示私密提示。[公共棋盘](../app/delivery/inline_board.py)和[个人卡片](../app/delivery/panels.py)分别更新。[投递队列](../app/delivery/outbox.py)处理重试并记录任务完成状态。
+
 ## 翻译
 
-俄语为源语言。英语和简体中文资源分别位于 [en](../app/locales/en/) 和 [zh](../app/locales/zh/) 目录。游戏介绍在 `games.json`，通用界面文案在 `ui.json`，俄语出招示例在 [ru/examples.json](../app/locales/ru/examples.json)。翻译时保留占位符和按钮含义。进程会缓存资源，修改后请重启本地测试实例。
+[俄语](../app/locales/ru/)、[英语](../app/locales/en/)和[简体中文](../app/locales/zh/)使用相同的键。新增文案时同步更新三份 JSON 文件，保留占位符，并通过 `msg("ui.host")` 调用。修改后请重启本地测试进程以重新加载缓存。
+
+- `games.json` 按游戏代码存放名称、简介、规则和出招示例。
+- `ui.json`、`play.json` 和 `pets.json` 存放菜单及个人卡片文案。`club.json`、`commands.json` 和 `admin.json` 存放俱乐部、命令和管理面板文案。面板使用管理员个人设置中的语言。
+- `boards.json`、`duels.json`、`tactics.json`、`facts.json` 和 `clues.json` 存放对局消息与提示。
+
+[共享数据](../app/locales/shared/)包含搜索词、牌组、词库和组句片段。游戏引擎先用俄语组句，机器人再将玩家可见的内容与翻译模板匹配。修改 `composition.json` 时请同时检查对应模板。无论界面语言如何，双方使用的俄语字母和谜底都保持一致。
 
 ```sh
-uv run --frozen python -m pytest -q tests/test_locale*.py
+uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_locale.py
 ```
 
 <a id="delivery"></a>

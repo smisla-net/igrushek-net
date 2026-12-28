@@ -3,7 +3,7 @@
 import os
 
 from app.graphics import picture
-from app.locales import LANGUAGES, detect, tr
+from app.locales import LANGUAGES, detect, msg
 from app.play import ui
 
 
@@ -58,33 +58,18 @@ async def visit(conn, user, name):
 
 def settings(p):
     selected = p.get("preference")
-    name = tr("Настройки", "Settings", "设置")
-    head = tr("Язык", "Language", "语言")
-    auto = tr("Как в Telegram", "Use Telegram language", "跟随 Telegram")
-    news = tr("Новости об играх", "Game updates", "游戏资讯")
-    yes = tr("вкл", "on", "开")
-    no = tr("выкл", "off", "关")
+    name = msg("admin.settings")
+    head = msg("admin.language")
+    news = msg("admin.updates")
     on = p["news"]
-    text = (
-        f"⚙️ <b>{name}</b>\n\n🌐 {head}  ·  {LANGUAGES[p['lang']]}\n"
-        + tr(
-            "Общее поле на языке приглашения. Подсказки и личные карточки на твоём. Поиск обновится в течение 10 минут.",
-            "The invitation sets the board language. Private cards and hints use yours. Search updates within 10 minutes.",
-            "公共棋盘使用邀请时的语言。个人卡片和提示使用你的语言。搜索结果会在 10 分钟内更新。",
-        )
-        + f"\n\n🔔 {news}  ·  <b>{yes if on else no}</b>\n"
-        + tr(
-            "Подписку можно отменить в любой момент. Личные карточки настраиваются отдельно.",
-            "Unsubscribe at any time. Private game cards have their own switch.",
-            "可随时退订。个人游戏卡片可以单独设置。",
-        )
-        + "\n\n<i>"
-        + tr(
-            "Храним Telegram ID, имя, язык, время активности, настройки, партии и результаты.",
-            "We store your Telegram ID, display name, language, activity times, preferences, games and results.",
-            "我们保存你的 Telegram ID、昵称、语言、活跃时间、设置、对局和成绩。",
-        )
-        + f"</i>\nID  <code>{p['uid']}</code>"
+    text = msg(
+        "admin.settings_text",
+        heading=name,
+        language=head,
+        current=LANGUAGES[p["lang"]],
+        news=news,
+        state=msg("admin.on") if on else msg("admin.off"),
+        uid=p["uid"],
     )
 
     def choice(k, label):
@@ -93,19 +78,17 @@ def settings(p):
 
     rows = [
         [choice(k, v) for k, v in LANGUAGES.items()],
-        [choice("auto", auto)],
-        [ui.menu_link("alerts", tr("⏰ Уведомления", "⏰ Notifications", "⏰ 通知"))],
+        [choice("auto", msg("admin.auto"))],
+        [ui.menu_link("alerts", msg("admin.notifications"))],
         [
             ui.menu_link(
                 "news.off" if on else "news.on",
-                tr("🔕 Отписаться от новостей", "🔕 Unsubscribe", "🔕 退订资讯")
-                if on
-                else tr("🔔 Подписаться на новости", "🔔 Subscribe to news", "🔔 订阅资讯"),
+                msg("admin.news_off") if on else msg("admin.news_on"),
             )
         ],
         [
-            ui.menu_link("cards", tr("🔒 Мои партии", "🔒 My games", "🔒 我的对局")),
-            ui.menu_link("home", tr("⌂ Меню", "⌂ Home", "⌂ 主页")),
+            ui.menu_link("cards", msg("admin.my_games")),
+            ui.menu_link("home", msg("admin.menu")),
         ],
     ]
     return ui.Screen(picture.cover(name, head + "  /  " + news), text, ui.markup(rows))

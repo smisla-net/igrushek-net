@@ -2,6 +2,7 @@
 
 from collections.abc import Collection, Iterator
 
+from app.locales.resources import compose, source
 from app.model import Invalid, Rows, State
 
 SIDES = ("①", "②")
@@ -11,11 +12,11 @@ DIRECTIONS = (*DIAGONALS, (-1, 0), (1, 0), (0, -1), (0, 1))
 
 def check_turn(state: State, player: int, action: str) -> None:
     if "result" in state:
-        raise Invalid("Партия уже закончилась.")
+        raise Invalid(source("boards.common.this_game_is_over"))
     if player != state["turn"] or type(player) is not int:
-        raise Invalid("Сейчас не твоя очередь.")
+        raise Invalid(source("boards.common.wait_for_your_turn"))
     if not isinstance(action, str) or not 1 <= len(action) <= 20 or not action.isascii():
-        raise Invalid("Выбери ход на поле.")
+        raise Invalid(source("boards.common.choose_a_move_on_the"))
 
 
 def square(index: int, size: int = 8) -> str:
@@ -63,13 +64,13 @@ def piece_keyboard(
             buttons.append((cell, "s" + name))
     rows = rows_of(buttons)
     if selected and can_cancel:
-        rows.append([("Отмена", "cancel")])
+        rows.append([(source("boards.common.cancel"), "cancel")])
     return rows
 
 
-def end_note(state: State, default: str = "Партия завершена") -> str:
+def end_note(state: State, default: str = source("boards.common.game_over")) -> str:
     if "_retired" in state:
-        return f"Игрок {SIDES[state['_retired']]} сдался"
+        return compose("boards_common.end_note_line").format(value1=SIDES[state["_retired"]])
     return state.get("reason", default)
 
 

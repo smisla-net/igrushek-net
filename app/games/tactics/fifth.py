@@ -3,41 +3,16 @@
 from itertools import combinations
 
 from app.games.duels.common import available, numbered, simultaneous, submit
+from app.locales.resources import compose, read, source
 from app.model import Game, State, View
 
 from .field import RNG, SEAT, private
 
 # Five distinct letters per answer. Only show the candidates after the surveys.
-THEMES = {
-    "В море": ["ШТОРМ", "СУДНО", "ПИРАТ"],
-    "На кухне": ["ВИЛКА", "МИСКА", "БОКАЛ"],
-    "В школе": ["ПЕНАЛ", "ДОСКА", "МЕЛОК"],
-    "В зоопарке": ["ЗЕБРА", "ЛЕМУР", "ТАПИР"],
-    "В театре": ["СЦЕНА", "БАЛЕТ", "ТАНЕЦ"],
-    "В лесу": ["БЕЛКА", "ДЯТЕЛ", "КОМАР"],
-    "В саду": ["СЛИВА", "ВЕТКА", "ЛИМОН"],
-    "В горах": ["СКЛОН", "ОБРЫВ", "РУЧЕЙ"],
-    "В городе": ["МЕТРО", "РЫНОК", "БАШНЯ"],
-    "На небе": ["СТРИЖ", "ВИХРЬ", "ОРЛАН"],
-}
-_WORD_BANK = """
-АРБУЗ БАТОН БЕРЕГ БИРЖА БОЧКА БУКЕТ БУКВА БУРАН ВАГОН ВАЛИК ВЕСЛО
-ВЕСНА ВЕЧЕР ВЗЛЁТ ВИШНЯ ВОЛНА ВОЛОС ВЫХОД ГАРАЖ ГЛИНА ГОЛОС ГОНКА
-ГОРОД ГОРКА ГОРЛО ГОСТЬ ГРУША ДВЕРЬ ДИВАН ДОЖДЬ ДОМИК ДОСКА ДОСУГ
-ДРОЗД ДРУИД ДУБЛЬ ЖЕТОН ЗАКОН ЗАБОР ЗАВОД ЗАМОК ЗВЕНО ЗВУКИ ЗЕМЛЯ
-ЗЕРНО ИГРОК ИСКРА КАМЫШ КАНАТ КАРТА КАТОК КЕФИР КУМИР КНИГА КОБРА
-КОНУС КОТЁЛ КОШКА КРЫЛО КРЫША КУКЛА КУЛОН КУСОК ЛАМПА ЛЕНТА ЛЕТОК
-ЛИДЕР СПЛАВ ЛОДКА ЛОЖКА ЛУЧИК МАРКА МАСЛО МАЧТА МАЯКИ МЕДИК МЕСЯЦ
-МЕТКА МЕЧТА МИНУС МОРОЗ МУЗЕЙ НАБОР НИТКА НОМЕР ОБЛИК ОБМЕН ОГОНЬ
-ОЗЕРО ОКЕАН ОРДЕН ОСЕНЬ ОТВЕТ ПАКЕТ ПАРУС ПЕВЕЦ ПЕРЕЦ ПЕСОК ПИЛОТ
-ПИРОГ ПЛИТА ПЛЯЖИ ПОБЕГ ПОЕЗД ПОИСК ПОЛЮС ПОЧТА ПРАВО ПРУДЫ ПУЛЬТ
-ПЯТНО РАДИО РАМКА РЕЧКА РОБОТ РУБИН РУКАВ РЫБАК САЛАТ САПОГ СЕВЕР
-СЕТКА СЛОВО СМЕНА СВЕЧА СОКОЛ СОСНА СПОРТ СТЕПЬ СТОЛБ СУМКА СФЕРА
-ТАКСИ ТЕАТР ТЕЛЕЦ ТЕПЛО ТОВАР ТРЕНД ТРОПА ТРУБА ТУМАН УГОЛЬ УЗОРЫ
-УКРОП ФАКЕЛ ФИЛЬМ ФОКУС ФОРМА ФРУКТ ХВОСТ ХУТОР ЦВЕТЫ ЦИФРА ЧАШКА
-ЧЕСТЬ ЧИСЛО ШАРИК ШКОЛА ШЛЯПА ШПАГА ШТАМП ЩЕНОК ЭКРАН ЮНОША ЯКОРЬ ЧАЙКА МОЙКА ЗАЙКА ЛАЙКА СОЙКА РЕЙКА БАЙКА
-"""
-PROBES = set(_WORD_BANK.split())
+_WORDS = read("shared", "words")
+_THEMES = read("ru", "tactics")["fifth"]
+THEMES = {_THEMES[key]: words for key, words in _WORDS["themes"].items()}
+PROBES = set(_WORDS["word_bank"])
 PROBES.update(word for group in THEMES.values() for word in group)
 
 
@@ -88,33 +63,35 @@ def play(s: State, player: int, action: str) -> None:
     words = s["ballots"][turn]
     if turn == 3:
         guesses = [words[v] for v in votes]
-        s["last"] = f"① {guesses[0]} · ② {guesses[1]}\nЗагадано слово {s['target']}."
+        s["last"] = compose("tactics_fifth.play_line").format(
+            value1=guesses[0], value2=guesses[1], value3=s["target"]
+        )
         s["result"] = 3 if len(s["found"]) >= 3 and guesses == [s["target"]] * 2 else 4
         if guesses[0] != guesses[1]:
-            s["last"] += " Вы выбрали разные слова. Для победы оба должны угадать."
+            s["last"] += compose("tactics_fifth.play")
         elif guesses[0] != s["target"]:
-            s["last"] += " Оба выбрали неверное слово."
+            s["last"] += compose("tactics_fifth.play_2")
         return
     captain = turn % 2
     word = words[votes[captain]]
     overlap = set(word).intersection(s["target"])
     new_letters = overlap.difference(s["found"])
     s["found"] = "".join(sorted(set(s["found"]) | overlap))
-    who = "Вместе" if votes[0] == votes[1] else SEAT[captain]
+    who = source("tactics.fifth.together") if votes[0] == votes[1] else SEAT[captain]
     s["log"].append(
-        f"{who} · {word} → {', '.join(sorted(overlap)) or 'нет совпадений'} (+{len(new_letters)})"
+        f"{who} · {word} → {', '.join(sorted(overlap)) or source('tactics.fifth.no_matches')} (+{len(new_letters)})"
     )
     if s["rounds"] == 3 and len(s["found"]) < 3:
-        s.update(result=4, last=f"Загадано слово {s['target']}.")
+        s.update(result=4, last=compose("tactics_fifth.play_line_2").format(value1=s["target"]))
 
 
 def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?hint")
     letter = s["hints"][player]
-    text = f"Буква {letter} точно есть в ответе. У напарника другая подсказка."
+    text = source("tactics.fifth.the_answer_contains_your_partner").format(letter=letter)
     choice = s["pending"][player]
     if choice is not None:
-        text += f" Твой выбор · {s['ballots'][s['rounds']][choice]}."
+        text += compose("tactics_fifth.secret_line").format(value1=s["ballots"][s["rounds"]][choice])
     return text
 
 
@@ -122,27 +99,32 @@ def view(s: State) -> View:
     done = "result" in s
     final = s["rounds"] == 3
     rows = []
-    notes = [f"Тема «{s['theme']}» · собрано {len(s['found'])} из 5", *s["log"]]
+    notes = [
+        compose("tactics_fifth.view_line").format(value1=s["theme"], value2=len(s["found"])),
+        *s["log"],
+    ]
     if done:
         notes.append(s["last"])
-        phase = "Разгадка"
+        phase = source("tactics.fifth.answer")
         if len(s["found"]) < 3:
-            notes.append("Для выхода в финал нужно было собрать хотя бы 3 буквы.")
+            notes.append(source("tactics.fifth.you_needed_at_least_3"))
     else:
         rows = [
             [(w, str(i)) for i, w in enumerate(s["ballots"][s["rounds"]])],
-            [("🔎 Моя буква", "?hint")],
+            [(compose("tactics_fifth.view"), "?hint")],
         ]
-        phase = "Финал" if final else f"Поиск {s['rounds'] + 1}/3"
-        task = (
-            "🏁 Сверьте открытые буквы и обе личные подсказки.\nДоговоритесь об ответе и оба нажмите одно и то же слово."
+        phase = (
+            source("tactics.fifth.final")
             if final
-            else "🔤 Нажмите «Моя буква» и сравните подсказки.\n"
-            f"Оба выберите слово для проверки. Если ответы разные, решает {SEAT[s['rounds'] % 2]}.\n"
-            "🎯 За 3 проверки откройте хотя бы 3 разные буквы. Личные подсказки не считаются."
+            else compose("tactics_fifth.view_line_2").format(value1=s["rounds"] + 1)
+        )
+        task = (
+            compose("tactics_fifth.view_2")
+            if final
+            else compose("tactics_fifth.view_line_3").format(value1=SEAT[s["rounds"] % 2])
         )
         if s["found"]:
-            notes.append("Буквы на поле идут по алфавиту. Их места в слове ещё неизвестны.")
+            notes.append(source("tactics.fifth.letters_are_in_alphabetical_order"))
         notes.append(task)
     letters = s["target"] if done else s["found"].ljust(5, "?")
     return View(
@@ -152,23 +134,23 @@ def view(s: State) -> View:
         [
             s["theme"],
             phase,
-            f"Буквы · {len(s['found'])}/5",
-            "Ответ открыт" if done else "Один ответ на двоих" if final else "Нужно хотя бы 3",
+            compose("tactics_fifth.view_line_4").format(value1=len(s["found"])),
+            source("tactics.fifth.answer_revealed")
+            if done
+            else source("tactics.fifth.one_shared_answer")
+            if final
+            else source("tactics.fifth.need_at_least_3"),
         ],
     )
 
 
 GAME = Game(
     "fifth",
-    "Пятая буква",
+    source("games.tactics.fifth.title"),
     "🔠",
     "coop",
-    "Сравните буквы, проверьте три слова и угадайте ответ.",
-    "Угадайте слово из 5 разных букв. Узнайте свои буквы и обменяйтесь подсказками. "
-    "В каждом из 3 раундов оба выбирают слово из трёх. Если мнения разделились, решает капитан. "
-    "Капитаны чередуются. За каждую новую букву, общую с ответом, вы получаете 1 очко. "
-    "Буквы появятся по алфавиту. Личные буквы тоже нужно открыть проверкой. "
-    "Наберите хотя бы 3 очка, чтобы выйти в финал. Там оба должны выбрать верное слово.",
+    source("games.tactics.fifth.summary"),
+    source("games.tactics.fifth.rules"),
     new,
     view,
     play,

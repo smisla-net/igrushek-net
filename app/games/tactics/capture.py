@@ -1,5 +1,6 @@
 """Claim one free tile, then win over neighboring tiles of the other color."""
 
+from app.locales.resources import compose, source
 from app.model import Game, State, View
 
 from .field import active, address, choose, grid, keyboard, steps, winner
@@ -37,11 +38,13 @@ def play(s: State, player: int, action: str) -> None:
     changed = flips(board, player, pos)
     for other in changed:
         board[other] = player
-    s["log"] = f"{TOKENS[player]} {address(pos, SIZE)} · +{len(changed) + 1} к территории."
+    s["log"] = compose("tactics_capture.play_line").format(
+        value1=TOKENS[player], value2=address(pos, SIZE), value3=len(changed) + 1
+    )
     if _moves(board, 1 - player):
         s["turn"] = 1 - player
     elif _moves(board, player):
-        s["log"] += " У соперника нет хода. Ходи ещё раз."
+        s["log"] += compose("tactics_capture.play")
     else:
         s["result"] = winner(_score(board))
 
@@ -59,18 +62,15 @@ def view(s: State) -> View:
     score = _score(board)
     status = s["log"]
     if not done:
-        status += (
-            f"\nТвой цвет {TOKENS[turn]}. Нажми клетку с плюсом.\n"
-            "Ты займёшь её и перекрасишь соседей по сторонам. Крепости 🏰 сохраняют цвет.\nПобеждает тот, у кого больше клеток."
-        )
+        status += compose("tactics_capture.view_line").format(value1=TOKENS[turn])
     return View(
         status.strip(),
         [] if done else keyboard(hints, SIZE, legal),
         grid(hints, SIZE),
         [
-            f"① Синие    {score[0]}",
-            f"② Оранжевые    {score[1]}",
-            f"Свободно   {board.count(None)}",
+            compose("tactics_capture.view_line_2").format(value1=score[0]),
+            compose("tactics_capture.view_line_3").format(value1=score[1]),
+            compose("tactics_capture.view_line_4").format(value1=board.count(None)),
         ],
         coords="ru",
     )
@@ -78,14 +78,11 @@ def view(s: State) -> View:
 
 GAME = Game(
     "capture",
-    "Захват территории",
+    source("games.tactics.capture.title"),
     "🏰",
     "board",
-    "Займи клетку и перекрась соседей в свой цвет.",
-    "① играет за 🔵, ② за 🟠. Выбери клетку с плюсом рядом со своей. Она и фишки соперника "
-    "сверху, снизу, слева и справа станут твоими. Крепости 🟦 и 🟧 всегда сохраняют цвет. "
-    "Если плюсов нет, ход автоматически переходит к сопернику. Когда ходов не останется "
-    "у обоих, победит тот, у кого больше клеток.",
+    source("games.tactics.capture.summary"),
+    source("games.tactics.capture.rules"),
     new,
     view,
     play,

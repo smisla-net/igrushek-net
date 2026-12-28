@@ -8,7 +8,7 @@ import pytest
 
 from app import db
 from app.catalog import GAMES
-from app.delivery import telegram
+from app.delivery import outbox, telegram
 from app.delivery.media_queue import MediaLane
 from app.delivery.turn_queue import TurnQueue
 from app.graphics import rendering
@@ -221,7 +221,7 @@ async def test_idle_webhook_admits_one_pair_then_charges_regular_spacing(monkeyp
 
     runtime = telegram.Runtime(AsyncMock(), None, "https://example.invalid", webhook=True)
     now = 100.0
-    monkeypatch.setattr(telegram, "time", SimpleNamespace(monotonic=lambda: now))
+    monkeypatch.setattr(outbox, "time", SimpleNamespace(monotonic=lambda: now))
     monkeypatch.setattr(db, "claim", AsyncMock(return_value={"target": "p:1", "tries": 0}))
     gap = 1 / runtime.turns.media_rate(now)
     await runtime.claim_panel(False)

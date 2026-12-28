@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from random import SystemRandom
 
+from app.locales.resources import source
 from app.model import Invalid, Rows, State
 
 RNG = SystemRandom()
@@ -12,20 +13,20 @@ DIRECTIONS = {"n": "↑", "e": "→", "s": "↓", "w": "←"}
 
 def require_seat(player: int) -> None:
     if type(player) is not int or player not in (0, 1):
-        raise Invalid("Играть могут только два участника партии.")
+        raise Invalid(source("tactics.common.only_the_two_players_can"))
 
 
 def active(state: State, player: int) -> None:
     require_seat(player)
     if "result" in state:
-        raise Invalid("Партия завершена.")
+        raise Invalid(source("tactics.common.the_game_has_ended"))
     if state.get("turn", player) != player:
-        raise Invalid("Сейчас ход другого игрока.")
+        raise Invalid(source("tactics.common.its_the_other_players_turn"))
 
 
 def private(player: int, action: str, expected: str) -> None:
     if type(player) is not int or player not in (0, 1) or action != expected:
-        raise Invalid("Эта подсказка недоступна.")
+        raise Invalid(source("tactics.common.this_hint_is_unavailable"))
 
 
 def address(pos: int, size: int) -> str:
@@ -65,7 +66,7 @@ def choose(action: str, legal: Iterable[int]) -> int:
     for pos in legal:
         if action == f"c{pos}":
             return pos
-    raise Invalid("Выберите доступную клетку на поле.")
+    raise Invalid(source("tactics.common.choose_an_available_square"))
 
 
 def keyboard(cells: list[str], size: int, legal: Iterable[int]) -> Rows:

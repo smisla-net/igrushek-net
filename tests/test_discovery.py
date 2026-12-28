@@ -10,7 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from app import db
 from app.catalog import GAMES, search
-from app.delivery import telegram
+from app.delivery import inline_board
 from app.delivery.media import Photos
 from app.delivery.telegram import Runtime
 from app.locales import EXAMPLES
@@ -98,8 +98,8 @@ async def test_lagging_download_exposes_current_actions_then_catches_up(monkeypa
     app = Runtime(bot, None, BASE)
     m = {"id": "room", "version": 1, "state": {}, "inline_id": "inline"}
     current = dict(m)
-    monkeypatch.setattr(telegram, "PREVIEW_DELAY", 0.01)
-    monkeypatch.setattr(telegram, "RECHECK_DELAY", 0.01)
+    monkeypatch.setattr(inline_board, "PREVIEW_DELAY", 0.01)
+    monkeypatch.setattr(inline_board, "RECHECK_DELAY", 0.01)
     monkeypatch.setattr(db, "game_by_id", AsyncMock(return_value=current))
 
     def render(m, username=None, *, controls_only=False, compact=False):

@@ -18,7 +18,7 @@ from app import db
 from app.catalog import GAMES
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture, rendering
-from app.locales import title, tr, using
+from app.locales import msg, title, using
 from app.play import rooms, ui
 
 log = logging.getLogger("notices")
@@ -26,26 +26,17 @@ FIELDS = {"turn": "turn_alerts", "weekly": "weekly", "invite": "challenges"}
 
 
 def screen(profile):
-    heading = tr("Уведомления", "Notifications", "通知")
-    text = (
-        "⏰ <b>"
-        + heading
-        + "</b>\n\n"
-        + tr(
-            "🎮 Твой ход. Если в партии час нет ходов, напомню один раз. Не чаще раза в сутки.\n\n📊 Итоги. По понедельникам с 09:00 UTC пришлю карточку, если на прошлой неделе были игры.\n\n🤝 Вызовы. Приглашения от прошлых соперников, не чаще раза в час.",
-            "🎮 Your turn. One reminder after an hour of inactivity, at most once a day.\n\n📊 Weekly recap. On Mondays from 09:00 UTC if you played last week.\n\n🤝 Challenges. Invitations from previous rivals, at most once an hour.",
-            "🎮 轮到你。对局暂停一小时后提醒一次，每天最多一次。\n\n📊 周报。若上周玩过，每周一 09:00 UTC 起发送战绩卡。\n\n🤝 挑战。仅接收交手过的玩家邀请，每小时最多一次。",
-        )
-    )
+    heading = msg("club.notifications")
+    text = "⏰ <b>" + heading + "</b>\n\n" + msg("club.your_turn_one_reminder_after")
     labels = {
-        "turn": tr("Твой ход", "Your turn", "轮到你"),
-        "weekly": tr("Итоги недели", "Weekly recap", "周报"),
-        "invite": tr("Вызовы", "Challenges", "挑战"),
+        "turn": msg("club.your_turn"),
+        "weekly": msg("club.weekly_recap"),
+        "invite": msg("club.challenges"),
     }
     rows = []
     for kind, field in FIELDS.items():
         active = profile[field]
-        word = tr("Вкл", "On", "开") if active else tr("Выкл", "Off", "关")
+        word = msg("club.on") if active else msg("club.off")
         rows.append(
             [
                 ui.btn(
@@ -55,9 +46,9 @@ def screen(profile):
                 )
             ]
         )
-    rows.append([rooms.club(), ui.menu_link("settings", tr("Настройки", "Settings", "设置"))])
+    rows.append([rooms.club(), ui.menu_link("settings", msg("club.settings"))])
     return ui.Screen(
-        picture.cover(heading, tr("Выбираешь ты", "Your choice", "由你选择"), "🔔", "coop"),
+        picture.cover(heading, msg("club.your_choice"), "🔔", "coop"),
         text,
         ui.markup(rows),
     )
@@ -84,7 +75,7 @@ async def handle(conn, cb):
         else:
             raise rooms.closed()
         await rooms.open_panel(conn, uid, dest + m["id"])
-        return tr("Открыто в меню бота", "Opened in the bot menu", "已在机器人菜单中打开"), False
+        return msg("club.opened_in_the_bot_menu"), False
     else:
         raise rooms.closed()
     # Dynamic identifier comes from this module's fixed allowlist.
@@ -99,9 +90,7 @@ async def handle(conn, cb):
         )
     if page == "alerts":
         await db.enqueue(conn, f"p:{uid}")
-    return (
-        tr("Включено", "Enabled", "已开启") if active else tr("Отключено", "Disabled", "已关闭")
-    ), False
+    return (msg("club.enabled") if active else msg("club.disabled")), False
 
 
 async def schedule(pool, now):
@@ -155,7 +144,7 @@ def needed(m, uid, revision):
 
 async def content(pool, item):
     uid, kind, subject = item["uid"], item["kind"], item["subject"]
-    off = ui.btn(tr("🔕 Отключить", "🔕 Turn off", "🔕 关闭"), "n:off." + kind)
+    off = ui.btn(msg("club.turn_off"), "n:off." + kind)
     if kind == "weekly":
         from app.club import rewards
 
@@ -169,9 +158,7 @@ async def content(pool, item):
         if not needed(m, uid, item["revision"]):
             return None
         game = GAMES[m["game"]]
-        text = f"{game.icon} <b>{title(game)}</b>\n\n" + tr(
-            "Твой ход. Продолжим?", "Your turn. Ready to play?", "轮到你了，继续吗？"
-        )
+        text = f"{game.icon} <b>{title(game)}</b>\n\n" + msg("club.your_turn_ready_to_play")
     else:
         if not rooms.allowed(m, uid) or m["state"]["_lobby"]["target"] != uid:
             return None
@@ -179,7 +166,7 @@ async def content(pool, item):
         text = (
             f"🤝 <b>{rooms.name(wait['kind'])}</b>\n\n"
             + user_html(wait["roster"][0]["name"])
-            + tr(" зовёт на реванш.", " challenged you to a rematch.", " 邀请你再战。")
+            + msg("club.challenged_you_to_a_rematch")
         )
     if await pool.fetchval(
         "SELECT EXISTS(SELECT FROM bot_users WHERE uid=ANY($1::bigint[]) AND blocked)", m["users"]
@@ -188,7 +175,7 @@ async def content(pool, item):
     return (
         text,
         None,
-        ui.markup([[ui.btn(tr("Открыть", "Open", "打开"), "n:open." + subject, "primary"), off]]),
+        ui.markup([[ui.btn(msg("club.open"), "n:open." + subject, "primary"), off]]),
     )
 
 

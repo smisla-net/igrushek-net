@@ -36,10 +36,17 @@ from app.graphics.brand import (
 )
 from app.graphics.field_art import SIGNALS, paint_cell
 from app.graphics.rendering import artwork
-from app.locales import t, tr
+from app.locales import msg, t
+from app.locales.resources import source
 from app.model import View
 
-CATS = {"board": "На доске", "duel": "Дуэли", "coop": "Вместе", "word": "Слова", "solo": "Головоломки"}
+CATS = {
+    "board": source("ui.boards_2"),
+    "duel": source("ui.duels_2"),
+    "coop": source("ui.co_op_3"),
+    "word": source("ui.words_2"),
+    "solo": source("ui.puzzles_2"),
+}
 # Edition is fixed at the edge of the app. Each row is a set of related
 # gestures, not a random draw from all poses (e.g. no trophy for a loser).
 COLLECTIONS = {
@@ -50,21 +57,21 @@ COLLECTIONS = {
     "solo": ("print", ("magic", "toss", "playpad", "desk")),
 }
 COVERS = {
-    "Во что сыграем?": ("light", ("playpad", "toss", "run", "magic")),
-    "Все игры": ("dark", ("spin", "walk", "playpad", "toss")),
-    "На доске": ("light", ("knight", "playpad", "toss", "desk")),
-    "Дуэли": COLLECTIONS["duel"],
-    "Вместе": COLLECTIONS["coop"],
-    "Слова": COLLECTIONS["word"],
-    "Любимые": ("red", ("love", "present", "heartfelt", "wink")),
-    "Поиск": ("print", ("inspect", "desk", "magic", "bot")),
-    "Как играть": ("light", ("shout", "desk", "ok", "listen")),
-    "Мои партии": ("dark", ("playpad", "knight", "run", "phone")),
-    "Мой зверёк": ("light", ("heartfelt", "present", "wink", "magic")),
-    "Мои результаты": ("dark", ("victory", "desk", "spin", "playpad")),
-    "Встречи": ("light", ("phone", "walk", "listen", "bot")),
-    "Последние партии": ("dark", ("desk", "knight", "spin", "toss")),
-    "По играм": ("light", ("wink", "knight", "playpad", "toss")),
+    source("ui.what_shall_we_play"): ("light", ("playpad", "toss", "run", "magic")),
+    source("ui.all_games"): ("dark", ("spin", "walk", "playpad", "toss")),
+    source("ui.boards_2"): ("light", ("knight", "playpad", "toss", "desk")),
+    source("ui.duels_2"): COLLECTIONS["duel"],
+    source("ui.co_op_3"): COLLECTIONS["coop"],
+    source("ui.words_2"): COLLECTIONS["word"],
+    source("ui.favorites"): ("red", ("love", "present", "heartfelt", "wink")),
+    source("ui.search"): ("print", ("inspect", "desk", "magic", "bot")),
+    source("ui.how_to_play"): ("light", ("shout", "desk", "ok", "listen")),
+    source("ui.my_games_2"): ("dark", ("playpad", "knight", "run", "phone")),
+    source("ui.my_animal"): ("light", ("heartfelt", "present", "wink", "magic")),
+    source("ui.my_results"): ("dark", ("victory", "desk", "spin", "playpad")),
+    source("ui.players_2"): ("light", ("phone", "walk", "listen", "bot")),
+    source("ui.recent_games_3"): ("dark", ("desk", "knight", "spin", "toss")),
+    source("ui.by_game_2"): ("light", ("wink", "knight", "playpad", "toss")),
 }
 FEATURED = {
     "radio": ("dark", ("phone", "shout", "listen", "shush")),
@@ -86,8 +93,8 @@ PAPERS = ("light", "dark", "red", "print")
 
 
 def _headline(title, width):
-    if title == t("Во что сыграем?"):
-        return [t("Во что"), t("сыграем?")]
+    if title == msg("ui.what_shall_we_play"):
+        return [msg("ui.what_shall"), msg("ui.we_play")]
     if len(title) > 5 and all("\u3400" <= c <= "\u9fff" for c in title):
         mid = (len(title) + 1) // 2
         return [title[:mid], title[mid:]]
@@ -108,27 +115,27 @@ def cover(title, subtitle="", icon="", theme="board", *, game_key=""):
         (style for key, style in COVERS.items() if t(key) == title),
         FEATURED.get(game_key, COLLECTIONS.get(theme, COLLECTIONS["duel"])),
     )
-    if subtitle == t("Ждём второго игрока"):
+    if subtitle == msg("ui.waiting_for_a_friend"):
         mode, cast = "light", ("sent", "shout", "flight", "phone")
-    elif subtitle == t("Тренировка"):
+    elif subtitle == msg("ui.practice_4"):
         mode, cast = "dark", ("bot", "desk", "playpad", "run")
     elif icon == "🏆":
         mode, cast = "dark", ("victory", "playpad", "shout", "run")
-    elif title == tr("Настройки", "Settings", "设置"):
+    elif title == msg("admin.settings"):
         mode, cast = "light", ("fix", "desk", "ok", "inspect")
     offset = PAPERS.index(mode)
     mode = PAPERS[(offset + variant.get()) % len(PAPERS)]
-    return _cover(title, subtitle, game_key, mode, pose(*cast))
+    return _cover(title, subtitle, game_key, mode, pose(*cast), msg("play.studio"))
 
 
 @lru_cache(128)
-def _cover(title, subtitle, game_key, mode, art):
+def _cover(title, subtitle, game_key, mode, art, credit):
     red, dark = mode == "red", mode == "dark"
     palette = DARK if dark else LIGHT
     paper = PRINT if mode == "print" else palette
     ink = paper["ink"]
     im = Image.new("RGB", (W, H), LIGHT["red"] if red else paper["paper"])
-    wordmark(im, dark=dark, red=red)
+    wordmark(im, dark=dark, red=red, credit=credit)
     wide = art in {"spin", "flight", "desk"}
     # Keep at least 24 px between the longest title and the cutout at 960 px.
     width = 382 if wide else 427
@@ -148,7 +155,7 @@ def _cover(title, subtitle, game_key, mode, art):
         ink,
         ink if red or not dark else palette["red"],
     )
-    if len(lines) == 1 or title == t("Во что сыграем?"):
+    if len(lines) == 1 or title == msg("ui.what_shall_we_play"):
         length = min(192, last * 0.72)
         underline(
             im,
@@ -196,12 +203,12 @@ def chart(title, record):
     wordmark(im)
     # A player name may contain emoji, so keep the multi-script text path.
     text(im, title, PAD, 155, 56, INK, 477)
-    text(im, t("Всего партий  ·  {}", record.played), PAD, 221, 34, LIGHT["dim"], 457, face="Text")
+    text(im, msg("ui.games_2", record.played), PAD, 221, 34, LIGHT["dim"], 457, face="Text")
     d.line((PAD, 260, PAD + 456, 260), fill=LIGHT["line"], width=2)
     metrics = (
-        (t("Победы"), record.wins, ACCENT, PAD),
-        (t("Поражения"), record.losses, INK, PAD + 152),
-        (t("Ничьи"), record.draws, LIGHT["line"], PAD + 360),
+        (msg("ui.wins"), record.wins, ACCENT, PAD),
+        (msg("ui.losses"), record.losses, INK, PAD + 152),
+        (msg("ui.draws"), record.draws, LIGHT["line"], PAD + 360),
     )
     arc = (583, 78, 874, 369)
     start = -90
@@ -215,26 +222,26 @@ def chart(title, record):
             start = end
     centre(im, mark(46), 729, 148)
     text(im, f"{record.rate}%", 729, 218, 68, INK, 214, "m")
-    text(im, t("побед"), 729, 277, 33, LIGHT["dim"], 168, "m", face="Bold")
+    text(im, msg("ui.wins_2"), 729, 277, 33, LIGHT["dim"], 168, "m", face="Bold")
     return jpeg(im)
 
 
 def _role(i, turn, result, ready, viewer, private):
     if private:
-        return t("Ваш флот") if turn == i else t("Соперник")
+        return msg("ui.your_fleet") if turn == i else msg("ui.opponent")
     if result is not None:
         if result in (3, i):
-            return t("Победа")
-        return {2: t("Ничья"), 4: t("Игра окончена")}.get(result, t("Поражение"))
+            return msg("ui.win")
+        return {2: msg("ui.draw_2"), 4: msg("ui.game_over")}.get(result, msg("ui.loss"))
     if ready:
         if ready[i]:
-            return t("Выбор принят")
+            return msg("ui.choice_saved_2")
         if i == viewer:
-            return t("Твой выбор")
-        return t("Ждём выбора") if ready[1 - i] else t("Выбирает")
+            return msg("ui.your_choice")
+        return msg("ui.still_choosing") if ready[1 - i] else msg("ui.choosing")
     if i != turn:
-        return t("Ждёт хода")
-    return t("Твой ход") if i == viewer else t("Сейчас ходит")
+        return msg("ui.waiting")
+    return msg("ui.your_turn") if i == viewer else msg("ui.playing_now")
 
 
 @lru_cache(80)
@@ -272,18 +279,18 @@ def _players(im, names, top, turn, result, ready, icons, viewer, private, *, com
         im.paste(_role_tag(role, active, width - dx - 12), (x + dx, top + 52))
 
 
-@lru_cache(1)
-def _footer():
+@lru_cache(3)
+def _footer(credit):
     im = Image.new("RGB", (W, 44), PAPER)
-    _signature(im, 22)
+    _signature(im, 22, credit)
     return im
 
 
-def _signature(im, y):
+def _signature(im, y, credit):
     d = ImageDraw.Draw(im)
-    for left, right in ((PAD, 354), (606, W - PAD)):
+    for left, right in ((PAD, 235), (725, W - PAD)):
         d.line((left, y, right, y), fill=LIGHT["line"], width=2)
-    display(im, ["смысла.нет"], 388, y, 184, 30, LIGHT["dim"])
+    text(im, credit, W // 2, y, 28, LIGHT["dim"], 446, "m", face="Bold")
 
 
 def _cipher(im, grid, y, complete):
@@ -294,7 +301,7 @@ def _cipher(im, grid, y, complete):
         grid = grid[:-1]
         d.rounded_rectangle((PAD, y, W - PAD, y + 116), 22, LIGHT["tint"])
         paste_icon(im, draft[0], PAD + 56, y + 58, 54)
-        text(im, t("Ввод"), PAD + 101, y + 57, 36, INK, 105, face="Bold")
+        text(im, msg("ui.input"), PAD + 101, y + 57, 36, INK, 105, face="Bold")
         for col, digit in enumerate(draft[1:4]):
             left = 316 + 98 * col
             d.rounded_rectangle((left, y + 15, left + 86, y + 101), 14, PAPER)
@@ -303,23 +310,31 @@ def _cipher(im, grid, y, complete):
             else:
                 d.line((left + 23, y + 72, left + 63, y + 72), fill=LIGHT["line"], width=5)
         n = sum(not digit.strip() for digit in draft[1:4])
-        hint = {3: t("Введи 3 цифры"), 2: t("Ещё 2 цифры"), 1: t("Ещё 1 цифру")}[n]
+        hint = {3: msg("ui.enter_3_digits"), 2: msg("ui.2_digits_left"), 1: msg("ui.1_digit_left")}[n]
         text(im, hint, 737, y + 57, 32, INK, 235, "m", face="Bold")
         y += 138
     if not grid and complete:
-        text(im, t("Нет завершённых попыток"), W // 2, y + 54, 38, LIGHT["dim"], SPAN, "m", face="Bold")
+        text(im, msg("ui.no_guesses_made"), W // 2, y + 54, 38, LIGHT["dim"], SPAN, "m", face="Bold")
         return
     if not grid:
-        text(im, t("Цифры от 1 до 6, без повторов"), W // 2, y + 30, 38, INK, SPAN, "m", face="Bold")
+        text(im, msg("ui.digits_1_to_6_no"), W // 2, y + 30, 38, INK, SPAN, "m", face="Bold")
         text(
-            im, t("Третье нажатие проверит код"), W // 2, y + 80, 33, LIGHT["dim"], SPAN, "m", face="Text"
+            im,
+            msg("ui.the_third_tap_checks_the"),
+            W // 2,
+            y + 80,
+            33,
+            LIGHT["dim"],
+            SPAN,
+            "m",
+            face="Text",
         )
         return
     for x, width, label in (
-        (144, 115, t("Игрок")),
-        (322, 198, t("Попытка")),
-        (536, 196, t("На месте")),
-        (760, 222, t("Не на месте")),
+        (144, 115, msg("ui.player")),
+        (322, 198, msg("ui.guess")),
+        (536, 196, msg("ui.exact_2")),
+        (760, 222, msg("ui.misplaced")),
     ):
         text(im, label, x, y + 26, 32, LIGHT["dim"], width, "m", face="Bold")
     y += 58
@@ -330,7 +345,7 @@ def _cipher(im, grid, y, complete):
         for x, w, token in ((536, 103, row[5]), (760, 116, row[6])):
             d.rounded_rectangle((x - w, y, x + w, y + 76), 16, SIGNALS[token[0]])
             count = int(token[1:])
-            unit = (t("цифр"), t("цифра"), t("цифры"), t("цифры"))[count]
+            unit = (msg("ui.digits"), msg("ui.digit"), msg("ui.digits_2"), msg("ui.digits_2"))[count]
             text(im, f"{count} {unit}", x, y + 37, 37, INK, w * 2 - 20, "m", face="Bold")
         y += 84
 
@@ -477,9 +492,9 @@ def _small_title(title, tag, attempt):
     return _board_title(title, tag, attempt).reduce(3)
 
 
-@lru_cache(1)
-def _small_footer():
-    return _footer().reduce(3)
+@lru_cache(3)
+def _small_footer(credit):
+    return _footer(credit).reduce(3)
 
 
 def _compact_grid(height, margin, leading, title_art, players, view, lines, k, cols):
@@ -489,7 +504,7 @@ def _compact_grid(height, margin, leading, title_art, players, view, lines, k, c
     names, *details = players
     _players(seats, names, 0, *details, compact=True)
     im.paste(seats.reduce(3), (0, round((margin + 89) / 3)))
-    im.paste(_small_footer(), (0, round((height - margin - 45) / 3)))
+    im.paste(_small_footer(msg("play.studio")), (0, round((height - margin - 45) / 3)))
     top = margin + leading
     x0 = (W - cols * k) // 2 + (20 if view.coords else 0)
     chess = view.coords == "chess"
@@ -588,18 +603,18 @@ def board(
     margin = max(52, round(content * 0.105))
     height = content + 2 * margin
     tag = (
-        t("Личное")
+        msg("ui.private")
         if private
-        else t("Финал")
+        else msg("ui.final")
         if result is not None
-        else t("Вместе")
+        else msg("ui.co_op_3")
         if theme == "coop"
-        else t("Дуэль")
+        else msg("ui.duel_2")
     )
     if viewer is not None and result is None:
-        tag = t("Личное")
+        tag = msg("ui.private")
     if attempt:
-        tag = t("Попытка {} из 7", attempt)
+        tag = msg("ui.guess_of_7", attempt)
     players = (names, turn, result, ready, icons, 0 if personal else viewer, private)
     # Composite regular grids directly at the output size. Keep the original
     # layout for joined strokes (pipes/boxes), code tables and illustrations.
@@ -620,7 +635,7 @@ def board(
     im = Image.new("RGB", (W, height), PAPER)
     im.paste(title_art, (0, margin - 12))
     _players(im, names, margin + 89, turn, result, ready, icons, 0 if personal else viewer, private)
-    im.paste(_footer(), (0, margin + content - 45))
+    im.paste(_footer(msg("play.studio")), (0, margin + content - 45))
     top = margin + leading
     if cipher:
         _cipher(im, view.grid, top, attempt is None)

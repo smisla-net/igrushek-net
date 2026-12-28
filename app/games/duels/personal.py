@@ -2,6 +2,7 @@
 
 from collections import Counter
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State
 
 from .common import SEAT, check
@@ -16,18 +17,22 @@ def _cipher(game, s, p):
     total = len(s["guesses"][p])
     observations = s.get("observations", [[], []])[p]
     if observations and observations[-1][1] == 3:
-        return f"{notes}\nКод разгадан! Соперник ещё может сравнять счёт."
-    target = f"Угадай код игрока {SEAT[1 - p]}."
+        return compose("duels_personal.cipher_line").format(notes=notes)
+    target = compose("duels_personal.cipher_line_2").format(value1=SEAT[1 - p])
     if total == 0:
         notes = notes.splitlines()[0]
-        target += " Твой код ищет соперник."
+        target += compose("duels_personal.cipher")
     if s["turn"] == p:
-        step = ("первую", "вторую", "третью")[len(s["draft"])]
+        step = (
+            compose("duels_personal.cipher_2"),
+            compose("duels_personal.cipher_3"),
+            compose("duels_personal.cipher_4"),
+        )[len(s["draft"])]
         if p == 1 and s["guesses"][0] and s["guesses"][0][-1] == s["codes"][p]:
-            target = "Твой шанс на ничью. Угадай код ①."
-        target += f" Нажми {step} цифру."
+            target = compose("duels_personal.cipher_5")
+        target += compose("duels_personal.cipher_line_3").format(step=step)
     elif total == _MAX_GUESSES:
-        target = "Ты использовал все 7 попыток."
+        target = source("duels.cipher.youve_used_all_7_tries")
     return f"{notes}\n{target}"
 
 
@@ -35,11 +40,15 @@ def _cards(game, s, p):
     hand = game.secret(s, p, "?hand")
     value = _value(s["hands"][p])
     if s["stood"][p]:
-        note = "Твоя сумма уже зафиксирована."
+        note = source("duels.twenty.your_total_is_locked_in")
     elif value == 21:
-        note = "Максимум! Нажми «Стоп»." if s["turn"] == p else "Максимум! Больше карт не нужно."
+        note = (
+            source("duels.twenty.maximum_tap_stand")
+            if s["turn"] == p
+            else source("duels.twenty.maximum_no_more_cards_needed")
+        )
     else:
-        note = f"До 21 осталось {21 - value}. Выиграно раздач · {s['scores'][p]} из 2."
+        note = compose("duels_personal.cards_line").format(value1=21 - value, value2=s["scores"][p])
     return f"{hand}\n{note}"
 
 
@@ -48,72 +57,83 @@ def _dice(game, s, p):
     counts = Counter(s["dice"][p])
     if s["turn"] == p and s["count"] is not None:
         start = _min_face(s)
-        options = "только 6" if start == 6 else f"от {start} до 6"
-        return f"{hand}\nКоличество · {s['count']}. Теперь выбери число на грани ({options})."
+        options = (
+            compose("duels_personal.dice")
+            if start == 6
+            else compose("duels_personal.dice_line").format(start=start)
+        )
+        return compose("duels_personal.dice_line_2").format(hand=hand, value2=s["count"], options=options)
     if s["offer"]:
         amount, face = s["offer"]
         need = amount - counts[face]
-        fact = f"Заявка {amount} × {face}. У тебя таких кубиков · {counts[face]}."
+        fact = compose("duels_personal.dice_line_3").format(amount=amount, face=face, value3=counts[face])
         if need <= 0:
-            proof = "Твоих кубиков уже хватает."
+            proof = source("duels.bluff.your_dice_alone_are_enough")
         elif need > 5:
-            proof = "Даже пяти кубиков соперника не хватит."
+            proof = source("duels.bluff.even_all_five_of_theirs")
         else:
-            proof = f"У соперника нужно ещё хотя бы {need}."
+            proof = compose("duels_personal.dice_line_4").format(need=need)
         if s["turn"] == p and [amount, face] == [10, 6]:
-            proof += " Это максимум. Нажми «Не верю!»."
+            proof += compose("duels_personal.dice_2")
         return f"{hand}\n{fact} {proof}"
     face, n = counts.most_common(1)[0]
     if n == 1:
-        return hand + "\nУ тебя все грани разные. Для любой пары нужен кубик соперника."
+        return hand + compose("duels_personal.dice_3")
     example = (
-        f"У тебя уже есть {n} кубика с числом {face}." if n < 5 else f"На всех твоих кубиках {face}."
+        compose("duels_personal.dice_line_5").format(n=n, face=face)
+        if n < 5
+        else compose("duels_personal.dice_line_6").format(face=face)
     )
     if s["turn"] == p:
-        return f"{hand}\n{example} Нажми {n}, затем {face} для верной заявки или рискни и заяви больше."
-    return f"{hand}\n{example} Сравни их с заявкой соперника, когда она появится."
+        return compose("duels_personal.dice_line_7").format(hand=hand, example=example, n=n, face=face)
+    return compose("duels_personal.dice_line_8").format(hand=hand, example=example)
 
 
 def _keys(game, s, p):
     clue = game.secret(s, p, "?key")
     used = len(s["attempts"])
     if used >= 2:
-        clue += f"\n💡 Общая подсказка · {s['hints'][2]}"
-    return f"{clue}\nСлово из {len(s['word'])} букв. Общих попыток осталось · {4 - used}."
+        clue += compose("duels_personal.keys_line").format(value1=s["hints"][2])
+    return compose("duels_personal.keys_line_2").format(clue=clue, value2=len(s["word"]), value3=4 - used)
 
 
 def _wave(game, s, p):
     answer = s["pending"][p]
     if answer is not None:
-        return f"🔒 Твоё слово «{answer}».\nОно откроется на поле вместе с ответом напарника."
+        return compose("duels_personal.wave_line").format(answer=answer)
     left, right = s["pair"]
     if not s["used"]:
-        return f"🌊 «{left}» и «{right}»\nПредставь, где они встречаются вместе. Какое слово первым придёт в голову напарнику?"
+        return compose("duels_personal.wave_line_2").format(left=left, right=right)
     history = game.secret(s, p, "?past")
-    return f"🌊 Что связывает «{left}» и «{right}»?\n{history}"
+    return compose("duels_personal.wave_line_3").format(left=left, right=right, history=history)
 
 
 def _clues(game, s, p):
     revealed = s["revealed"]
     card = s["cards"][len(s["cleared"])]
     clues = "\n".join(f"• {h}" for h in card[1 : revealed + 1])
-    tip = "Проверь длину. Ошибка тратит попытку." if p == s["turn"] else "Предложи напарнику свою версию."
-    return f"💡 {_length(card[0])}  ·  общих попыток осталось {4 - revealed}\n{clues}\n{tip}"
+    tip = (
+        source("duels.clues.check_the_length_a_wrong")
+        if p == s["turn"]
+        else source("duels.clues.suggest_your_idea_to_your")
+    )
+    return compose("duels_personal.clues_line").format(
+        value1=_length(card[0]), value2=4 - revealed, clues=clues, tip=tip
+    )
 
 
 def _letters(game, s, p):
     remaining = game.view(s).grid[0].count("")
     chances = s["guesses"][p]
-    info = f"🔤 {s['topic']} · Твои очки · {s['scores'][p]}. Скрыто букв · {remaining}."
+    info = compose("duels_personal.letters_line").format(
+        value1=s["topic"], value2=s["scores"][p], remaining=remaining
+    )
     if not chances:
-        return info + "\nПопытки назвать слово закончились. Ищи повторяющиеся буквы."
+        return info + compose("duels_personal.letters")
     if s.get("_typing") and p == s["turn"]:
-        return (
-            f"{info}\nВведи {_length(s['word'])}. «Моё слово» покажет черновик. "
-            "Вернуться к буквам можно без потери попытки."
-        )
-    return (
-        f"{info}\nПопыток назвать слово · {chances}. Точная разгадка принесёт тебе ещё {remaining + 1}."
+        return compose("duels_personal.letters_line_2").format(info=info, value2=_length(s["word"]))
+    return compose("duels_personal.letters_line_3").format(
+        info=info, chances=chances, value3=remaining + 1
     )
 
 
@@ -122,27 +142,33 @@ def _gestures(game, s, p):
         int(action): label for row in game.view(s).rows for label, action in row if action.isdigit()
     }
     mine = s["pending"][p]
-    score = f"Твои очки · {s['scores'][p]} из 3."
+    score = compose("duels_personal.gestures_line").format(value1=s["scores"][p])
     if mine is not None:
-        return f"🔒 Твой выбор · {options[mine]}\n{score}"
+        return compose("duels_personal.gestures_line_2").format(value1=options[mine], score=score)
     history = s["history"]
     if history:
         previous = "  ".join(options[moves[1 - p]].split()[0] for moves in history[-3:])
-        score += f"\nПоследние знаки соперника · {previous}"
+        score += compose("duels_personal.gestures_line_3").format(previous=previous)
     if game.key == "elements":
         return f"{score}\n{game.secret(s, p, '?beats')}"
     if history:
-        return f"{score}\nТвой прошлый жест · {options[history[-1][p]]}."
-    return f"{score}\nВыбери жест тайно. Соперник увидит его только после своего выбора."
+        return compose("duels_personal.gestures_line_4").format(
+            score=score, value2=options[history[-1][p]]
+        )
+    return compose("duels_personal.gestures_line_5").format(score=score)
 
 
 def _bullets(game, s, p):
     ammo = s["ammo"][p]
     action = s["pending"][p]
-    labels = {"load": "➕ Заряд", "shoot": "💥 Огонь", "guard": "🛡 Щит"}
+    labels = {
+        "load": source("duels.bullets.load"),
+        "shoot": source("duels.bullets.fire"),
+        "guard": source("duels.bullets.shield"),
+    }
     if action is not None:
         left = ammo + {"load": 1, "shoot": -1, "guard": 0}[action]
-        return f"🔒 Твой выбор · {labels[action]}\nПатронов после этого раунда · {left}."
+        return compose("duels_personal.bullets_line").format(value1=labels[action], left=left)
     options = []
     if ammo < 3:
         options.append(labels["load"])
@@ -152,117 +178,127 @@ def _bullets(game, s, p):
         options.append(labels["guard"])
     enemy = s["ammo"][1 - p]
     if not enemy:
-        tip = "У соперника нет патронов. В этом раунде он не сможет выстрелить."
+        tip = source("duels.bullets.your_rival_has_no_ammo")
     elif s["shields"][p]:
-        tip = "Щит уже был в прошлом раунде. Два раза подряд его взять нельзя."
+        tip = source("duels.bullets.you_shielded_last_round_you")
     else:
-        tip = "Если ждёшь выстрела, щит тебя защитит."
-    return f"Твои патроны · {ammo} из 3. У соперника · {enemy}.\nМожно нажать · {'  ·  '.join(options)}.\n{tip}"
+        tip = source("duels.bullets.expecting_a_shot_shield_will")
+    return compose("duels_personal.bullets_line_2").format(
+        ammo=ammo, enemy=enemy, value3="  ·  ".join(options), tip=tip
+    )
 
 
 def _auction(game, s, p):
     cash = s["cash"][p]
     index = s["rounds"]
     bid = s["pending"][p]
-    info = f"🪙 Твои монеты · {cash}. Твои очки · {s['scores'][p]}."
+    info = compose("duels_personal.auction_line").format(cash=cash, value2=s["scores"][p])
     if bid is not None:
         if bid == 0:
-            return f"{info}\nТы пропускаешь этот лот. Монеты останутся у тебя."
-        return f"{info}\n🔒 Твоя ставка · {bid}. Если выиграешь лот, останется монет · {cash - bid}."
+            return compose("duels_personal.auction_line_2").format(info=info)
+        return compose("duels_personal.auction_line_3").format(info=info, bid=bid, value3=cash - bid)
     if not cash:
-        return info + "\nМонет нет. Нажми 0, чтобы пропустить торги."
+        return info + compose("duels_personal.auction")
     remaining = len(s["lots"]) - index - 1
     after = (
-        f"После него ещё лотов · {remaining}. Сохрани часть монет для следующих ставок."
+        compose("duels_personal.auction_line_4").format(remaining=remaining)
         if remaining
-        else "Это последний лот. При равном счёте решит остаток монет."
+        else source("duels.auction.last_lot_spare_coins_break")
     )
-    return f"{info}\nЗа лот «{s['lots'][index]}» получишь +{s['values'][index]}. {after}"
+    return compose("duels_personal.auction_line_5").format(
+        info=info, value2=s["lots"][index], value3=s["values"][index], after=after
+    )
 
 
 def _tug(game, s, p):
     energy = s["energy"][p]
     distance = 3 + s["position"] * (1 if p == 0 else -1)
     power = s["pending"][p]
-    side = ("влево", "вправо")[p]
-    info = f"🚩 Ты тянешь {side}. До твоего края клеток · {distance}."
+    side = (compose("duels_personal.tug"), compose("duels_personal.tug_2"))[p]
+    info = compose("duels_personal.tug_line").format(side=side, distance=distance)
     if power is not None:
-        return f"{info}\n🔒 Твоё усилие · {power}. В запасе останется {energy - power}."
+        return compose("duels_personal.tug_line_2").format(info=info, power=power, value3=energy - power)
     if not energy:
-        return f"{info}\nСил не осталось. Нажми 0."
-    return f"{info}\nТвой запас сил · {energy}. Можешь потратить до {min(5, energy)}. Силы не вернутся даже при равенстве."
+        return compose("duels_personal.tug_line_3").format(info=info)
+    return compose("duels_personal.tug_line_4").format(info=info, energy=energy, value3=min(5, energy))
 
 
 def _pairs(game, s, p):
     total = s["scores"][p]
-    info = f"🍒 Твои пары · {total}. Ещё на поле · {8 - sum(s['scores'])}."
+    info = compose("duels_personal.pairs_line").format(total=total, value2=8 - sum(s["scores"]))
     if s["open"]:
         positions = "  ·  ".join(f"№ {i + 1}" for i in s["open"])
-        task = "Запомни картинку и номер каждой открытой карточки."
+        task = source("duels.pairs.remember_the_picture_and_number")
         if p == s["turn"]:
             task = (
-                "Найди вторую такую же."
+                source("duels.pairs.find_its_match")
                 if len(s["open"]) == 1
-                else "Любую из этих карт можно открыть снова."
+                else source("duels.pairs.you_can_reopen_either_card")
             )
         return f"{info}\n{positions}\n{task}"
     if p == s["turn"]:
-        return f"{info}\nОткрой карточку без галочки. Запомни её номер и картинку."
-    return (
-        f"{info}\nСледи за номерами, которые открывает соперник. Их можно использовать в своей попытке."
-    )
+        return compose("duels_personal.pairs_line_2").format(info=info)
+    return compose("duels_personal.pairs_line_3").format(info=info)
 
 
 def _nim(game, s, p):
     remaining = sum(s["piles"])
     if remaining == 1:
         return (
-            "🔥 Осталась одна спичка. Её придётся взять тебе."
+            source("duels.nim.only_one_match_left_you")
             if s["turn"] == p
-            else "🔥 Ты оставил сопернику последнюю спичку."
+            else source("duels.nim.you_left_the_last_match")
         )
     piles = "  ·  ".join(f"{letter} {n}" for letter, n in zip("АБВ", s["piles"], strict=True) if n)
     if "nim_limit" not in s:
-        task = "В этой партии ещё можно убрать целый ряд за ход."
+        task = source("duels.nim.in_this_game_you_may")
     elif s["turn"] == p:
         task = _nim_example(s)
     else:
-        task = "За ход соперник может убрать до 3 спичек из одного ряда."
-    return f"🔥 В рядах осталось · {piles}\n{task}\nОставь последнюю спичку сопернику."
+        task = source("duels.nim.your_rival_may_take_up")
+    return compose("duels_personal.nim_line").format(piles=piles, task=task)
 
 
 def _unique(game, s, p):
     info = game.secret(s, p, "?mine")
     mine = s["picks"][p]
     if len(mine) == 3:
-        action = "Проверь числа и подтверди тройку." if p == s["turn"] else "Твоя тройка уже закрыта."
+        action = (
+            source("duels.unique.check_your_numbers_and_lock")
+            if p == s["turn"]
+            else source("duels.unique.your_three_picks_are_locked")
+        )
         return f"{info}\n{action}"
     available = [str(i) for i in range(1, 10) if i not in mine and i not in s["blocked"][p]]
-    info += f"\nМожно выбрать · {' '.join(available)}. Награда раунда +{_PRIZES[s['rounds']]}."
+    info += compose("duels_personal.unique_line").format(
+        value1=" ".join(available), value2=_PRIZES[s["rounds"]]
+    )
     if not mine:
         info += (
-            "\nУчти, что свои числа нельзя будет выбрать в следующем раунде."
-            if s["rounds"] < 4
-            else "\nЭто последний раунд. Беречь числа уже не нужно."
+            compose("duels_personal.unique") if s["rounds"] < 4 else compose("duels_personal.unique_2")
         )
     return info
 
 
 def _balloon(game, s, p):
     count = len(s["history"][p])
-    score = f"🎈 Твои очки · {s['scores'][p]}. Сыграно шаров · {count} из 3."
+    score = compose("duels_personal.balloon_line").format(value1=s["scores"][p], count=count)
     if count == 3:
-        return score + "\nВсе твои шары сыграны. Твой итог уже не изменится."
-    shield = "Твой клапан ещё цел." if s["saved"][p] else "Клапан уже использован."
+        return score + compose("duels_personal.balloon")
+    shield = (
+        source("duels.balloon.valve_ready_2") if s["saved"][p] else source("duels.balloon.valve_used_2")
+    )
     if s["turn"] != p:
         return f"{score}\n{shield}"
     size = s["size"]
     if size == 8:
-        return f"{score}\nНажми «Забрать 36». Это максимум за шар."
+        return compose("duels_personal.balloon_line_2").format(score=score)
     action = (
-        f"Забрать {balloon_value(size)} или надуть до {balloon_value(size + 1)}?"
+        compose("duels_personal.balloon_line_3").format(
+            value1=balloon_value(size), value2=balloon_value(size + 1)
+        )
         if size
-        else "Первые два шага безопасны."
+        else source("duels.balloon.the_first_two_pumps_are")
     )
     return f"{score}\n{shield} {action}"
 
@@ -292,5 +328,5 @@ def hint(game: Game, state: State, seat: int) -> str:
     """Build only the private body for an active seat. The parent renders names and status."""
     check(state, seat, on_turn=False)
     if game.key not in KEYS:
-        raise Invalid("Для этой игры нет личной подсказки.")
+        raise Invalid(source("duels.all.no_private_hint_for_this"))
     return _HINTS[game.key](game, state, seat)

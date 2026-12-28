@@ -13,7 +13,7 @@ from html import escape
 from app.catalog import GAMES
 from app.delivery.emoji_delivery import user_html
 from app.graphics import contest_art
-from app.locales import title, tr
+from app.locales import msg, title
 from app.model import Invalid
 from app.play import players, ui
 
@@ -78,19 +78,13 @@ def _new_match(m, c, seats, key):
 def start(m, kind, roster):
     """Initialize a series or single-elimination bracket on an existing card."""
     if kind not in ("series", "party") or not 2 <= len(roster) <= (2 if kind == "series" else 8):
-        raise Invalid(
-            tr(
-                "Для серии нужны двое, для турнира от 2 до 8 игроков.",
-                "A series needs two players. A tournament needs 2 to 8.",
-                "系列赛需要 2 人，淘汰赛需要 2 至 8 人。",
-            )
-        )
+        raise Invalid(msg("club.a_series_needs_two_players"))
     if (
         len({p["uid"] for p in roster}) != len(roster)
         or len({p["animal"] for p in roster}) != len(roster)
         or not all(p["uid"] > 0 and p["animal"] in players.ALL_ANIMALS for p in roster)
     ):
-        raise Invalid(tr("Проверь состав игроков.", "Check the lineup.", "请检查参赛名单。"))
+        raise Invalid(msg("club.check_the_lineup"))
     c = {
         "kind": kind,
         "roster": [{k: p[k] for k in ("uid", "name", "animal")} for p in roster],
@@ -145,17 +139,11 @@ def advance(m, uid):
     """The transport also checks original chat, card ID and exact revision."""
     c = m["state"].get("_contest")
     if not c or uid not in {p["uid"] for p in c["roster"]}:
-        raise Invalid(
-            tr(
-                "Продолжить могут только участники.",
-                "Only participants can continue.",
-                "仅参赛者可继续。",
-            )
-        )
+        raise Invalid(msg("club.only_participants_can_continue"))
     if c["winner"] is not None:
-        raise Invalid(tr("Победитель уже определён.", "The winner is already known.", "冠军已产生。"))
+        raise Invalid(msg("club.the_winner_is_already_known"))
     if not c["closed"] or "result" not in m["state"]:
-        raise Invalid(tr("Сначала доиграйте партию.", "Finish the current game first.", "请先完成本局。"))
+        raise Invalid(msg("club.finish_the_current_game_first"))
     _new_match(m, c, _next_seats(m), c.pop("next"))
 
 
@@ -168,45 +156,23 @@ def timeout(m, uid):
     state = m["state"]
     c = state.get("_contest")
     if not c or c["kind"] != "party" or uid != c["roster"][0]["uid"]:
-        raise Invalid(
-            tr(
-                "Только ведущий может засчитать поражение по тайм-ауту.",
-                "Only the tournament host can call a timeout.",
-                "只有主办人可判超时。",
-            )
-        )
+        raise Invalid(msg("club.only_the_tournament_host_can"))
     if "result" in state:
-        raise Invalid(tr("Партия завершена.", "Game over.", "本局已结束。"))
+        raise Invalid(msg("club.game_over"))
     now = time.time()
     if now - m["updated"].timestamp() < IDLE_SECONDS:
-        raise Invalid(
-            tr(
-                "Поражение по тайм-ауту можно засчитать через 10 минут без хода.",
-                "A timeout requires 10 minutes without a move.",
-                "连续 10 分钟没有行动后才可判超时。",
-            )
-        )
+        raise Invalid(msg("club.a_timeout_requires_10_minutes"))
     seat = state.get("turn")
     if seat is None:
         pending = state["pending"]
         if pending.count(None) != 1:
-            raise Invalid(
-                tr(
-                    "Сначала один из игроков должен сделать выбор.",
-                    "One player must make a choice first.",
-                    "请先让一名玩家做出选择。",
-                )
-            )
+            raise Invalid(msg("club.one_player_must_make_a"))
         seat = pending.index(None)
     version, stamp = c.get("timeout", [-1, 0])
     name = players.Players.of(m).label(seat)
     if version != m["version"] or not 0 <= now - stamp <= CONFIRM_SECONDS:
         c["timeout"] = [m["version"], now]
-        return tr(
-            f"⏱ {name} проиграет партию и вылетит из турнира. Для подтверждения нажми ещё раз за 15 секунд.",
-            f"⏱ {name} will forfeit this match and leave the tournament. Tap again within 15 seconds to confirm.",
-            f"⏱ {name} 将因超时被淘汰。请在 15 秒内再次点击确认。",
-        )
+        return msg("club.will_forfeit_this_match_and", name=name)
     state.pop("_confirm", None)
     state["_retired"] = seat
     state["result"] = 1 - seat
@@ -220,7 +186,7 @@ def _label(c, seat):
 
 def event_heading(c):
     if c["kind"] == "series":
-        return tr("Серия до 3 побед", "First to three", "先赢三局")
+        return msg("club.first_to_three")
     matches = len(c["roster"]) - 1
     index = c["number"]
     stage = next(
@@ -229,38 +195,21 @@ def event_heading(c):
         if all(entrant in level for entrant in c["seats"])
         and level.index(c["seats"][0]) // 2 == level.index(c["seats"][1]) // 2
     )
-    return (
-        tr("Турнир", "Tournament", "锦标赛")
-        + "   ·   "
-        + contest_art.stage(stage)
-        + f"   {index}/{matches}"
-    )
+    return msg("club.tournament_2") + "   ·   " + contest_art.stage(stage) + f"   {index}/{matches}"
 
 
 def _observer(c, idx, upcoming):
     if c["winner"] is not None:
         return ""
     if idx in upcoming:
-        return tr(
-            "Твоя пара следующая. Нажми «Дальше».",
-            "Your match is next. Tap Next.",
-            "下一组轮到你了。点击「下一局」。",
-        )
+        return msg("club.your_match_is_next_tap")
     eliminated = any(
         idx in entrants and winners[entrants.index(idx) // 2] not in (idx, None)
         for entrants, winners in zip(c["tree"], c["tree"][1:])
     )
     if eliminated:
-        return tr(
-            "Ты выбыл. Следи за турниром здесь.",
-            "You're out. Follow the bracket here.",
-            "你已出局，可在这里查看赛况。",
-        )
-    return tr(
-        "Дождись своей пары. Карточка обновится сама.",
-        "Wait for your match. This card updates automatically.",
-        "等待你的比赛，卡片会自动刷新。",
-    )
+        return msg("club.youre_out_follow_the_bracket")
+    return msg("club.wait_for_your_match_this")
 
 
 def series_line(c):
@@ -271,26 +220,14 @@ def series_line(c):
 
 def _outcome(m, c, champion, next_seats):
     if champion is not None:
-        prize = (
-            tr("Победа в серии", "Series winner", "系列赛冠军")
-            if c["kind"] == "series"
-            else tr("Победа в турнире", "Tournament winner", "锦标赛冠军")
-        )
+        prize = msg("club.series_winner") if c["kind"] == "series" else msg("club.tournament_winner")
         return f"🏆 <b>{prize}  ·  {_label(c, champion)}</b>"
     if m["state"]["result"] == 2:
         if c["kind"] == "series":
-            return tr("Ничья не даёт очков.", "A draw scores no points.", "平局不计分。")
-        return tr(
-            "Ничья. Эта пара сыграет в другую игру.",
-            "A draw. The same pair plays a different game.",
-            "平局。原来的两人换个游戏重赛。",
-        )
+            return msg("club.a_draw_scores_no_points")
+        return msg("club.a_draw_the_same_pair")
     if c["kind"] == "party":
-        return (
-            tr("Следующая пара", "Next pair", "下一组")
-            + "\n"
-            + "   /   ".join(_label(c, i) for i in next_seats)
-        )
+        return msg("club.next_pair") + "\n" + "   /   ".join(_label(c, i) for i in next_seats)
     return ""
 
 
@@ -306,7 +243,7 @@ def decorate(m, page, viewer=None, *, controls_only=False, compact=False):
         return page
     entrants = [p["uid"] for p in c["roster"]]
     if viewer is not None and viewer not in entrants:
-        raise Invalid(tr("Это закрытая комната.", "This room is private.", "这是私人房间。"))
+        raise Invalid(msg("club.this_room_is_private"))
     party = c["kind"] == "party"
     watching = viewer is not None and viewer not in m["users"]
     champion = entrants.index(c["winner"]) if c["winner"] is not None else None
@@ -315,7 +252,7 @@ def decorate(m, page, viewer=None, *, controls_only=False, compact=False):
     body = [f"🏆 <b>{heading}</b>" + ("" if party else "    " + series_line(c))]
     if viewer is not None:
         idx = entrants.index(viewer)
-        identity = tr("Ты", "You", "你") + "  " + _label(c, idx)
+        identity = msg("club.you") + "  " + _label(c, idx)
         body.append(identity)
     prefix = f"g:{m['id']}:{m['version']}:"
     if watching:
@@ -326,30 +263,22 @@ def decorate(m, page, viewer=None, *, controls_only=False, compact=False):
         if c["closed"]:
             result = state["result"]
             if result != 2:
-                body.append(
-                    tr("В этой партии победил", "Game winner", "本局获胜者")
-                    + "  "
-                    + _label(c, c["seats"][result])
-                )
+                body.append(msg("club.game_winner") + "  " + _label(c, c["seats"][result]))
         else:
-            body.append(
-                tr("Сейчас играют", "Now playing", "正在比赛")
-                + "\n"
-                + "   /   ".join(_label(c, i) for i in c["seats"])
-            )
+            body.append(msg("club.now_playing") + "\n" + "   /   ".join(_label(c, i) for i in c["seats"]))
             body.append(GAMES[m["game"]].icon + " " + escape(title(GAMES[m["game"]])))
     else:
         rows = list(page.keyboard.inline_keyboard)
         body.append(page.text)
     if c["closed"]:
         if c.get("forfeit"):
-            body.append(tr("⏱ Победа по тайм-ауту.", "⏱ Won on time.", "⏱ 对手超时。"))
+            body.append(msg("club.won_on_time"))
         outcome = _outcome(m, c, champion, upcoming)
         if outcome:
             body.append(outcome)
         if champion is None:
             game = GAMES[c["next"]]
-            label = tr("Дальше", "Next", "下一局") + "  ·  " + title(game)
+            label = msg("club.next") + "  ·  " + title(game)
             rows.insert(0, [ui.btn(label, prefix + "!advance", "success")])
         grid = GAMES[m["game"]].view(state).grid if m["game"] in ("ttt", "misere") else None
         if controls_only:
@@ -364,7 +293,7 @@ def decorate(m, page, viewer=None, *, controls_only=False, compact=False):
             rows.append(
                 [
                     ui.btn(
-                        tr("⏱ Тайм-аут · ведущий", "⏱ Timeout · host", "⏱ 超时判负 · 房主"),
+                        msg("club.timeout_host"),
                         prefix + "!timeout",
                     )
                 ]

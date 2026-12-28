@@ -10,7 +10,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from app import db
-from app.delivery import telegram
+from app.delivery import inline_board
 from app.delivery.media import Photos
 from app.delivery.telegram import Runtime
 from app.play import service
@@ -42,6 +42,27 @@ def button(uid, data, user=USER):
             "data": data,
         },
     )
+
+
+@pytest.mark.parametrize(
+    ("locale", "text"),
+    [
+        (None, "Секунду, слишком быстро."),
+        ("en-US", "Slow down for a moment."),
+        ("zh-CN", "请稍等。"),
+    ],
+)
+async def test_rate_limited_tap_uses_telegram_locale_without_profile_lookup(locale, text):
+    runtime = Runtime(Mock(), None, BASE, webhook=True)
+    runtime.gate.accepts = Mock(return_value=False)
+    tap = button(7, "g:match:1:move", USER | {"language_code": locale})
+    reply = await runtime.event(tap, webhook=True)
+    assert reply == {
+        "method": "answerCallbackQuery",
+        "callback_query_id": "7",
+        "text": text,
+        "show_alert": False,
+    }
 
 
 @pytest.fixture
@@ -254,7 +275,7 @@ async def test_slow_inline_edit_logs_only_timings(live, caplog, monkeypatch):
     # A replay with an unchanged JPEG edits only the caption.
     await live.screen("m:" + match["id"])
     assert live.bot.edit_message_media.await_count == live.monitor.hist["photo"].total() == 1
-    monkeypatch.setattr(telegram, "time", NS(monotonic=Mock(side_effect=ticks)))
+    monkeypatch.setattr(inline_board, "time", NS(monotonic=Mock(side_effect=ticks)))
     await live.screen("m:" + match["id"], force_media=True)
     assert live.bot.edit_message_media.await_count == live.monitor.hist["photo"].total() == 2
     assert "slow inline edit render=0.10s api=4.40s" in caplog.messages
@@ -266,7 +287,7 @@ async def test_controls_do_not_wait_for_media_or_block_the_next_move(live, monke
 
     # Hang the first board download. A move using its early buttons must
     # immediately reach the other player and survive completion of the old JPEG.
-    monkeypatch.setattr(telegram, "RECHECK_DELAY", 20)
+    monkeypatch.setattr(inline_board, "RECHECK_DELAY", 20)
     code = await publish(live, "ttt")
     await live.act(button(3, code, FRIEND))
     item = await db.claim(live.pool, inline_only=True)

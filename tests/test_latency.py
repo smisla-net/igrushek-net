@@ -68,6 +68,15 @@ async def test_failed_flush_is_bounded_and_recoverable(sql, caplog):
     assert "Личная карта  6 из 6" in await latency.report(sql, 15)
 
 
+async def test_stop_before_first_tick_flushes_pending_measurements():
+    pool = AsyncMock()
+    monitor = latency.Monitor()
+    async with monitor.watch(pool, "media"):
+        monitor.timing("hook", 0.05)
+    pool.execute.assert_awaited_once()
+    assert pool.execute.await_args.args[-1]["ms"]["hook"] == {50: 1}
+
+
 async def test_background_collection_flushes_on_exit(sql, monkeypatch):
     watch = latency.Monitor()
     monkeypatch.setattr(latency, "PERIOD", 0.02)
@@ -85,7 +94,7 @@ async def test_count_only_committed_media_edits(outcome, monkeypatch):
     app = Runtime(AsyncMock(), AsyncMock(), "https://example.invalid", webhook=True)
     app.inline_screen = AsyncMock(return_value=outcome)
     page = SimpleNamespace(image=b"field", text="", keyboard=None)
-    monkeypatch.setattr("app.delivery.telegram.rooms.render", lambda *a, **kw: page)
+    monkeypatch.setattr("app.play.rooms.render", lambda *a, **kw: page)
     app.on_turn_ready = lambda: None
     item = {"inline_id": "inline", "id": "x", "state": {}, "version": 2, "users": [11, 12]}
     await app.screen("m:x", frame={"frame": "photo", "queued_s": 0.6}, snapshot=item, queued_s=0.6)

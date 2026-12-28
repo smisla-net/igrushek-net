@@ -7,19 +7,11 @@ from collections import Counter, defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
+from app.locales import msg
+
 log = logging.getLogger("bot")
 PERIOD = 10
-NAMES = {
-    "hook": "Вебхук",
-    "controls": "Кнопки",
-    "photo": "Поле",
-    "hand": "Личная карта",
-    "hand_prepare": "Подготовка карты",
-    "hand_api": "Отправка карты",
-    "render": "Рисование",
-    "upload": "Отправка",
-    "cleanup": "Уборка старой карты",
-}
+METRICS = ("hook", "controls", "photo", "hand", "hand_prepare", "hand_api", "render", "upload", "cleanup")
 QUEUE = """SELECT count(*) AS jobs,
     coalesce(max(extract(epoch FROM (now()-due))),0)::float AS age
     FROM delivery WHERE due <= now() AND leased_until < now()"""
@@ -126,6 +118,10 @@ class Monitor:
         finally:
             stop.set()
             await task
+            # The loop may exit before its first tick or mid-write, with
+            # newer measurements left behind after the histogram swap.
+            if self.hist or self.events or self.pending:
+                await self.flush(pool, source)
 
 
 async def report(pool, minutes):
@@ -145,30 +141,42 @@ async def report(pool, minutes):
         peak = max(peak, summary["jobs"])
         alarms += int(summary["alert"])
 
-    lines = [f"⏱ <b>Задержки за {minutes} мин</b>", ""]
+    lines = [msg("admin.latency_heading", minutes=minutes), ""]
     if hist:
-        lines.append("Медиана / p95 / p99 · мс")
-        for key, name in NAMES.items():
+        lines.append(msg("admin.latency_percentiles"))
+        for key in METRICS:
             if data := hist.get(key):
                 values = " / ".join(str(percentile(data, p)) for p in (50, 95, 99))
-                lines.append(f"{name}  <b>{values}</b>")
+                lines.append(f"{msg('admin.metric_' + key)}  <b>{values}</b>")
         if any(hist.get(k) for k in ("controls", "photo", "hand")):
-            lines.extend(["", "⚡ <b>За секунду</b>"])
+            lines.extend(["", msg("admin.latency_second")])
         for key in ("controls", "photo", "hand"):
             if data := hist.get(key):
-                lines.append(f"{NAMES[key]}  {data.total() - slow(data)} из {data.total()}")
+                lines.append(
+                    msg(
+                        "admin.latency_ratio",
+                        metric=msg("admin.metric_" + key),
+                        fast=data.total() - slow(data),
+                        total=data.total(),
+                    )
+                )
     else:
-        lines.append("Пока нет замеров.")
+        lines.append(msg("admin.latency_empty"))
     lines.extend(
         [
             "",
-            f"📥 Ждут отправки  {jobs} · пик {max(jobs, peak)}",
-            f"Старейшее задание  {age:.1f} с" if jobs else "",
-            f"Ошибки  {events['error']} · Таймауты  {events['timeout']} · 429  {events['limited']}",
-            f"Пропущено устаревших полей  {events['stale']}",
-            f"⚠️ Сводок с предупреждениями  {alarms}" if alarms else "",
+            msg("admin.queue", jobs=jobs, peak=max(jobs, peak)),
+            msg("admin.oldest", age=age) if jobs else "",
+            msg(
+                "admin.errors",
+                errors=events["error"],
+                timeouts=events["timeout"],
+                limited=events["limited"],
+            ),
+            msg("admin.stale", count=events["stale"]),
+            msg("admin.alarms", count=alarms) if alarms else "",
             "",
-            "<i>p95 показывает, за сколько успели 95% обновлений. Учитываем очередь и ответ Telegram. Данные обновляются каждые 10 с.</i>",
+            msg("admin.latency_hint"),
         ]
     )
     return "\n".join(lines).replace("\n\n\n", "\n\n")

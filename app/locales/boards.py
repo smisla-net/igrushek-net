@@ -7,7 +7,7 @@ symbols and moves. No board, solution, user name or callback is read here.
 import re
 from string import Formatter
 
-from .resources import cards, phrases
+from .resources import cards, lookup, phrases
 
 COPY = cards("boards")
 type _Phrases = dict[str, tuple[str, str]]
@@ -48,10 +48,12 @@ def _compile(phrases: _Phrases) -> tuple[_Phrases, _Patterns]:
             # Shared and personal prompts use the same imperative. The player
             # who is waiting sees the same action qualified by "on your turn".
             en, zh = targets
-            if source.startswith("Нажми ") and en.startswith("Tap "):
-                plain["В свой ход нажми " + source.removeprefix("Нажми ")] = (
-                    "On your turn, tap " + en.removeprefix("Tap "),
-                    "轮到你时，" + zh,
+            tap = lookup("ru", "play.tap_prefix")
+            action = lookup("en", "play.tap_prefix")
+            if source.startswith(tap) and en.startswith(action):
+                plain[lookup("ru", "play.on_turn_prefix") + source.removeprefix(tap)] = (
+                    lookup("en", "play.on_turn_prefix") + en.removeprefix(action),
+                    lookup("zh", "play.on_turn_prefix") + zh,
                 )
     return plain, patterns
 

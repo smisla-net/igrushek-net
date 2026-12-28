@@ -15,19 +15,23 @@ from app import locales as loc
 from app.catalog import GAMES, TRAIN, next_games, search, train
 from app.games.duels.puzzles import describe_attempt
 from app.games.tactics import fleet, mines
-from app.locales import EXAMPLES, t, tr
+from app.locales import EXAMPLES, msg
+from app.locales.resources import read
 from app.management import admin, audience
 from app.model import Invalid
 from app.play import drafts, personal, players, rooms, ui
 
 HANDLE = r"[A-Za-z0-9_-]{12}"
 GAME_BUTTON = re.compile(rf"g:({HANDLE}):(\d{{1,8}}):(.{{1,25}})")
-ANSWER = re.compile(rf"(?:ход|move) ({HANDLE}) ([0-9]{{1,8}})(?:\s+(.*))?", re.IGNORECASE)
+_SEARCH = read("shared", "search")
+_MOVE_PREFIXES = tuple(word + " " for word in _SEARCH["move"])
+_MOVE = "|".join(map(re.escape, _SEARCH["move"]))
+ANSWER = re.compile(rf"(?:{_MOVE}) ({HANDLE}) ([0-9]{{1,8}})(?:\s+(.*))?", re.IGNORECASE)
 
 
 def player_name(user):
     cleaned = re.sub(r"[\x00-\x1f\u202a-\u202e\u2066-\u2069]", "", user.first_name)
-    return cleaned.strip()[:19] or t("Игрок")
+    return cleaned.strip()[:19] or msg("ui.player")
 
 
 def slot(inline_id):
@@ -42,7 +46,7 @@ async def navigate(conn, user, page, source_message=None):
         player_name(user),
     )
     if source_message and source_message != p["screen"]:
-        raise Invalid(t("Откройте последний экран через /start."))
+        raise Invalid(msg("ui.open_the_latest_screen_with"))
     if page != "quick" and p["page"] == "quick":
         await conn.execute("DELETE FROM matchmaking WHERE uid=$1", user.id)
     if page.startswith(("room.", "entry.")):
@@ -62,7 +66,7 @@ async def navigate(conn, user, page, source_message=None):
         page = "settings"
     if page in ("news.on", "news.off"):
         if p["page"] != "settings" or not source_message:
-            raise Invalid(tr("Открой настройки.", "Open settings first.", "请先打开设置。"))
+            raise Invalid(msg("play.open_settings_first"))
         await conn.execute("UPDATE profiles SET news=$2 WHERE uid=$1", user.id, page == "news.on")
         page = "settings"
     if page in ("cards.on", "cards.off"):
@@ -88,7 +92,7 @@ async def navigate(conn, user, page, source_message=None):
         from app.club import rewards
 
         if not await rewards.can_equip(conn, user.id, key):
-            raise Invalid(t("Выберите зверька из списка."))
+            raise Invalid(msg("ui.pick_an_animal_from_the"))
         await conn.execute(
             "UPDATE profiles SET animal=$2 WHERE uid=$1", user.id, None if key == "random" else key
         )
@@ -98,7 +102,7 @@ async def navigate(conn, user, page, source_message=None):
     if page.startswith("fav."):
         key = page.split(".")[1]
         if key not in GAMES:
-            raise Invalid(t("Игра недоступна."))
+            raise Invalid(msg("ui.game_unavailable"))
         fav = list(p["fav"])
         if key in fav:
             fav.remove(key)
@@ -109,7 +113,7 @@ async def navigate(conn, user, page, source_message=None):
     if page.startswith("train."):
         key = page.split(".")[1]
         if key not in TRAIN:
-            raise Invalid(t("Эта игра для двоих."))
+            raise Invalid(msg("ui.invite_a_second_player_for"))
         mid = db.code()
         state = GAMES[key].new() | {"_step": 0, "_animals": await players.assign(conn, [user.id, 0])}
         await conn.execute(
@@ -117,7 +121,7 @@ async def navigate(conn, user, page, source_message=None):
             mid,
             key,
             [user.id, 0],
-            [player_name(user), t("Бот")],
+            [player_name(user), msg("ui.bot")],
             state,
         )
         page = "play." + mid
@@ -198,9 +202,7 @@ def match_rules(m):
     if m["game"] == "mines" and mines.is_private(m["state"]):
         return loc.translate("mines", mines.PRIVATE_RULES)
     if m["game"] == "nim" and "nim_limit" not in m["state"]:
-        return t(
-            "В этой партии можно убрать любое число спичек из одного ряда, минимум одну. Например, «Б −2» уберёт две из ряда Б. Кто возьмёт последнюю спичку на всём поле, проиграет."
-        )
+        return msg("ui.remove_any_number_of_matches")
     return players.Players.of(m).translate(loc.rules(GAMES[m["game"]]))
 
 
@@ -219,27 +221,27 @@ async def choose_next(conn, m, seat, action):
     state = m["state"]
     choice = state.get("_choice", {})
     if not m["inline_id"] or state.get("_practice") or 0 in m["users"] or m["replay"] is not None:
-        raise Invalid(t("Выбери новую игру через каталог."))
+        raise Invalid(msg("ui.pick_a_new_game_from"))
     if action == "!close" and choice:
         state.pop("_choice")
     elif (page := re.fullmatch(r"!pick\.(\d{1,3})", action)) and "game" not in choice:
         number = int(page[1])
         if not next_games(number):
-            raise Invalid(t("Нет такой страницы."))
+            raise Invalid(msg("ui.page_not_found"))
         state["_choice"] = {"page": number}
     elif action.startswith("!offer.") and "page" in choice:
         key = action.removeprefix("!offer.")
         if key not in {g.key for g in next_games(choice["page"])}:
-            raise Invalid(t("Страница изменилась. Выбери игру ещё раз."))
+            raise Invalid(msg("ui.this_page_changed_pick_again"))
         state["_choice"] = {"game": key, "seat": seat, "token": db.code()}
     elif "token" in choice and action == "!accept." + choice["token"]:
         if seat == choice["seat"]:
-            raise Invalid(t("Ждём подтверждения второго игрока."))
+            raise Invalid(msg("ui.waiting_for_the_other_player"))
         restart_pair(m, GAMES[choice["game"]])
         await db.persist(conn, m, announce=True)
         return players.Players.of(m).personal(m["state"], 1 - seat), False
     else:
-        raise Invalid(t("Эта кнопка устарела. Выбери действие на текущей карточке."))
+        raise Invalid(msg("ui.this_button_expired_use_the"))
 
     # Only presentation changes here. The completed match must keep its history
     # version, including across restarts. The row is locked by callback().
@@ -255,11 +257,11 @@ async def move(conn, m, user, rev, action, *, pending=None):
         if action in ("!advance", "!timeout"):
             return await rooms.compete(conn, m, user.id, rev, action)
         if action == "!again" or action.startswith(("!pick.", "!offer.", "!accept.")):
-            raise Invalid(t("Кнопка устарела."))
+            raise Invalid(msg("ui.button_expired"))
     if action == "!rules" and len(m["users"]) == 2:
         return match_rules(m), True
     if user.id not in m["users"] or len(m["users"]) != 2:
-        raise Invalid(t("Это партия других игроков. Начните свою через каталог."))
+        raise Invalid(msg("ui.this_game_belongs_to_other"))
     seat = m["users"].index(user.id)
     game = GAMES[m["game"]]
     state = m["state"]
@@ -275,11 +277,11 @@ async def move(conn, m, user, rev, action, *, pending=None):
             "SELECT played,wins,draws FROM scores WHERE uid=$1 AND game=$2", user.id, game.key
         )
         if not score:
-            return t("Сыграйте с другом на счёт. Тренировки в рейтинг не входят."), True
+            return msg("ui.play_a_ranked_game_with"), True
         played, wins, draws = score["played"], score["wins"], score["draws"]
         return (
-            t(
-                "{} · ваши результаты\nПартий {}   Побед {}\nНичьих {}   Поражений {}\n\nИстория игр в /profile.",
+            msg(
+                "ui.your_results_games_wins_draws",
                 loc.title(game),
                 played,
                 wins,
@@ -290,7 +292,7 @@ async def move(conn, m, user, rev, action, *, pending=None):
         )
     if action in ("!prev", "!next", "!reset"):
         if not state.get("_practice") or rev != m["version"] or not m["inline_id"]:
-            raise Invalid(t("Переключаться между играми можно только в парной разминке."))
+            raise Invalid(msg("ui.switch_games_during_a_two"))
         choices = search("")
         offset = {"!next": 1, "!prev": -1, "!reset": 0}[action]
         new_game = choices[(choices.index(game) + offset) % len(choices)]
@@ -303,7 +305,7 @@ async def move(conn, m, user, rev, action, *, pending=None):
         return loc.title(new_game), False
     if action == "!sync":
         await db.notify(conn, m)
-        return t("Обновляю поле"), False
+        return msg("ui.refreshing_the_board"), False
     if action.startswith("?") and game.secret and "result" not in state:
         hint = pair.translate(loc.translate(game.key, game.secret(state, seat, action)))
         if game.key == "fleet" and action == "?map":
@@ -325,7 +327,7 @@ async def move(conn, m, user, rev, action, *, pending=None):
         and state.get("_entry_version", m["version"]) <= rev < m["version"]
     )
     if rev != m["version"] and not simultaneous_ok(m, seat, rev) and not is_replay and not same_entry:
-        raise Invalid(t("Поле обновилось. Нажмите ещё раз.\n") + pair.personal(state, seat))
+        raise Invalid(msg("ui.board_updated_tap_again") + pair.personal(state, seat))
     if "result" in state and ("_choice" in state or action.startswith("!pick.")):
         return await choose_next(conn, m, seat, action)
     if (
@@ -335,7 +337,7 @@ async def move(conn, m, user, rev, action, *, pending=None):
         and not state.get("_practice")
     ):
         if m["replay"] == seat:
-            raise Invalid(t("Ждём подтверждения второго игрока."))
+            raise Invalid(msg("ui.waiting_for_the_other_player"))
         if 0 in m["users"]:
             m["state"] = new_round(game, state.get("_host", m["users"][0]), training=True)
             m["state"]["_animals"] = await players.assign(conn, m["users"])
@@ -346,13 +348,11 @@ async def move(conn, m, user, rev, action, *, pending=None):
         await db.persist(conn, m, announce=m["replay"] is None)
         return "", False
     if "result" in state:
-        raise Invalid(t("Игра завершена. Сыграйте ещё раз!"))
+        raise Invalid(msg("ui.game_over_play_again"))
     if action == "!blocked":
         if game.key == "cipher":
-            raise Invalid(
-                t("Выберите другую цифру. Цифры в коде и проверенные варианты нельзя повторять.")
-            )
-        return t("Недоступно. Выберите другую кнопку."), False
+            raise Invalid(msg("ui.pick_another_digit_no_duplicate"))
+        return msg("ui.unavailable_pick_another_button"), False
     if action.startswith("~"):
         hint, alert = drafts.edit(game, state, seat, action)
         if hint.startswith("text:"):
@@ -373,7 +373,7 @@ async def move(conn, m, user, rev, action, *, pending=None):
         if not stamp or stamp[0] != seat or now - stamp[1] > 10:
             state["_confirm"] = [seat, now]
             await conn.execute("UPDATE matches SET state=$2 WHERE id=$1", m["id"], state)
-            return t("Сдаться? Нажмите ещё раз в течение 10 секунд."), True
+            return msg("ui.resign_tap_again_within_10"), True
         state.pop("_confirm", None)
         state["result"] = 4 if game.cooperative else 1 - seat
         state["_retired"] = seat
@@ -385,16 +385,16 @@ async def move(conn, m, user, rev, action, *, pending=None):
             a for row in game.view(state).rows for _, a in row if a not in ("input", "-")
         }:
             if game.key == "cipher" and len(action) == 1 and action in "123456":
-                raise Invalid(t("Эта цифра уже выбрана или вариант уже проверен. Нажмите другую."))
-            raise Invalid(t("Этой кнопки сейчас нет на поле."))
+                raise Invalid(msg("ui.digit_already_selected_or_guess"))
+            raise Invalid(msg("ui.that_button_is_no_longer"))
         state.pop("_confirm", None)
         if state.get("_typing") and not action.startswith("text:"):
-            raise Invalid(t("Закройте набор слова, чтобы выбрать букву."))
+            raise Invalid(msg("ui.close_word_entry_to_choose"))
         if action.startswith("text:"):
             drafts.validate_word(game, state, action[5:])
         marking = game.key == "mines" and (action in ("flag", "private") or state.get("flag_mode"))
         if game.key == "mines" and action == "private" and (0 in m["users"] or not m["inline_id"]):
-            raise Invalid(t("Личные флажки доступны в партии с другом."))
+            raise Invalid(msg("ui.private_flags_require_a_game"))
         try:
             game.play(state, seat, action)
         except Invalid as exc:
@@ -402,15 +402,15 @@ async def move(conn, m, user, rev, action, *, pending=None):
         if marking:
             await db.persist(conn, m)
             if action == "private":
-                return t("🔒 Включены личные флажки"), False
+                return msg("ui.private_flags_enabled"), False
             if action == "flag":
-                return t("🚩 Выбери клетку для отметки"), False
+                return msg("ui.pick_a_cell_to_mark"), False
             if action == "cancel":
-                return t("Можно открывать клетки"), False
+                return msg("ui.you_can_open_cells_now"), False
             if mines.is_private(state):
-                return t("🔒 Прогноз записан"), False
+                return msg("ui.prediction_saved"), False
             placed = int(action[1:]) in state["flags"]
-            return (t("🚩 Флажок поставлен") if placed else t("Флажок снят")), False
+            return (msg("ui.flag_placed") if placed else msg("ui.flag_removed")), False
         if game.key == "cipher":
             if action == "undo" or not state["draft"]:
                 state.pop("_entry_version", None)
@@ -423,13 +423,13 @@ async def move(conn, m, user, rev, action, *, pending=None):
             await asyncio.to_thread(train, game, state)
     await db.persist(conn, m, "result" in state and not state.get("_practice"), pending=pending)
     if "result" not in state and state.get("pending", [None, None])[seat] is not None:
-        return t("Выбор принят. Выбирает {}.", pair.label(1 - seat)), False
+        return msg("ui.choice_saved_waiting_for_2", pair.label(1 - seat)), False
     if game.key == "cipher" and action != "!give":
         if state["draft"] or action == "undo":
             return f"{pair.icons[seat]}  {' '.join(state['draft'].ljust(3, '□'))}", False
         guess, exact, other = state["observations"][seat][-1]
         return (
-            f"{guess}  ·  {tr(describe_attempt(exact, other), f'Exact {exact} · misplaced {other}', f'位置正确 {exact} · 位置错误 {other}')}",
+            f"{guess}  ·  {msg('play.attempt', explanation=describe_attempt(exact, other), exact=exact, other=other)}",
             False,
         )
     if (m["inline_id"] or m.get("direct")) and action != "!give":
@@ -442,22 +442,22 @@ async def move(conn, m, user, rev, action, *, pending=None):
             # cards, so never report the next hand as the result of this tap.
             hand = loc.translate(game.key, game.secret(state, seat, "?hand")).splitlines()[0]
             if state["turn"] == seat:
-                return hand + " · " + t("{} Продолжай ход", pair.icons[seat]), False
-            return hand + " · " + t("Ход принят · теперь {}", pair.label(state["turn"])), False
+                return hand + " · " + msg("ui.keep_going", pair.icons[seat]), False
+            return hand + " · " + msg("ui.move_saved_next_up", pair.label(state["turn"])), False
         if "turn" in state:
             if state["turn"] == seat:
-                return t("{} Продолжай ход", pair.icons[seat]), False
-            return t("Ход принят · теперь {}", pair.label(state["turn"])), False
-        return t("Выбор принят · новый раунд"), False
+                return msg("ui.keep_going", pair.icons[seat]), False
+            return msg("ui.move_saved_next_up", pair.label(state["turn"])), False
+        return msg("ui.choice_saved_new_round"), False
     return "", False
 
 
 async def invite(conn, inline_id, data, user, room=None):
     if not inline_id:
-        raise Invalid(t("Приглашение нужно отправить другу через подсказки Telegram."))
+        raise Invalid(msg("ui.send_an_invitation_via_telegrams"))
     _, code, key = data.split(":")
     if key not in GAMES and key not in ("series", "party"):
-        raise Invalid(t("Игра недоступна."))
+        raise Invalid(msg("ui.game_unavailable"))
     offer = await conn.fetchrow(
         """SELECT * FROM offers WHERE code=$1 AND $2=ANY(games)
                    AND created>now()-interval '72 hours'""",
@@ -465,18 +465,18 @@ async def invite(conn, inline_id, data, user, room=None):
         key,
     )
     if not offer:
-        raise Invalid(t("Срок приглашения истёк. Создайте новое."))
+        raise Invalid(msg("ui.invitation_expired_send_a_new"))
     owner = offer["owner"]
     if await conn.fetchval("SELECT blocked FROM bot_users WHERE uid=$1", owner) and not audience.admin(
         owner
     ):
-        raise Invalid(t("Это приглашение недействительно."))
+        raise Invalid(msg("ui.this_invitation_is_invalid"))
     training = "@trainer" in offer["games"]
     practice = "@practice" in offer["games"]
     if training and (user.id != owner or key not in TRAIN):
-        raise Invalid(t("Это личная тренировка автора."))
+        raise Invalid(msg("ui.only_the_host_can_play"))
     if room is None and user.id != owner:
-        raise Invalid(t("Неверное приглашение."))
+        raise Invalid(msg("ui.invalid_invitation"))
     if room is not None and offer["opponent"] and user.id != offer["opponent"]:
         raise rooms.closed()
     if key in ("series", "party"):
@@ -495,19 +495,19 @@ async def invite(conn, inline_id, data, user, room=None):
     )
     m = await db.game_by_id(conn, mid, True)
     if not m or m["inline_id"] != inline_id or m["game"] != key or owner not in m["users"]:
-        raise Invalid(t("Это приглашение недействительно."))
+        raise Invalid(msg("ui.this_invitation_is_invalid"))
     if len(m["users"]) == 1 and m["state"].get("offer") != code:
-        raise Invalid(t("Код приглашения изменился."))
+        raise Invalid(msg("ui.invitation_code_changed"))
     if room is None:
         if len(m["users"]) == 1:
             await db.notify(conn, m)
         return "", False
     if len(m["users"]) != 1:
-        raise Invalid(t("У этого стола уже есть два игрока."))
+        raise Invalid(msg("ui.both_seats_are_taken"))
     if user.id == owner and not training:
-        return t("Друг должен нажать «В игру» со своего аккаунта."), True
+        return msg("ui.your_friend_needs_to_tap"), True
     m["users"].append(0 if training else user.id)
-    m["names"].append(t("Бот") if training else player_name(user))
+    m["names"].append(msg("ui.bot") if training else player_name(user))
     m["room"] = room
     m["state"] = new_round(GAMES[key], owner, practice, training=training)
     m["state"]["_animals"] = await players.assign(conn, m["users"])
@@ -521,7 +521,7 @@ async def callback(conn, c):
     if data == "-":
         return "", False
     if data.startswith("ex:") and data[3:] in EXAMPLES:
-        return t("💡 Пример хода\n\n") + loc.example(data[3:]), True
+        return msg("ui.example_move") + loc.example(data[3:]), True
     if data.startswith("r:") and data[2:] in GAMES:
         return players.public_rules(loc.rules(GAMES[data[2:]])), True
     if data.startswith("j:") and re.fullmatch(rf"j:{HANDLE}:[a-z0-9]{{1,12}}", data):
@@ -537,7 +537,7 @@ async def callback(conn, c):
         return await reminders.handle(conn, c)
     if private and data == "news:stop":
         await conn.execute("UPDATE profiles SET news=false WHERE uid=$1", u.id)
-        return tr("Новости отключены", "Unsubscribed", "已退订"), True
+        return msg("play.unsubscribed"), True
     if data.startswith("a:"):
         return await admin.handle(conn, c, data[2:])
     if private and (rule := re.fullmatch(rf"hr:({HANDLE})", data)):
@@ -548,10 +548,10 @@ async def callback(conn, c):
             c.message.message_id,
             "hand." + mid,
         ):
-            raise Invalid(t("Открой карточку через «Мои партии»."))
+            raise Invalid(msg("ui.open_the_card_from_my"))
         room = await db.game_by_id(conn, mid)
         if not personal.member(room, u.id):
-            raise Invalid(t("Партия недоступна."))
+            raise Invalid(msg("ui.game_unavailable_2"))
         return match_rules(room), True
     if private and data.startswith("p:"):
         page = data[2:]
@@ -561,17 +561,19 @@ async def callback(conn, c):
             r"(?:home|settings|lang\.(?:ru|en|zh|auto)|news\.(?:on|off)|random|animal(?:\.[a-z]+)?|stats(?:\.[a-z0-9.]{1,40})?|help|fav|(?:fav|train)\.[a-z0-9]+|cat\.[a-z]+\.[0-9]{1,3}|game\.[a-z0-9]+(?:/(?:daily|suggestions|fav|cat\.[a-z]+\.[0-9]{1,3}))?)",
             page,
         ):
-            raise Invalid(t("Откройте каталог через /games."))
+            raise Invalid(msg("ui.open_games_with_games"))
         await navigate(conn, u, page, c.message.message_id)
         if page in ("cards.on", "cards.off"):
-            return (t("Карточки включены") if page == "cards.on" else t("Автоотправка выключена")), False
+            return (
+                msg("ui.automatic_cards_on_2") if page == "cards.on" else msg("ui.automatic_cards_off")
+            ), False
         if page.startswith("animal."):
             key = page.removeprefix("animal.")
             return players.animal_label(key), False
         return "", False
     match = GAME_BUTTON.fullmatch(data)
     if not match or match[3].startswith("text:"):
-        raise Invalid(t("Кнопка устарела."))
+        raise Invalid(msg("ui.button_expired"))
     m = await db.game_by_id(conn, match[1], True)
     return await game_button(conn, c, match, m, private=private)
 
@@ -579,10 +581,10 @@ async def callback(conn, c):
 async def game_button(conn, c, match, m, *, private=False, pending=None):
     u = c.from_user
     if not m:
-        raise Invalid(t("Партия истекла. Начните новую."))
+        raise Invalid(msg("ui.game_expired_start_another"))
     if m["inline_id"]:
         if m["inline_id"] != c.inline_message_id or m["room"] != c.chat_instance:
-            raise Invalid(t("Используйте исходную карточку."))
+            raise Invalid(msg("ui.use_the_original_game_card"))
     elif m.get("direct"):
         if not private or u.id not in m["members"]:
             raise rooms.closed()
@@ -594,7 +596,7 @@ async def game_button(conn, c, match, m, *, private=False, pending=None):
         c.message.message_id,
         "play." + m["id"],
     ):
-        raise Invalid(t("Тренировка уже закрыта."))
+        raise Invalid(msg("ui.practice_closed"))
     try:
         return await move(conn, m, u, int(match[2]), match[3], pending=pending)
     except Invalid as exc:
@@ -615,16 +617,16 @@ async def text_result(conn, u, match, commit=False):
     rev = int(match[2])
     m = await db.game_by_id(conn, mid, commit)
     if not m or not m["inline_id"] or u.id not in m["users"] or len(m["users"]) != 2:
-        raise Invalid(t("Откройте свою партию."))
+        raise Invalid(msg("ui.open_your_own_game"))
     seat = m["users"].index(u.id)
     if rev != m["version"] and not simultaneous_ok(m, seat, rev):
-        raise Invalid(t("Нажмите кнопку ввода на обновлённом поле."))
+        raise Invalid(msg("ui.tap_the_input_button_on"))
     g = GAMES[m["game"]]
     if "result" in m["state"] or not drafts.enabled(g.view(m["state"])):
-        raise Invalid(t("Сейчас ввод недоступен."))
+        raise Invalid(msg("ui.you_cannot_type_right_now"))
     word = (match[3] or "").strip().lower()
     if not re.fullmatch("[а-яё]{1,22}", word):
-        raise Invalid(t("Допишите одно слово после пробела."))
+        raise Invalid(msg("ui.type_one_russian_word_after"))
     drafts.validate_word(g, m["state"], word)
     if commit:
         await move(conn, m, u, rev, "text:" + word)
@@ -635,10 +637,10 @@ async def text_result(conn, u, match, commit=False):
         raise Invalid(loc.translate(g.key, str(exc))) from exc
     return InlineQueryResultArticle(
         id=f"t:{mid}:{rev}",
-        title=t("Выбрать «{}»", word.upper()),
-        description=t("Отправить ход и обновить общее поле"),
+        title=msg("ui.pick", word.upper()),
+        description=msg("ui.send_move_and_update_the"),
         input_message_content=InputTextMessageContent(
-            message_text=t("{} {} · ход {}", g.icon, loc.title(g), players.Players.of(m).icons[seat])
+            message_text=msg("ui.move_by", g.icon, loc.title(g), players.Players.of(m).icons[seat])
         ),
     )
 
@@ -652,11 +654,7 @@ async def chosen(conn, c):
             await text_result(conn, c.from_user, m, True)
 
 
-SPECIAL = {
-    "series": ("серия", "серии", "series", "三胜", "先赢三局"),
-    "party": ("турнир", "вечеринка", "party", "tournament", "锦标赛"),
-    "daily": ("сегодня", "игра дня", "daily", "game of the day", "今日游戏"),
-}
+SPECIAL = _SEARCH["special"]
 
 
 def special(phrase):
@@ -671,17 +669,17 @@ async def inline(pool, q, thumbs):
 
     phrase = q.query.strip()
     u = q.from_user
-    if phrase.lower().startswith(("ход ", "move ")):
+    if phrase.lower().startswith(_MOVE_PREFIXES):
         match = ANSWER.fullmatch(phrase)
         if not match:
-            return [note(t("Введите слово после кода партии"))]
+            return [note(msg("ui.type_a_word_after_the"))]
         try:
             async with pool.acquire() as conn:
                 return [await text_result(conn, u, match)]
         except Invalid as e:
-            return [note(str(e), t("Вернитесь к полю или исправьте слово"))]
+            return [note(str(e), msg("ui.return_to_the_board_or"))]
     phrase = " ".join(re.sub(r"[\u200b-\u200f\ufeff`]", "", phrase).lower().split())
-    if phrase in ("игры", "все игры", "все", "каталог", "games", "all", "全部", "全部游戏", "游戏"):
+    if phrase in _SEARCH["all"]:
         phrase = ""
     opponent = None
     if targeted := re.fullmatch(rf"vs ({rooms.TOKEN})(?:\s+(.+))?", phrase):
@@ -697,21 +695,20 @@ async def inline(pool, q, thumbs):
     daily = discovery.daily(datetime.now(UTC).date()) if catalog or mode == "daily" else None
     if mode == "daily":
         phrase = daily.key
-    practice = phrase.split(maxsplit=1)[:1] in (["проба"], ["practice"])
-    if practice:
-        phrase = phrase.partition(" ")[2].strip()
-    training = not practice and phrase.split(maxsplit=1)[:1] in (["бот"], ["bot"])
+    prefix, _, query = phrase.partition(" ")
+    practice = prefix in _SEARCH["practice"]
+    training = prefix in _SEARCH["training"]
+    if practice or training:
+        phrase = query.strip()
     if opponent and (training or practice):
         return [note(str(rooms.closed()))]
-    if training:
-        phrase = phrase[3:].strip()
     modes = ["series", "party"] if catalog else [mode] if mode in ("series", "party") else []
     games = [] if mode in modes else [g for g in search(phrase) if not training or g.key in TRAIN]
     if daily:
         games = [daily] + [g for g in games if g.key != daily.key]
     games = games[: 50 - len(modes)]
     if not games and not modes:
-        return [note(t("Нет такой игры"), t("Введите название или оставьте только пробел"))]
+        return [note(msg("ui.game_not_found"), msg("ui.type_a_game_name_or"))]
     code = db.code()
     name = player_name(u)
     await pool.execute(
@@ -727,7 +724,7 @@ async def inline(pool, q, thumbs):
     )
     results = ui.offers(games, name, code, thumbs, training, practice)
     if daily:
-        label = tr("Игра дня", "Game of the day", "今日游戏")
+        label = msg("play.game_of_the_day")
         results[0] = results[0].model_copy(update={"title": f"📅 {label} · {results[0].title}"})
     results[1:1] = [rooms.inline_offer(k, name, code, thumbs.get(k)) for k in modes]
     return results

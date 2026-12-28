@@ -1,5 +1,6 @@
 """Shared markers by default. Optional private predictions never affect public cells."""
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .field import RNG, SEAT, active, address, choose, grid, nearby, private, require_seat, winner
@@ -9,14 +10,7 @@ COUNT = 6
 ALL = set(range(SIZE * SIZE))
 NEIGHBORS = [nearby(i, SIZE) for i in range(SIZE * SIZE)]
 BLANK = "\u2800"  # Telegram needs a nonempty label even on revealed zeroes.
-PRIVATE_RULES = (
-    "🔎 Нажимай «·». Первый ход безопасен. За чистый ход +1, даже если открылось много клеток. "
-    "Мина даёт −2. Число учитывает соседние мины, включая диагонали и взрывы.\n"
-    "🔒 После первого открытия можно ставить один личный флажок за ход. "
-    "Нажми «Прогноз» и точку. У каждого до 6 прогнозов без замены. Оба могут открыть любую точку.\n"
-    "🏆 Когда открыты все мины или все чистые клетки, за верный прогноз +1, за ошибку −1. "
-    "Побеждает лидер по очкам."
-)
+PRIVATE_RULES = source("tactics.private_rules")
 
 
 def new() -> State:
@@ -25,7 +19,7 @@ def new() -> State:
         "open": [],
         "mines": [],
         "scores": [0, 0],
-        "log": "Первый ход безопасен.",
+        "log": source("tactics.mines.the_first_move_is_safe"),
         "flags": [],
         "flag_mode": False,
     }
@@ -67,10 +61,10 @@ def _can_predict(s: State) -> bool:
 
 def _predict(s: State, player: int, pos: int) -> None:
     if not _can_predict(s):
-        raise Invalid("Можно сделать один прогноз за ход, до шести за партию.")
+        raise Invalid(source("tactics.mines.one_prediction_per_turn_up"))
     guesses = s["private_flags"][player]
     if pos in guesses:
-        raise Invalid("У тебя уже есть прогноз на эту клетку. Выбери другую или нажми «Отмена».")
+        raise Invalid(source("tactics.mines.you_already_marked_that_square"))
     guesses.append(pos)
     s.update(flag_mode=False, flag_used=True)
 
@@ -82,7 +76,7 @@ def _finish(s: State, mines: set[int]) -> None:
         s["flag_bonus"] = bonus
         for seat, score in enumerate(bonus):
             s["scores"][seat] += score
-        s["log"] += f"\n🔒 За прогнозы · ① {bonus[0]:+d}   ② {bonus[1]:+d}."
+        s["log"] += compose("tactics_mines.finish_line").format(value1=bonus[0], value2=bonus[1])
     s["result"] = winner(s["scores"])
 
 
@@ -93,12 +87,12 @@ def play(s: State, player: int, action: str) -> None:
     marking = s.get("flag_mode", False)
     if action == "private":
         if not _can_switch(s):
-            raise Invalid("Личные флажки доступны только до первого хода в партии с другом.")
+            raise Invalid(source("tactics.mines.choose_private_flags_before_the"))
         s["private_flags"] = [[], []]
         return
     if action == "flag" and not marking:
         if is_private(s) and not _can_predict(s):
-            raise Invalid("Сейчас нельзя сделать прогноз. Открой точку.")
+            raise Invalid(source("tactics.mines.you_cant_predict_now_open"))
         s["flag_mode"] = True
         return
     if action == "cancel" and marking:
@@ -114,11 +108,11 @@ def play(s: State, player: int, action: str) -> None:
         elif len(flags) < flag_limit(len(opened)):
             flags.append(pos)
         else:
-            raise Invalid("Сначала сними один из флажков.")
+            raise Invalid(source("tactics.mines.remove_a_flag_first"))
         s.update(flags=flags, flag_mode=False)
         return
     if pos in flags:
-        raise Invalid("Здесь флажок. Нажми «🚩 Флажок», затем эту клетку, чтобы снять его.")
+        raise Invalid(source("tactics.mines.flagged_tap_flag_then_this"))
     if not opened:
         s["mines"] = RNG.sample(sorted(ALL - {pos}), COUNT)
     mines = set(s["mines"])
@@ -128,9 +122,9 @@ def play(s: State, player: int, action: str) -> None:
     s.pop("flag_used", None)
     boom = pos in mines
     s["scores"][player] += -2 if boom else 1
-    result = "мина, −2" if boom else "чисто, +1 за ход"
+    result = source("tactics.mines.mine_2") if boom else source("tactics.mines.safe_1_for_the_move")
     if len(opened) - before > 1:
-        result = f"открыто клеток · {len(opened) - before}. За весь ход +1"
+        result = compose("tactics_mines.play_line").format(value1=len(opened) - before)
     s["log"] = f"{SEAT[player]} {address(pos, SIZE)} · {result}."
     if not (ALL - mines - opened) or not (mines - opened):
         _finish(s, mines)
@@ -140,36 +134,36 @@ def play(s: State, player: int, action: str) -> None:
             # the oldest one by insertion order, without testing what is under it.
             released = flags.pop(0)
             s["flags"] = flags
-            s["log"] += f" Снят старейший флажок в {address(released, SIZE)}, чтобы остался ход."
+            s["log"] += compose("tactics_mines.play_line_2").format(value1=address(released, SIZE))
         s["turn"] = 1 - player
 
 
 def _prediction_controls(s: State, rows: list) -> str:
     if s["flag_mode"]:
-        rows.append([("↩ Отмена", "cancel"), ("🔒 Мои флажки", "?flags")])
-        return (
-            "🔒 Нажми точку с предполагаемой миной. Прогноз виден только тебе. "
-            "После выбора его нельзя изменить.\n↩ «Отмена» вернёт к открытию клеток."
+        rows.append(
+            [
+                (compose("tactics_mines.prediction_controls"), "cancel"),
+                (compose("tactics_mines.prediction_controls_2"), "?flags"),
+            ]
         )
-    options = [("🔒 Мои флажки", "?flags")]
+        return compose("tactics_mines.prediction_controls_3")
+    options = [(compose("tactics_mines.prediction_controls_2"), "?flags")]
     if _can_predict(s):
-        options.insert(0, ("🚩 Прогноз", "flag"))
+        options.insert(0, (compose("tactics_mines.prediction_controls_4"), "flag"))
     rows.append(options)
     if not s["open"]:
-        task = (
-            "Открой точку. За чистый ход +1 даже за целую область, за мину −2. Прогнозы со второго хода."
-        )
+        task = source("tactics.mines.open_a_dot_score_1")
     else:
-        task = "Открой точку. Нажми число, чтобы проверить свои догадки."
+        task = source("tactics.mines.open_a_dot_tap_a")
         if _can_predict(s):
-            task += " До открытия можно сделать один прогноз."
-    return f"{s['log']}\n🔎 {task}\n🔒 В финале за верный флажок +1, за ошибку −1."
+            task += compose("tactics_mines.prediction_controls_5")
+    return compose("tactics_mines.prediction_controls_line").format(value1=s["log"], task=task)
 
 
 def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?flags")
     if "result" in s or not is_private(s):
-        raise Invalid("Личные флажки в этой партии недоступны.")
+        raise Invalid(source("tactics.mines.private_flags_arent_available_in"))
     forecasts = s["private_flags"][player]
     # Only show results on tiles already opened by either player.
     marks = []
@@ -178,11 +172,8 @@ def secret(s: State, player: int, action: str) -> str:
         if pos in s["open"]:
             cell += "✓" if pos in s["mines"] else "×"
         marks.append(cell)
-    spots = "  ".join(marks) if marks else "Прогнозов пока нет."
-    return (
-        f"🔒 Твои флажки · {len(forecasts)}/{COUNT}\n{spots}\n"
-        "✓ мина, × чисто. Без знака клетка ещё закрыта. В финале +1 за мину, −1 за ошибку."
-    )
+    spots = "  ".join(marks) if marks else source("tactics.mines.no_predictions_yet")
+    return compose("tactics_mines.secret_line").format(value1=len(forecasts), COUNT=COUNT, spots=spots)
 
 
 def view(s: State) -> View:
@@ -203,14 +194,16 @@ def view(s: State) -> View:
     rows = []
     status = s["log"].replace(" — ", " · ")
     lines = [
-        f"Очки   ① {s['scores'][0]}   ② {s['scores'][1]}",
-        f"Взорвалось мин   {len(opened & mines)}/{COUNT}"
+        compose("tactics_mines.view_line").format(value1=s["scores"][0], value2=s["scores"][1]),
+        compose("tactics_mines.view_line_2").format(value1=len(opened & mines), COUNT=COUNT)
         if done
-        else f"Скрыто мин   {COUNT - len(opened & mines)}",
-        f"Открыто безопасных   {len(opened - mines)}/{len(ALL) - COUNT}",
+        else compose("tactics_mines.view_line_3").format(value1=COUNT - len(opened & mines)),
+        compose("tactics_mines.view_line_4").format(value1=len(opened - mines), value2=len(ALL) - COUNT),
     ]
     if done:
-        status += f"\nИтог · ① {s['scores'][0]}   ② {s['scores'][1]}"
+        status += compose("tactics_mines.view_line_5").format(
+            value1=s["scores"][0], value2=s["scores"][1]
+        )
     else:
         available = ALL - opened - flags
         if marking and not is_private(s):
@@ -219,54 +212,46 @@ def view(s: State) -> View:
         rows = [buttons[i : i + SIZE] for i in range(0, len(buttons), SIZE)]
         if is_private(s):
             status = _prediction_controls(s, rows)
-            lines.insert(0, "🚩 Выбор прогноза" if marking else "🔒 Личные флажки")
+            lines.insert(0, compose("tactics_mines.view") if marking else compose("tactics_mines.view_2"))
         elif marking:
-            rows.append([("↩ Отмена", "cancel")])
-            lines.insert(0, "🚩 Режим отметок")
-            status = (
-                "🚩 Лимит отметок. Нажми флажок, чтобы снять его."
-                if full
-                else "🚩 Нажми на точку, чтобы поставить флажок. Нажми на флажок, чтобы снять."
-            )
-            status += "\n↩ «Отмена» вернёт к игре. Ход сохранится."
+            rows.append([(compose("tactics_mines.prediction_controls"), "cancel")])
+            lines.insert(0, compose("tactics_mines.view_3"))
+            status = compose("tactics_mines.view_4") if full else compose("tactics_mines.view_5")
+            status += compose("tactics_mines.view_6")
         else:
-            rows.append([("🚩 Флажок", "flag")])
+            rows.append([(compose("tactics_mines.view_7"), "flag")])
             if _can_switch(s):
-                rows[-1].append(("🔒 Личные флажки", "private"))
-            lines.append(f"🚩 Флажки   {len(flags)}/{limit}")
+                rows[-1].append((compose("tactics_mines.view_2"), "private"))
+            lines.append(compose("tactics_mines.view_line_6").format(value1=len(flags), limit=limit))
             if opened:
-                status += "\n🔎 Открывай точки. Пустые клетки уже открыты. Нажми число для подсказки."
+                status += compose("tactics_mines.view_8")
             else:
-                status += "\n🔎 Открой точку «·». За чистый ход +1 даже за целую область. За мину −2."
-            status += (
-                "\n🚩 Чтобы снять отметку, нажми «Флажок», затем 🚩."
-                if full
-                else "\n🚩 Отметь возможную мину без потери хода."
-            )
+                status += compose("tactics_mines.view_9")
+            status += compose("tactics_mines.view_10") if full else compose("tactics_mines.view_11")
             if _can_switch(s):
-                status += "\n🔒 До первого хода можно включить личные флажки. В финале +1 за мину, −1 за ошибку."
+                status += compose("tactics_mines.view_12")
     return View(status, rows, grid(cells, SIZE), lines, coords="ru")
 
 
 def explain(s: State, pos: int, player: int | None = None) -> str:
     """Base deductions on public cells. An authenticated seat can test their own hypotheses."""
     if pos not in ALL or "result" in s:
-        raise Invalid("Поле обновилось. Выбери клетку ещё раз.")
+        raise Invalid(source("tactics.mines.the_board_changed_choose_a"))
     if player is not None:
         require_seat(player)
     visible = [cell for row in view(s).grid for cell in row]
     name = address(pos, SIZE)
     cell = visible[pos]
     if cell == "🚩":
-        return f"🚩 {name} · Возможная мина.\n\nВ свой ход нажми «Флажок», затем эту клетку, чтобы снять отметку."
+        return compose("tactics_mines.explain_line").format(name=name)
     if cell == "·":
         if s.get("flag_mode") and not is_private(s) and len(s["flags"]) >= flag_limit(len(s["open"])):
-            return "🚩 Все флажки заняты. Сними один, нажав на него."
-        return f"{name} · Клетка ещё закрыта."
+            return compose("tactics_mines.explain")
+        return compose("tactics_mines.explain_line_2").format(name=name)
     if cell == "💥":
-        return f"💥 {name} · Мина уже взорвалась. Соседние числа всё ещё учитывают её."
+        return compose("tactics_mines.explain_line_3").format(name=name)
     if not cell:
-        return f"{name} · Клетка уже открыта. Вокруг неё нет мин, даже по диагонали."
+        return compose("tactics_mines.explain_line_4").format(name=name)
     neighbors = sorted(NEIGHBORS[pos])
     covered = [i for i in neighbors if visible[i] in ("·", "🚩")]
     hidden = [address(i, SIZE) for i in covered]
@@ -275,43 +260,46 @@ def explain(s: State, pos: int, player: int | None = None) -> str:
         marks = s["private_flags"][player]
     marked = [address(i, SIZE) for i in covered if i in marks]
     exploded = sum(visible[i] == "💥" for i in neighbors)
-    lines = [f"{name} · Мин вокруг {cell}, включая диагонали."]
+    lines = [compose("tactics_mines.explain_line_5").format(name=name, cell=cell)]
     if exploded:
-        lines.append(f"💥 Уже взорвалось {exploded}.")
+        lines.append(compose("tactics_mines.explain_line_6").format(exploded=exploded))
     if hidden:
-        lines.append("Закрыто · " + ", ".join(hidden))
+        lines.append(source("tactics.mines.covered") + ", ".join(hidden))
         left = int(cell) - exploded
         if marked and (player is not None or 0 < left < len(hidden)):
             lines.append("🚩 " + ", ".join(marked))
         if not left:
-            lines.append("Их можно открыть без риска.")
+            lines.append(source("tactics.mines.these_are_safe"))
         elif left == len(hidden):
-            lines.append("В каждой из этих клеток мина." if left > 1 else "В этой клетке мина.")
+            lines.append(
+                source("tactics.mines.all_of_them_are_mines")
+                if left > 1
+                else source("tactics.mines.this_square_is_mined")
+            )
         elif len(marked) > left:
-            lines.append(f"Среди них мин · {left}. Есть лишние флажки.")
+            lines.append(compose("tactics_mines.explain_line_7").format(left=left))
         elif marked:
             remaining = left - len(marked)
-            effect = f"на остальных мин · {remaining}" if remaining else "остальные безопасны"
-            lines.append(f"Среди них мин · {left}. Если 🚩 верны, {effect}.")
+            effect = (
+                compose("tactics_mines.explain_line_8").format(remaining=remaining)
+                if remaining
+                else compose("tactics_mines.explain_2")
+            )
+            lines.append(compose("tactics_mines.explain_line_9").format(left=left, effect=effect))
         else:
-            lines.append(f"Среди них мин · {left}")
+            lines.append(compose("tactics_mines.explain_line_10").format(left=left))
     else:
-        lines.append("Все соседние клетки открыты.")
+        lines.append(source("tactics.mines.all_adjacent_squares_are_open"))
     return "\n\n".join(lines)
 
 
 GAME = Game(
     "mines",
-    "Сапёр на двоих",
+    source("games.tactics.mines.title"),
     "💣",
     "board",
-    "Открывай клетки за очки. Число покажет, сколько мин рядом.",
-    "🔎 Нажимай «·». Первый ход безопасен. За чистый ход +1 даже за целую область, за мину −2.\n"
-    "💣 Цифра учитывает мины вокруг, включая диагонали и взорванные. Пусто, если рядом нет мин.\n"
-    "🚩 Нажми «Флажок», затем «·» или 🚩, чтобы поставить или снять общую отметку без потери хода. "
-    "До 6 флажков. Одна точка нужна для хода. "
-    "Если точек нет, снимается старейший флаг.\n"
-    "🏆 Когда открыты все 6 мин или все чистые клетки, побеждает лидер по очкам.",
+    source("games.tactics.mines.summary"),
+    source("games.tactics.mines.rules"),
     new,
     view,
     play,

@@ -3,6 +3,7 @@
 from typing import NamedTuple
 
 from app.games.duels.common import scores
+from app.locales.resources import compose, read, source
 from app.model import Game, Invalid, State, View
 
 from .field import RNG, SEAT, active, private, winner
@@ -15,128 +16,8 @@ class Card(NamedTuple):
     why: str
 
 
-CARDS = [
-    Card(
-        "Вася на финише обогнал бегуна, который шёл вторым. Других обгонов не было.",
-        "Вася финишировал вторым.",
-        "Вася выиграл забег.",
-        "Вася занял место второго. Лидер остался впереди.",
-    ),
-    Card(
-        "От первого до четвёртого удара часов прошло 9 секунд. Промежутки между ударами равны.",
-        "На 7 ударов уйдёт 18 секунд.",
-        "На 7 ударов уйдёт 21 секунда.",
-        "Между первыми 4 ударами 3 паузы по 3 секунды. Для 7 ударов нужны 6 пауз.",
-    ),
-    Card(
-        "В мешке 5 белых, 6 синих и 7 красных шаров. Достаём вслепую без возврата.",
-        "В любых 4 шарах есть два одного цвета.",
-        "В любых 3 шарах есть два одного цвета.",
-        "Первые три могут быть разных цветов. Четвёртый неизбежно повторит цвет.",
-    ),
-    Card(
-        "В очереди без пропусков Ира седьмая от начала и пятая с конца.",
-        "В очереди 11 человек.",
-        "В очереди 12 человек.",
-        "Перед Ирой шесть человек, за ней четыре. Саму Иру считаем один раз.",
-    ),
-    Card(
-        "Товар подешевел на 20%. Затем новую цену подняли на 20%.",
-        "Товар дешевле, чем в самом начале.",
-        "Цена вернулась к исходной.",
-        "Если было 100, после скидки стало 80. Прибавка 20% от 80 даёт 96.",
-    ),
-    Card(
-        "Из шести спичек сделали треугольник со сторонами по две спички. Спички не ломали.",
-        "У треугольника три угла.",
-        "У треугольника шесть углов.",
-        "Стыки на прямых сторонах не создают новых углов треугольника.",
-    ),
-    Card(
-        "Два разных целых числа больше нуля в сумме дают 10. Одно из них больше 6.",
-        "Их произведение не больше 21.",
-        "Их произведение обязательно чётное.",
-        "Подходят только пары 1 и 9, 2 и 8, 3 и 7. Произведения равны 9, 16 и 21.",
-    ),
-    Card(
-        "Если горит маяк, порт открыт. Порт открыт.",
-        "Маяк может быть выключен.",
-        "Маяк точно горит.",
-        "Правило гарантирует открытый порт при свете маяка. Обратного условия нет.",
-    ),
-    Card(
-        "Сегодня четверг. Тайник откроют ровно через 100 суток.",
-        "Это будет суббота.",
-        "Это будет воскресенье.",
-        "В ста сутках 14 полных недель и ещё два дня.",
-    ),
-    Card(
-        "Саша старше Коли, а Коля моложе Лены. Возраст у всех разный.",
-        "Лена может быть старше Саши.",
-        "Саша точно старше Лены.",
-        "Коля младше обоих. Кто из двух остальных старше, неизвестно.",
-    ),
-    Card(
-        "Шесть игроков по одному разу сыграли друг с другом один на один.",
-        "Прошло 15 партий.",
-        "Прошло 30 партий.",
-        "У каждого пять соперников. В сумме 30 участий, по два на партию.",
-    ),
-    Card(
-        "Куб покрасили со всех сторон и разрезали на 27 одинаковых кубиков, по 3 вдоль каждого ребра.",
-        "Ровно 6 кубиков имеют одну окрашенную грань.",
-        "Ровно 8 кубиков имеют одну окрашенную грань.",
-        "Только центры шести граней окрашены с одной стороны. У восьми углов по три окрашенные стороны.",
-    ),
-    Card(
-        "На экране счётчик от 1 до 20 включительно. Каждое число появилось один раз.",
-        "Цифра 1 появилась 12 раз.",
-        "Цифра 1 появилась 11 раз.",
-        "Единица есть в разряде десятков десять раз и ещё два раза в единицах, у 1 и 11.",
-    ),
-    Card(
-        "Катер прошёл 12 км со скоростью 6 км/ч и сразу вернулся тем же путём со скоростью 3 км/ч.",
-        "Средняя скорость составила 4 км/ч.",
-        "Средняя скорость составила 4,5 км/ч.",
-        "Туда ушло 2 часа, обратно 4 часа. Все 24 километра пройдены за 6 часов.",
-    ),
-    Card(
-        "Три робота за три минуты собирают три фонаря. Все работают независимо с одинаковой скоростью.",
-        "Девять роботов за 9 минут соберут 27 фонарей.",
-        "Девять роботов за 9 минут соберут 9 фонарей.",
-        "Каждый робот собирает один фонарь за 3 минуты, значит за 9 минут соберёт три.",
-    ),
-    Card(
-        "В книге пронумерованы страницы с 1 по 30. Номера пишут без ведущих нулей.",
-        "На номера ушла 51 цифра.",
-        "На номера ушли 52 цифры.",
-        "Девять однозначных номеров и 21 двузначный дают 9 + 42 = 51.",
-    ),
-    Card(
-        "На полке по одной красной, синей и зелёной книге. Красная левее синей, зелёная не крайняя.",
-        "Красная книга слева от зелёной.",
-        "Синяя книга слева от зелёной.",
-        "Зелёная в центре. Значит, слева направо стоят красная, зелёная и синяя книги.",
-    ),
-    Card(
-        "Сумма трёх последовательных целых чисел равна 72.",
-        "Меньшее число равно 23.",
-        "Большее число равно 26.",
-        "В центре среднее арифметическое 24. Остальные числа 23 и 25.",
-    ),
-    Card(
-        "На острове все всегда лгут или всегда говорят правду. Ася сказала про себя и Борю «Мы оба лжём».",
-        "Боря всегда говорит правду.",
-        "Боря всегда лжёт.",
-        "Правдивая Ася не могла так сказать. Значит, она лжёт, но лжецом из двоих может быть только она.",
-    ),
-    Card(
-        "Велосипед и шлем стоят вместе 110 монет. Велосипед дороже шлема на 90 монет.",
-        "Шлем стоит 10 монет.",
-        "Шлем стоит 20 монет.",
-        "После вычитания разницы остаётся цена двух шлемов, то есть 20 монет.",
-    ),
-]
+_FACTS = read("ru", "facts")
+CARDS = [Card(*(_FACTS[key] for key in card)) for card in read("shared", "decks")["fake"]]
 ROUNDS = 8
 
 
@@ -161,20 +42,22 @@ def _card(s: State) -> Card:
 def _buttons(s: State):
     actor = s["turn"]
     if s["claim"] is None:
-        row = [("Правда", "fact")]
+        row = [(source("tactics.fake.fact"), "fact")]
         if s["lies"][actor]:
-            row.append(("Подделка", "fake"))
-        return [row, [("🔐 Мои заголовки", "?cards")]]
-    rows = [[("Верю", "yes"), ("Не верю", "no")]]
+            row.append((source("tactics.fake.fake"), "fake"))
+        return [row, [(compose("tactics_fake.buttons"), "?cards")]]
+    rows = [[(source("tactics.fake.true"), "yes"), (source("tactics.fake.false"), "no")]]
     if s["boost"][actor]:
-        rows.append([("Верю ×2", "yes2"), ("Не верю ×2", "no2")])
+        rows.append(
+            [(compose("tactics_fake.buttons_2"), "yes2"), (compose("tactics_fake.buttons_3"), "no2")]
+        )
     return rows
 
 
 def play(s: State, player: int, action: str) -> None:
     active(s, player)
     if action.startswith("?") or action not in {a for row in _buttons(s) for _, a in row}:
-        raise Invalid("Сделайте выбор на кнопках текущего раунда.")
+        raise Invalid(source("tactics.fake.use_a_button_from_the"))
     other = 1 - player
     if s["claim"] is None:
         s.update(claim=action, turn=other)
@@ -189,7 +72,7 @@ def play(s: State, player: int, action: str) -> None:
     win = player if action.startswith("no") == fake else other
     s["scores"][win] += points
     s["history"].append(SEAT[win])
-    verdict = "Подделка" if fake else "Правда"
+    verdict = source("tactics.fake.fake") if fake else source("tactics.fake.fact")
     s["last"] = f"{verdict} · {SEAT[win]} +{points}.\n💡 {_card(s).why}"
     s["round"] += 1
     # The previous judge now writes the next headline.
@@ -201,10 +84,10 @@ def play(s: State, player: int, action: str) -> None:
 def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?cards")
     if "result" in s or s["claim"] is not None or s["turn"] != player:
-        return "Заголовки видит только автор до публикации."
+        return source("tactics.fake.only_the_writer_can_see")
     card = _card(s)
-    lie = card.fake if s["lies"][player] else "Лимит исчерпан."
-    return f"Правда · {card.fact}\nПодделка · {lie}"
+    lie = card.fake if s["lies"][player] else source("tactics.fake.none_left")
+    return compose("tactics_fake.secret_line").format(value1=card.fact, lie=lie)
 
 
 def view(s: State) -> View:
@@ -213,25 +96,27 @@ def view(s: State) -> View:
     notes = []
     if s["last"] and s["claim"] is None:
         verdict = s["last"].replace(" — ", " · ")
-        notes.append(f"Итог раунда {s['round']} · {verdict}")
+        notes.append(compose("tactics_fake.view_line").format(value1=s["round"], verdict=verdict))
     if done:
-        phase = "Итоги"
+        phase = source("tactics.fake.results")
     else:
-        notes.append(f"Раунд {s['round'] + 1}\n{card.prompt}")
+        notes.append(
+            compose("tactics_fake.view_line_2").format(value1=s["round"] + 1, value2=card.prompt)
+        )
         if s["claim"] is None:
             task = (
-                "Выбери «Правда» или «Подделка». Если соперник ошибётся, очко твоё."
+                source("tactics.fake.choose_fact_or_fake_if")
                 if s["lies"][s["turn"]]
-                else "Обе подделки потрачены. Нажми «Правда», чтобы опубликовать вывод."
+                else source("tactics.fake.both_fakes_spent_tap_fact")
             )
-            notes.append(f"Нажми «🔐 Мои заголовки». Варианты видишь только ты.\n{task}")
-            phase = "Редакция"
+            notes.append(compose("tactics_fake.view_line_3").format(task=task))
+            phase = source("tactics.fake.write")
         else:
             headline = card.fact if s["claim"] == "fact" else card.fake
-            notes.append(f"«{headline}»\nВывод верный? Нажми «Верю» или «Не верю».")
+            notes.append(compose("tactics_fake.view_line_4").format(headline=headline))
             if s["boost"][s["turn"]]:
-                notes.append("Кнопка ×2 удвоит ставку для обоих. Ею можно воспользоваться один раз.")
-            phase = "Проверка"
+                notes.append(source("tactics.fake.use_2_once_to_double"))
+            phase = source("tactics.fake.check")
     log = s["history"] + [""] * (ROUNDS - s["round"])
     return View(
         "\n\n".join(notes),
@@ -240,23 +125,21 @@ def view(s: State) -> View:
         [
             f"{phase} · {s['round'] + (not done)}/{ROUNDS}",
             scores(s),
-            f"Подделки · ① {s['lies'][0]}  ② {s['lies'][1]}",
-            f"Ставки ×2 · ① {int(s['boost'][0])}  ② {int(s['boost'][1])}",
+            compose("tactics_fake.view_line_5").format(value1=s["lies"][0], value2=s["lies"][1]),
+            compose("tactics_fake.view_line_6").format(
+                value1=int(s["boost"][0]), value2=int(s["boost"][1])
+            ),
         ],
     )
 
 
 GAME = Game(
     "fake",
-    "Правда или подделка",
+    source("games.tactics.fake.title"),
     "📰",
     "duel",
-    "Убедишь соперника поверить ложному заголовку?",
-    "За 8 раундов каждый 4 раза пишет заголовок и 4 раза проверяет чужой. Автор открывает "
-    "«Мои заголовки» и публикует правду или подделку. У каждого по 2 подделки. "
-    "Проверяющий решает, верить ли выводу. За верный ответ он получает очко, за ошибку очко "
-    "достаётся автору. Раз за игру каждый может удвоить ставку для обоих кнопкой ×2. "
-    "После ответа откроется объяснение. Побеждает лидер по очкам.",
+    source("games.tactics.fake.summary"),
+    source("games.tactics.fake.rules"),
     new,
     view,
     play,

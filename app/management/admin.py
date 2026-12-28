@@ -6,12 +6,12 @@ from app import db
 from app.delivery import latency
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture
-from app.locales import LANGUAGES
+from app.locales import LANGUAGES, msg, title
 from app.management import audience, broadcast
 from app.model import Invalid
 from app.play import ui
 
-SEGMENTS = {"all": "Все подписчики", **LANGUAGES}
+SEGMENTS = ("all", *LANGUAGES)
 
 
 def button(title, action, style=None):
@@ -27,7 +27,7 @@ async def show(conn, uid, page):
 
 async def input_text(conn, uid, current, text):
     if not audience.admin(uid):
-        raise Invalid("Доступ закрыт.")
+        raise Invalid(msg("admin.access_denied"))
     if current.startswith("admin.write."):
         lang = current.split(".")[2]
         if not text or len(text) > 650:
@@ -54,12 +54,12 @@ async def handle(conn, cb, action):
         or cb.message.chat.type != "private"
         or cb.message.chat.id != uid
     ):
-        raise Invalid("Доступ закрыт.")
+        raise Invalid(msg("admin.access_denied"))
     current = await conn.fetchval(
         "SELECT page FROM profiles WHERE uid=$1 AND screen=$2 FOR UPDATE", uid, cb.message.message_id
     )
     if not current or (action != "home" and not current.startswith("admin.")):
-        raise Invalid("Открой /admin ещё раз.")
+        raise Invalid(msg("admin.reopen"))
     if (
         action in {"home", "new", "find", "reports", "latency", "hour"}
         or action.startswith("write.")
@@ -68,7 +68,7 @@ async def handle(conn, cb, action):
         page = action
     elif match := re.fullmatch(r"send\.([\w-]{12})\.(0|60|1440)", action):
         if current != "admin.preview." + match[1]:
-            raise Invalid("Проверь новый текст перед отправкой.")
+            raise Invalid(msg("admin.review_first"))
         await broadcast.confirm(conn, uid, match[1], int(match[2]))
         page = "reports"
     elif match := re.fullmatch(r"stop\.([\w-]{12})", action):
@@ -80,7 +80,7 @@ async def handle(conn, cb, action):
         if audience.admin(subject) or current != "admin." + (
             "person." + str(subject) if match[1] == "check" else check
         ):
-            raise Invalid("Повтори поиск по ID.")
+            raise Invalid(msg("admin.repeat_lookup"))
         page = check
         if match[1] == "apply":
             block = bool(int(match[2]))
@@ -99,7 +99,7 @@ async def handle(conn, cb, action):
                     )
             page = "person." + str(subject)
     else:
-        raise Invalid("Открой /admin ещё раз.")
+        raise Invalid(msg("admin.reopen"))
     await show(conn, uid, page)
     return "", False
 
@@ -121,54 +121,60 @@ async def overview(pool):
     recent = await pool.fetch("""SELECT game,count(*) AS n,sum(count(*)) OVER() AS total FROM match_history
         WHERE played_at>now()-interval '7 days' GROUP BY game ORDER BY n DESC,game LIMIT 5""")
     lines = [
-        f"{i}. {ui.GAMES[r['game']].title if r['game'] in ui.GAMES else 'Архив'}  ·  {r['n']}"
+        msg(
+            "admin.popular_row",
+            rank=i,
+            title=title(ui.GAMES[r["game"]]) if r["game"] in ui.GAMES else msg("admin.archive"),
+            count=r["n"],
+        )
         for i, r in enumerate(recent, 1)
     ]
-    return (
-        f"📊 <b>Игрушек.нет</b>\n\nИгроков  <b>{counts['total']}</b>\n"
-        f"Активны за сутки  {counts['day']}  ·  за неделю  {counts['week']}\n"
-        f"Доступны в личке  {counts['reachable']}  ·  подписаны  {counts['subscribed']}\n"
-        f"Заблокированы  {counts['blocked']}\n"
-        f"🌐 RU {counts['ru']}  ·  EN {counts['en']}  ·  中文 {counts['zh']}\n\n🎮 Открыто партий  {active}\n"
-        f"Завершено на счёт за 7 дней  <b>{recent[0]['total'] if recent else 0}</b>\n\n"
-        + (
-            "🏆 <b>Чаще всего играли</b>\n" + "\n".join(lines)
-            if lines
-            else "Пока нет результатов за неделю."
-        )
+    summary = msg(
+        "admin.overview",
+        brand=msg("admin.brand"),
+        active=active,
+        finished=recent[0]["total"] if recent else 0,
+        **counts,
     )
+    ranking = "\n".join([msg("admin.popular"), *lines]) if lines else msg("admin.no_results")
+    return summary + "\n\n" + ranking
 
 
 async def screen(pool, p):
     uid = p["uid"]
     if not audience.admin(uid):
-        raise Invalid("Доступ закрыт.")
+        raise Invalid(msg("admin.access_denied"))
     _, part, *args = p["page"].split(".")
-    back = [button("‹ Управление", "home"), ui.menu_link("home", "⌂ Меню")]
-    name = "Управление"
-    sub = "Игрушек.нет"
+    segments = {"all": msg("admin.all_subscribers"), **LANGUAGES}
+    back = [button(msg("admin.back"), "home"), ui.menu_link("home", msg("admin.menu"))]
+    name = msg("admin.dashboard")
+    sub = msg("admin.brand")
     if part in ("latency", "hour"):
-        name = "Задержки"
+        name = msg("admin.latency")
         minutes = 15 if part == "latency" else 60
-        sub = f"Последние {minutes} мин"
+        sub = msg("admin.recent_minutes", minutes=minutes)
         text = await latency.report(pool, minutes)
         rows = [
-            [button("15 мин", "latency"), button("1 час", "hour"), button("↻ Обновить", part)],
+            [
+                button(msg("admin.quarter_hour"), "latency"),
+                button(msg("admin.hour"), "hour"),
+                button(msg("admin.refresh"), part),
+            ],
             back,
         ]
     elif part == "new":
-        name = "Рассылка"
-        text = "📣 <b>Кому отправить?</b>\n\nТолько подписчикам. Язык определяется по настройкам игрока."
-        rows = [[button(label, "write." + key)] for key, label in SEGMENTS.items()] + [back]
+        name = msg("admin.broadcast")
+        text = msg("admin.choose_audience")
+        rows = [[button(label, "write." + key)] for key, label in segments.items()] + [back]
     elif part == "write":
-        name = "Новый текст"
-        sub = SEGMENTS[args[0]]
-        text = f"✍️ <b>{sub}</b>\n\nПришли текст одним сообщением, до 650 символов. Затем проверь предпросмотр.\n\nБез разметки и предпросмотра ссылок."
+        name = msg("admin.new_text")
+        sub = segments[args[0]]
+        text = msg("admin.compose", audience=sub)
         if len(args) > 1:
-            text += "\n\n⚠️ Слишком длинно. Сократи и отправь ещё раз."
-        rows = [[button("Изменить аудиторию", "new")], back]
+            text += "\n\n" + msg("admin.too_long")
+        rows = [[button(msg("admin.change_audience"), "new")], back]
     elif part == "preview":
-        name = "Предпросмотр"
+        name = msg("admin.preview")
         draft = await pool.fetchrow(
             """SELECT *, (SELECT count(*) FROM campaign_queue WHERE campaign=c.id) AS recipients
              FROM campaigns c WHERE author=$1 AND id=$2 AND status='draft'""",
@@ -176,33 +182,33 @@ async def screen(pool, p):
             args[0],
         )
         rows = []
-        text = "Черновик устарел. Создай новый."
+        text = msg("admin.expired")
         if draft:
             count = draft["recipients"]
-            sub = SEGMENTS[draft["audience"]]
-            text = (
-                f"📣 <b>{sub} · {count}</b>\n\n{user_html(draft['body'])}\n\n"
-                "<i>Под сообщением появится кнопка отписки. Черновик действует час.</i>"
-            )
+            sub = segments[draft["audience"]]
+            text = msg("admin.preview_body", audience=sub, count=count, body=user_html(draft["body"]))
             if count:
                 action = f"send.{args[0]}."
                 rows.extend(
                     [
-                        [button(f"Отправить сейчас · {count}", action + "0", "success")],
-                        [button("Через час", action + "60"), button("Через сутки", action + "1440")],
+                        [button(msg("admin.send_now", count=count), action + "0", "success")],
+                        [
+                            button(msg("admin.in_hour"), action + "60"),
+                            button(msg("admin.in_day"), action + "1440"),
+                        ],
                     ]
                 )
             else:
-                text += "\n\nНет подписчиков. Отправка отключена."
+                text += "\n\n" + msg("admin.empty_audience")
             rows.append(
                 [
-                    button("Переписать", "write." + draft["audience"]),
-                    button("Отменить", "stop." + args[0]),
+                    button(msg("admin.rewrite"), "write." + draft["audience"]),
+                    button(msg("admin.cancel"), "stop." + args[0]),
                 ]
             )
         rows.append(back)
     elif part == "reports":
-        name = "Рассылки"
+        name = msg("admin.broadcasts")
         reports = await pool.fetch(
             """SELECT c.id,c.audience,c.status,c.send_at,left(c.body,38) AS excerpt,
            count(*) AS total,count(*) FILTER(WHERE q.status='sent') AS sent,
@@ -213,22 +219,33 @@ async def screen(pool, p):
             uid,
         )
         rows = []
-        text = "📬 <b>Рассылки · UTC</b>"
+        text = msg("admin.reports")
         for i, r in enumerate(reports, 1):
-            status = {"done": "Завершена", "queued": "В очереди", "cancelled": "Остановлена"}[r["status"]]
-            text += f"\n\n<b>{i}. {status} · {r['send_at']:%d.%m %H:%M}</b>\n{user_html(r['excerpt'])}\n✅ {r['sent']}/{r['total']}  ·  Ошибок {r['failed']}  ·  Пропусков {r['skipped']}  ·  ? {r['uncertain']}"
+            status = msg("admin.status_" + r["status"])
+            text += "\n\n" + msg(
+                "admin.report_row",
+                index=i,
+                status=status,
+                scheduled=r["send_at"],
+                excerpt=user_html(r["excerpt"]),
+                sent=r["sent"],
+                total=r["total"],
+                failed=r["failed"],
+                skipped=r["skipped"],
+                uncertain=r["uncertain"],
+            )
             if r["status"] == "queued":
-                rows.append([button(f"Остановить №{i}", "stop." + r["id"], "danger")])
-        text += "\n\n<i>? Статус доставки неизвестен.</i>" if reports else "\n\nОтправок пока нет."
-        rows.extend([[button("↻ Обновить", "reports"), button("Новая", "new")], back])
+                rows.append([button(msg("admin.stop", index=i), "stop." + r["id"], "danger")])
+        text += "\n\n" + (msg("admin.unknown_status") if reports else msg("admin.no_broadcasts"))
+        rows.extend([[button(msg("admin.refresh"), "reports"), button(msg("admin.new"), "new")], back])
     elif part == "find":
-        name = "Игрок"
-        text = "🔎 <b>Найти игрока</b>\n\nОтправь Telegram ID цифрами. Он указан в настройках игрока."
+        name = msg("admin.player")
+        text = msg("admin.find_player")
         if args:
-            text += "\n\nИгрок не найден. Проверь ID."
+            text += "\n\n" + msg("admin.not_found")
         rows = [back]
     elif part in ("person", "check"):
-        name = "Игрок"
+        name = msg("admin.player")
         subject = int(args[-1])
         info = await pool.fetchrow(
             """SELECT u.*,coalesce(preference,telegram_lang) AS lang,p.news,
@@ -236,28 +253,35 @@ async def screen(pool, p):
             FROM bot_users u LEFT JOIN profiles p USING(uid) WHERE u.uid=$1""",
             subject,
         )
-        text = (
-            f"👤 <b>{user_html(info['name'])}</b> · <code>{subject}</code>\n\n"
-            f"{LANGUAGES[info['lang']]}  ·  Партий {info['played']}\n"
-            f"Активность  {info['last_seen']:%d.%m.%Y %H:%M} UTC\nНовости  {'вкл' if info['news'] else 'выкл'}"
-            f"\nДоступ  {'закрыт' if info['blocked'] else 'открыт'}"
+        text = msg(
+            "admin.player_details",
+            player=user_html(info["name"]),
+            uid=subject,
+            lang=LANGUAGES[info["lang"]],
+            played=info["played"],
+            last_seen=info["last_seen"],
+            news=msg("admin.on") if info["news"] else msg("admin.off"),
+            access=msg("admin.blocked") if info["blocked"] else msg("admin.allowed"),
         )
         rows = []
         if not audience.admin(subject):
             block = not info["blocked"]
-            label = "Заблокировать" if block else "Снять блокировку"
+            label = msg("admin.block") if block else msg("admin.unblock")
             op = "check" if part == "person" else "apply"
             if part == "check":
-                text += "\n\nПодтверди действие для этого ID."
-                label = "Подтвердить · " + label
+                text += "\n\n" + msg("admin.confirm_action")
+                label = msg("admin.confirm", action=label)
             rows.append([button(label, f"{op}.{int(block)}.{subject}", "danger" if block else "success")])
-        rows.extend([[button("Другой игрок", "find")], back])
+        rows.extend([[button(msg("admin.other_player"), "find")], back])
     else:
         text = await overview(pool)
         rows = [
-            [button("⏱ Задержки", "latency")],
-            [button("📣 Рассылка", "new", "primary"), button("📬 Отчёты", "reports")],
-            [button("🔎 Игрок по ID", "find"), button("↻ Обновить", "home")],
-            [ui.menu_link("home", "⌂ Меню")],
+            [button(msg("admin.show_latency"), "latency")],
+            [
+                button(msg("admin.start_broadcast"), "new", "primary"),
+                button(msg("admin.show_reports"), "reports"),
+            ],
+            [button(msg("admin.find_by_id"), "find"), button(msg("admin.refresh"), "home")],
+            [ui.menu_link("home", msg("admin.menu"))],
         ]
     return ui.Screen(picture.cover(name, sub), text, ui.markup(rows))

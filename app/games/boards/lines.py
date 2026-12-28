@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import check_turn, end_note, ray, rows_of, square
@@ -35,7 +36,7 @@ def _finish(
 ) -> str:
     """Use the final board itself so older games don't need a new last-move field."""
     if "_retired" in state or state["result"] == 2:
-        return end_note(state, "Поле заполнено")
+        return end_note(state, source("boards.common.board_full"))
     player = 1 - state["result"] if reverse else state["result"]
     longest = 0
     mark = marks[player]
@@ -49,8 +50,8 @@ def _finish(
     if not longest:
         return end_note(state)
     if reverse:
-        return f"Три {mark} в ряд. В этой игре такая линия проигрывает."
-    return f"{mark} · {longest} в ряд"
+        return compose("boards_lines.finish_line").format(mark=mark)
+    return compose("boards_lines.finish_line_2").format(mark=mark, longest=longest)
 
 
 def _marks_game(
@@ -76,24 +77,30 @@ def _marks_game(
             lines.append(status)
             rows = []
         else:
-            goal = "Не собирай три в ряд!" if reverse else f"Собери {target} в ряд."
+            goal = (
+                source("boards.marks.avoid_three_in_a_row")
+                if reverse
+                else compose("boards_lines.view_line").format(target=target)
+            )
             lines.append(goal)
-            status = f"Нажми «·», чтобы поставить {MARKS[player]}. {goal}"
+            status = compose("boards_lines.view_line_2").format(value1=MARKS[player], goal=goal)
             if not state["moves"] and not echo:
-                status += "\nДиагональ тоже считается."
+                status += compose("boards_lines.view")
             buttons = [(cell, "-") if cell else ("·", name) for cell, name in zip(cells, names)]
             if echo:
-                lines[1] += f"   Ход {state['moves'] + 1} из 60"
+                lines[1] += compose("boards_lines.view_line_3").format(value1=state["moves"] + 1)
                 queue = state["order"][player]
                 if len(queue) == 3:
                     oldest = queue[0]
                     cells[oldest] = "🟨" + MARKS[player]
-                    warning = f"Исчезнет {MARKS[player]} на {names[oldest]} 🟨"
+                    warning = compose("boards_lines.view_line_4").format(
+                        value1=MARKS[player], value2=names[oldest]
+                    )
                     status += f"\n{warning}"
                     lines.append(warning)
                     buttons[oldest] = ("×" if player == 0 else "○", "-")
                 else:
-                    status += "\nУ каждого всего три знака. Четвёртый заменит самый старый."
+                    status += compose("boards_lines.view_2")
             rows = rows_of(buttons, size)
             cells = [cell or "·" for cell in cells]
         if echo:
@@ -105,11 +112,11 @@ def _marks_game(
     def play(state: State, player: int, action: str) -> None:
         check_turn(state, player, action)
         if action not in positions:
-            raise Invalid("Нажми пустую клетку «·».")
+            raise Invalid(source("boards.marks.tap_an_empty_spot_marked"))
         board = state["board"]
         pos = positions[action]
         if board[pos] != EMPTY:
-            raise Invalid("Клетка занята. Нажми «·».")
+            raise Invalid(compose("boards_lines.play_error"))
         if echo:
             queue = state["order"][player]
             if len(queue) == 3:
@@ -119,7 +126,7 @@ def _marks_game(
         state["moves"] += 1
         state["turn"] = 1 - player
         if any(_runs(board, pos, target, size)):
-            reason = f"{MARKS[player]} · {target} в ряд"
+            reason = compose("boards_lines.play_line").format(value1=MARKS[player], target=target)
             state.update(result=1 - player if reverse else player, reason=reason)
         elif echo:
             # Equal grids can still have different next marks to disappear.
@@ -129,68 +136,62 @@ def _marks_game(
             seen = state["seen"]
             seen[signature] = seen.get(signature, 0) + 1
             if seen[signature] == 3:
-                state.update(result=2, reason="Третье повторение")
+                state.update(result=2, reason=source("boards.marks.threefold_repetition"))
             elif state["moves"] == 60:
-                state.update(result=2, reason="Сыграно 60 ходов")
+                state.update(result=2, reason=source("boards.marks.60_moves_played"))
         elif EMPTY not in board:
-            state.update(result=2, reason="Поле заполнено")
+            state.update(result=2, reason=source("boards.common.board_full"))
 
     return Game(key, title, icon, "board", summary, rules, new, view, play)
 
 
 TTT = _marks_game(
     "ttt",
-    "Крестики-нолики",
+    source("games.boards.ttt.title"),
     "❌",
-    "Собери три знака в ряд. Диагональ тоже считается.",
-    "① ставит ❌, ② ставит ⭕. Нажми пустую клетку «·». Собери три своих знака подряд по горизонтали, "
-    "вертикали или диагонали. Поле заполнено без линии? Ничья.",
+    source("games.boards.ttt.summary"),
+    source("games.boards.ttt.rules"),
 )
 FOUR_SQUARE = _marks_game(
     "tttfour",
-    "Крестики-нолики 4×4",
+    source("games.boards.tttfour.title"),
     "🔲",
-    "Собери четыре знака подряд на поле 4×4.",
-    "① ставит ❌, ② ставит ⭕. Нажми «·» и собери четыре своих знака в строке, столбце или по диагонали. "
-    "Если поле заполнено без линии, ничья.",
+    source("games.boards.tttfour.summary"),
+    source("games.boards.tttfour.rules"),
     size=4,
     target=4,
 )
 FIVE = _marks_game(
     "tttfive",
-    "Крестики-нолики 5×5",
+    source("games.boards.tttfive.title"),
     "🔳",
-    "Поле 5×5, а для победы хватит четырёх в ряд.",
-    "① ставит ❌, ② ставит ⭕. Нажми «·» и собери хотя бы четыре своих знака подряд по горизонтали, "
-    "вертикали или диагонали. На полном поле без линии ничья.",
+    source("games.boards.tttfive.summary"),
+    source("games.boards.tttfive.rules"),
     size=5,
     target=4,
 )
 GOMOKU = _marks_game(
     "gomoku",
-    "Пять в ряд · Гомоку",
+    source("games.boards.gomoku.title"),
     "🟤",
-    "Поставь пять знаков подряд на поле 8×8.",
-    "① ставит ❌, ② ставит ⭕. Нажми «·» и собери пять или больше своих знаков подряд по горизонтали, "
-    "вертикали или диагонали. На полном поле без линии ничья.",
+    source("games.boards.gomoku.summary"),
+    source("games.boards.gomoku.rules"),
     size=8,
     target=5,
 )
 ECHO = _marks_game(
     "echo",
-    "Исчезающие крестики",
+    source("games.boards.echo.title"),
     "💨",
-    "Собери три в ряд, пока твой первый знак не исчез.",
-    "Нажми «·» и собери три своих знака в ряд. Четвёртый уберёт самый старый. На поле он отмечен "
-    "жёлтым, на кнопке × или ○. Ничья при третьем повторе позиции или после 60 ходов.",
+    source("games.boards.echo.summary"),
+    source("games.boards.echo.rules"),
 )
 MISERE = _marks_game(
     "misere",
-    "Три в ряд наоборот",
+    source("games.boards.misere.title"),
     "🙃",
-    "Кто первым соберёт три своих знака в ряд, проиграл.",
-    "① ставит ❌, ② ставит ⭕. Нажми «·». Кто первым соберёт три своих знака в ряд, даже по диагонали, "
-    "проиграет. Если места кончились без линии, ничья.",
+    source("games.boards.misere.summary"),
+    source("games.boards.misere.rules"),
 )
 
 
@@ -206,20 +207,20 @@ def _four_view(state: State) -> View:
         reason = _finish(state, cells, 4, 7, marks=DISCS)
         return View(reason, grid=rows_of(cells, 7), lines=[lines[1], reason])
     buttons = [(str(i + 1), str(i + 1)) if board[i] == EMPTY else ("×", "-") for i in range(7)]
-    status = f"Нажми точку или номер столбца, чтобы бросить {DISCS[player]}. Собери 4 в ряд."
+    status = compose("boards_lines.four_view_line").format(value1=DISCS[player])
     if all(p == EMPTY for p in board):
-        status += "\nФишка упадёт вниз. Диагональ тоже считается."
+        status += compose("boards_lines.four_view")
     return View(status, [buttons], rows_of(cells, 7), lines)
 
 
 def _four_play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     if len(action) != 1 or action not in "1234567":
-        raise Invalid("Выбери столбец от 1 до 7.")
+        raise Invalid(source("boards.four.choose_a_column_from_1"))
     board = state["board"]
     col = int(action) - 1
     if board[col] != EMPTY:
-        raise Invalid("Этот столбец заполнен.")
+        raise Invalid(source("boards.four.that_column_is_full"))
     pos = next(i for i in range(35 + col, -1, -7) if board[i] == EMPTY)
     board[pos] = player
     state["turn"] = 1 - player
@@ -231,12 +232,11 @@ def _four_play(state: State, player: int, action: str) -> None:
 
 FOUR = Game(
     "four",
-    "Четыре в ряд",
+    source("games.boards.four.title"),
     "🔴",
     "board",
-    "Бросай фишки в столбцы. Выстрой линию из четырёх.",
-    "① играет за 🔴, ② за 🟡. Нажми номер столбца. Фишка упадёт на дно или на другую фишку. "
-    "Собери четыре своих фишки подряд по горизонтали, вертикали или диагонали.",
+    source("games.boards.four.summary"),
+    source("games.boards.four.rules"),
     _four_new,
     _four_view,
     _four_play,

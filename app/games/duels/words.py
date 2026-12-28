@@ -4,6 +4,7 @@ import re
 from secrets import SystemRandom
 from time import time
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import (
@@ -31,13 +32,15 @@ def _read(action: str) -> str:
         reject()
     word = action[5:].strip()
     if not re.fullmatch("[А-Яа-яЁё]{2,20}", word):
-        raise Invalid("Введи одно слово без пробелов, от 2 до 20 русских букв.")
+        raise Invalid(source("duels.wave keys letters clues.enter_one_word_of_2"))
     return word.lower()
 
 
 def _length(word: str) -> str:
     # All accepted answers are between 2 and 20 letters.
-    return f"{len(word)} " + ("буквы" if len(word) <= 4 else "букв")
+    return f"{len(word)} " + (
+        compose("duels_words.length") if len(word) <= 4 else compose("duels_words.length_2")
+    )
 
 
 def _wave_new() -> State:
@@ -48,7 +51,7 @@ def _wave_play(s: State, p: int, action: str) -> None:
     available(s, p)
     word = _read(action)
     if _key(word) in {_key(w) for w in [*s["used"], *s["pair"]]}:
-        raise Invalid("Такое слово уже было на поле. Попробуй новую ассоциацию.")
+        raise Invalid(source("duels.wave.that_word_has_already_appeared"))
     if (words := submit(s, p, word)) is None:
         return
     s["used"].extend(s["pair"])
@@ -66,7 +69,7 @@ def _wave_history(s: State, p: int, action: str) -> str:
     # Only previously revealed pairs. A submitted answer and a draft are private.
     past = s["used"]
     pairs = [f"{a}  ·  {b}" for a, b in zip(past[::2], past[1::2], strict=True)]
-    return "\n".join(["Эти слова уже были. Не повторяй их.", *pairs])
+    return "\n".join([source("duels.wave.no_repeats"), *pairs])
 
 
 def _wave_view(s: State) -> View:
@@ -75,38 +78,36 @@ def _wave_view(s: State) -> View:
     answers = f"① {left}   ·   ② {right}"
     if "result" in s:
         event = (
-            f"Совпали в раунде {s['rounds']} из 4!"
+            compose("duels_words.wave_view_line").format(value1=s["rounds"])
             if s["result"] == 3
-            else "Четыре раунда без совпадений."
+            else source("duels.wave.no_match_in_4_rounds")
         )
         return View(f"{event}\n{answers}", lines=[left.upper(), right.upper(), event])
-    rows = [[("🌊 Моя ассоциация", "input")]]
+    rows = [[(source("duels.wave.my_word"), "input")]]
     if s["used"]:
-        topic = f"Ваши ответы стали новой парой\n{answers}"
-        rows.append([("Ранее на поле", "?past")])
+        topic = compose("duels_words.wave_view_line_2").format(answers=answers)
+        rows.append([(source("duels.wave.past_words"), "?past")])
     else:
-        topic = f"«{left}» и «{right}»"
+        topic = compose("duels_words.wave_view_line_3").format(left=left, right=right)
     question = (
-        "💭 Не договаривайтесь. Победа за одинаковые ответы! Какое новое слово связывает эту пару?"
+        source("duels.wave.no_hints_a_match_wins")
         if not s["used"]
-        else "💭 Не повторяйте прежние слова. Какое новое слово связывает эту пару?"
+        else source("duels.wave.no_repeats_what_new_russian")
     )
-    status = f"🎯 Раунд {step} из 4  ·  {topic}\n{question}"
+    status = compose("duels_words.wave_view_line_4").format(step=step, topic=topic, question=question)
     if any(word is not None for word in s["pending"]):
-        status += "\n🔒 Ответы откроются вместе."
-    lines = [left.upper(), right.upper(), f"Попытка {step} из 4"]
+        status += compose("duels_words.wave_view")
+    lines = [left.upper(), right.upper(), compose("duels_words.wave_view_line_5").format(step=step)]
     return View(status, rows, lines=lines)
 
 
 WAVE = Game(
     "wave",
-    "На одной волне",
+    source("games.duels.wave.title"),
     "🌊",
     "coop",
-    "Кино и кукуруза. Оба подумали про попкорн? Вы выиграли!",
-    "Каждый тайно ищет общее слово. Кино и кукуруза → попкорн. Откроем ответы вместе. "
-    "Совпали? Победа! Иначе это новая пара. 4 раунда, от 2 до 20 букв, Е = Ё. "
-    "Слова с поля повторять нельзя.",
+    source("games.duels.wave.summary"),
+    source("games.duels.wave.rules"),
     _wave_new,
     _wave_view,
     _wave_play,
@@ -130,15 +131,17 @@ def _clues_play(s: State, p: int, action: str) -> None:
     guess = _read(action)
     answer = s["cards"][len(s["cleared"])][0]
     if _key(guess) in s["misses"]:
-        raise Invalid("Уже пробовали это слово. Набери другое.")
+        raise Invalid(source("duels.clues.already_tried_enter_a_different"))
     got_it = _key(guess) == _key(answer)
     s["turn"] = 1 - p
     if not got_it and s["revealed"] < 3:
         s["misses"].append(_key(guess))
         s["revealed"] += 1
-        s["last"] = f"«{guess}» не подошло. Открыта подсказка."
+        s["last"] = compose("duels_words.clues_play_line").format(guess=guess)
         return
-    s["last"] = f"{'Угадали' if got_it else 'Не угадали'} слово «{answer}»."
+    s["last"] = compose("duels_words.clues_play_line_2").format(
+        value1=compose("duels_words.right") if got_it else compose("duels_words.wrong"), answer=answer
+    )
     s["cleared"].append(got_it)
     s["misses"] = []
     s["revealed"] = 1
@@ -151,37 +154,36 @@ def _clues_play(s: State, p: int, action: str) -> None:
 def _clues_view(s: State) -> View:
     count = len(s["cleared"])
     progress = [("🟩✓" if success else "⬜×") for success in s["cleared"]] + [""] * (5 - count)
-    score = f"До победы осталось угадать · {3 - sum(s['cleared'])}"
+    score = compose("duels_words.clues_view_line").format(value1=3 - sum(s["cleared"]))
     if "result" in s:
-        score = f"Угадано · {sum(s['cleared'])} из {count}"
-        reason = "Три верных ответа!" if s["result"] == 3 else "Три загадки остались без ответа."
+        score = compose("duels_words.clues_view_line_2").format(value1=sum(s["cleared"]), count=count)
+        reason = (
+            compose("duels_words.clues_view") if s["result"] == 3 else compose("duels_words.clues_view_2")
+        )
         return View(f"{s['last']}\n{score}. {reason}", grid=[progress[:count]], lines=[score])
     hints = s["cards"][count][1 : s["revealed"] + 1]
     length = _length(s["cards"][count][0])
-    question = f"Слово {count + 1} из 5  ·  {length}  ·  попыток осталось {4 - s['revealed']}"
+    question = compose("duels_words.clues_view_line_3").format(
+        value1=count + 1, length=length, value3=4 - s["revealed"]
+    )
     if count == 0 and s["revealed"] == 1:
-        question = (
-            "Угадайте вместе 3 слова из 5. По очереди называйте по одному существительному. "
-            "После ошибки появится подсказка.\n" + question
-        )
+        question = compose("duels_words.clues_view_3") + question
     status = "\n".join(filter(None, (s["last"], question, *(f"• {h}" for h in hints))))
     return View(
         status,
-        [[("💡 Назвать слово", "input")]],
+        [[(source("duels.clues.guess_word"), "input")]],
         [progress],
-        [score, f"Подсказка {s['revealed']} из 3", hints[-1]],
+        [score, compose("duels_words.clues_view_line_4").format(value1=s["revealed"]), hints[-1]],
     )
 
 
 CLUE_GAME = Game(
     "clues",
-    "Три подсказки",
+    source("games.duels.clues.title"),
     "💡",
     "word",
-    "Отгадайте 3 слова из 5. Ошибка откроет подсказку.",
-    "Угадайте 3 слова из 5. Отвечайте по очереди. На слово у вас 3 общие попытки. "
-    "Проверь длину перед подтверждением. Неверный ответ тратит попытку и открывает подсказку. "
-    "После третьей ошибки увидите ответ. Введите одно существительное в именительном падеже. Е = Ё.",
+    source("games.duels.clues.summary"),
+    source("games.duels.clues.rules"),
     _clues_new,
     _clues_view,
     _clues_play,
@@ -209,26 +211,30 @@ def _letters_play(s: State, p: int, action: str) -> None:
     target = _key(s["word"])
     if action.startswith("text:"):
         if not s["guesses"][p]:
-            raise Invalid("Попытки назвать слово закончились. Нажми букву.")
+            raise Invalid(source("duels.letters.no_whole_word_guesses_left"))
         guess = _read(action)
         if len(guess) != len(target):
-            raise Invalid(f"Нужно {_length(target)}. Попытка не потрачена.")
+            raise Invalid(compose("duels_words.letters_play_line").format(value1=_length(target)))
         s["guesses"][p] -= 1
         if _key(guess) == target:
             remaining = sum(letter not in s["tried"] for letter in target)
             s["scores"][p] += remaining + 1
-            s["last"] = f"{SEAT[p]} называет слово и получает +{remaining + 1}."
+            s["last"] = compose("duels_words.letters_play_line_2").format(
+                value1=SEAT[p], value2=remaining + 1
+            )
             s["result"] = winner(*s["scores"])
             return
-        s["last"] = f"{SEAT[p]} ошибается со словом «{guess}»."
+        s["last"] = compose("duels_words.letters_play_line_3").format(value1=SEAT[p], guess=guess)
     elif action.startswith("l"):
         letter = _LETTERS[numbered(action[1:], range(len(_LETTERS)))]
         if letter in s["tried"]:
-            raise Invalid("Эту букву уже называли. Выбери другую.")
+            raise Invalid(source("duels.letters.letter_already_tried_pick_another"))
         s["tried"] += letter
         points = target.count(letter)
         s["scores"][p] += points
-        s["last"] = f"{SEAT[p]} · {letter.upper()}  ·  " + (f"+{points}" if points else "мимо")
+        s["last"] = f"{SEAT[p]} · {letter.upper()}  ·  " + (
+            f"+{points}" if points else compose("duels_words.letters_play")
+        )
         if all(c in s["tried"] for c in target):
             s["result"] = winner(*s["scores"])
             return
@@ -254,40 +260,35 @@ def _letters_view(s: State) -> View:
         ]
         rows.extend(buttons[i : i + 8] for i in range(0, 32, 8))
         if s["guesses"][p]:
-            rows.append([(f"Назвать целиком · {s['guesses'][p]}", "input")])
-        if s.get("_typing"):
-            status.append(
-                f"Введи ответ целиком · {_length(s['word'])}.\n"
-                "«Моё слово» покажет черновик только тебе. «Выбрать одну букву» отменит ввод."
+            rows.append(
+                [(compose("duels_words.letters_view_line").format(value1=s["guesses"][p]), "input")]
             )
+        if s.get("_typing"):
+            status.append(compose("duels_words.letters_view_line_2").format(value1=_length(s["word"])))
         elif s["guesses"][p]:
             if not s["last"]:
-                status.append(
-                    "Нажми букву. За каждое совпадение получишь очко, потом ход соперника. "
-                    "Побеждает тот, у кого больше очков.\n"
-                    "Знаешь ответ? Нажми «Назвать слово». Есть 2 попытки."
-                )
+                status.append(compose("duels_words.letters_view"))
             else:
-                status.append(
-                    "Нажми букву, чтобы проверить её сразу, или «Назвать слово» для ответа целиком. "
-                    f"Попыток на слово · {s['guesses'][p]}."
-                )
+                status.append(compose("duels_words.letters_view_line_3").format(value1=s["guesses"][p]))
         else:
-            status.append("Нажми букву. Попытки назвать слово закончились.")
+            status.append(source("duels.letters.tap_a_letter_no_whole"))
     else:
-        status.append(f"Итог  {scores(s)}")
-    return View("\n".join(filter(None, status)), rows, grid, [s["topic"], f"Очки  {scores(s)}"])
+        status.append(compose("duels_words.letters_view_line_4").format(value1=scores(s)))
+    return View(
+        "\n".join(filter(None, status)),
+        rows,
+        grid,
+        [s["topic"], compose("duels_words.letters_view_line_5").format(value1=scores(s))],
+    )
 
 
 LETTERS = Game(
     "letters",
-    "Буквенная охота",
+    source("games.duels.letters.title"),
     "🔤",
     "word",
-    "Открывай буквы за очки или назови всё слово.",
-    "Нажми букву. Каждое её появление даёт очко. Вместо буквы можешь назвать слово целиком "
-    "дважды за партию. За разгадку получишь по очку за каждую скрытую букву и бонус +1. "
-    "Ход всегда переходит сопернику. Побеждает лидер по очкам, даже если разгадал другой. Е = Ё.",
+    source("games.duels.letters.summary"),
+    source("games.duels.letters.rules"),
     _letters_new,
     _letters_view,
     _letters_play,
@@ -316,10 +317,8 @@ def _keys_private(s: State, p: int, action: str) -> str:
     if action != "?key":
         reject()
     slot = s["positions"][p]
-    return (
-        f"Ключ {SEAT[p]} · {s['hints'][p]}\n"
-        f"Буква № {slot + 1} · {s['word'][slot].upper()}.\n"
-        "Поделись подсказкой с напарником."
+    return compose("duels_words.keys_private_line").format(
+        value1=SEAT[p], value2=s["hints"][p], value3=slot + 1, value4=s["word"][slot].upper()
     )
 
 
@@ -328,9 +327,9 @@ def _keys_play(s: State, p: int, action: str) -> None:
     guess = _read(action)
     target = s["word"]
     if len(guess) != len(target):
-        raise Invalid(f"Нужно слово из {len(target)} букв. Попытка не потрачена.")
+        raise Invalid(compose("duels_words.keys_play_line").format(value1=len(target)))
     if _key(guess) in {_key(w) for w in s["attempts"]}:
-        raise Invalid("Такое слово уже было. Введи другое, попытка не потрачена.")
+        raise Invalid(source("duels.keys.word_already_tried_enter_another"))
 
     s["attempts"].append(guess)
     if _key(guess) == _key(target):
@@ -357,43 +356,56 @@ def _keys_view(s: State) -> View:
     if done:
         points = s.get("points", 0)
         suffix = (
-            "очков"
+            compose("duels_words.keys_view")
             if 11 <= points % 100 <= 14
-            else {1: "очко", 2: "очка", 3: "очка", 4: "очка"}.get(points % 10, "очков")
+            else {
+                1: compose("duels_words.keys_view_2"),
+                2: compose("duels_words.keys_view_3"),
+                3: compose("duels_words.keys_view_3"),
+                4: compose("duels_words.keys_view_3"),
+            }.get(points % 10, compose("duels_words.keys_view"))
         )
-        points_line = f"Команда  ·  {points} {suffix}"
+        points_line = compose("duels_words.keys_view_line").format(points=points, suffix=suffix)
         return View(
-            f"Загадано слово «{answer}». Попыток · {count} из 4.\n{points_line}",
+            compose("duels_words.keys_view_line_2").format(
+                answer=answer, count=count, points_line=points_line
+            ),
             grid=grid,
-            lines=[points_line, f"За скорость  +{s.get('bonus', 0)}"],
+            lines=[points_line, compose("duels_words.keys_view_line_3").format(value1=s.get("bonus", 0))],
         )
-    clue = f"💡 {s['hints'][2]}" if count >= 2 else "🔑 Открой «Мой ключ» и поделись подсказкой."
-    progress = f"Попытка {count + 1} из 4"
-    status = f"{progress}  ·  {len(answer)} букв"
+    clue = f"💡 {s['hints'][2]}" if count >= 2 else source("duels.keys.tap_my_key_and_share")
+    progress = compose("duels_words.keys_view_line_4").format(value1=count + 1)
+    status = compose("duels_words.keys_view_line_5").format(progress=progress, value2=len(answer))
     if past:
-        status = (
-            f"«{past[-1]}» не подошло. Открыта ещё одна буква.\n"
-            f"{status}  ·  {' '.join(lock).replace('·', '□')}\n{clue}"
+        status = compose("duels_words.keys_view_line_6").format(
+            value1=past[-1], status=status, value3=" ".join(lock).replace("·", "□"), clue=clue
         )
     else:
-        status += (
-            "\nУгадайте одно слово вместе. Кнопка «Мой ключ» покажет каждому свою букву и подсказку. "
-            "Обменяйтесь ими в чате. Отвечайте по очереди."
-        )
-    rows = [[("🔑 Мой ключ", "?key"), ("Назвать слово", "input")]]
-    return View(status, rows, grid, [f"{progress}  ·  {100 - 20 * count} очков", clue])
+        status += compose("duels_words.keys_view_4")
+    rows = [
+        [
+            (source("duels.keys.my_key"), "?key"),
+            (source("duels.wave keys letters clues.guess_word"), "input"),
+        ]
+    ]
+    return View(
+        status,
+        rows,
+        grid,
+        [
+            compose("duels_words.keys_view_line_7").format(progress=progress, value2=100 - 20 * count),
+            clue,
+        ],
+    )
 
 
 KEYS = Game(
     "keys",
-    "Два ключа",
+    source("games.duels.keys.title"),
     "🔑",
     "word",
-    "Сравните личные подсказки и угадайте общее слово.",
-    "Открой «Мой ключ» и поделись буквой и подсказкой с напарником. Угадывайте слово "
-    "по очереди. У вас 4 попытки. Ошибка открывает букву, вторая даёт ещё подсказку. Е = Ё.\n"
-    "Разгадка даёт 100 очков. Каждая ошибка отнимает 20. За каждую оставшуюся секунду "
-    "первой минуты получите ещё по очку.",
+    source("games.duels.keys.summary"),
+    source("games.duels.keys.rules"),
     _keys_new,
     _keys_view,
     _keys_play,

@@ -21,12 +21,20 @@ uv run --frozen python -m pytest -q
 - [Play](../app/play/) coordinates turns, private views and rematches. [Club](../app/club/) handles longer sessions. Check both players’ perspectives before shipping changes to hidden information.
 - [Graphics](../app/graphics/) renders boards with [bundled artwork](../app/art/). The [delivery layer](../app/delivery/) handles Telegram requests and queues. [PostgreSQL](../app/schema.sql) stores game state and pending jobs.
 
+[Runtime](../app/delivery/telegram.py) owns the queues for one bot instance. [Updates](../app/delivery/updates.py) orders and commits actions. [Replies](../app/delivery/replies.py) sends private feedback. [Shared boards](../app/delivery/inline_board.py) and [private cards](../app/delivery/panels.py) update independently. [Outbox](../app/delivery/outbox.py) handles retries and job completion.
+
 ## Languages
 
-Russian is the source language. English and Simplified Chinese resources live in [en](../app/locales/en/) and [zh](../app/locales/zh/). Edit `games.json` for catalog copy, `ui.json` for shared messages and [Russian examples](../app/locales/ru/examples.json) for move examples. Preserve placeholders and button meaning. The process caches resources, so restart the local test instance after editing.
+Use the same keys in [Russian](../app/locales/ru/), [English](../app/locales/en/) and [Simplified Chinese](../app/locales/zh/). Add each message to all three JSON files, preserve placeholders and refer to the key with `msg("ui.host")`. Restart the local test process to reload cached files.
+
+- `games.json` holds titles, summaries, rules and move examples by game code.
+- `ui.json`, `play.json` and `pets.json` cover menus and personal cards. Club, command and admin copy lives in `club.json`, `commands.json` and `admin.json`. The admin panel follows the operator’s profile language.
+- `boards.json`, `duels.json`, `tactics.json`, `facts.json` and `clues.json` cover game messages and hints.
+
+[Shared data](../app/locales/shared/) contains search terms, decks, words and sentence fragments. The engine assembles canonical Russian lines. The bot matches each visible line to a localized template. Check the matching templates when editing `composition.json`. Puzzle answers and Russian letters stay the same for both players regardless of language.
 
 ```sh
-uv run --frozen python -m pytest -q tests/test_locale*.py
+uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_locale.py
 ```
 
 <a id="delivery"></a>

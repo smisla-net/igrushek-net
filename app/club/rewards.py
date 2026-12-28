@@ -10,7 +10,8 @@ from app import locales as loc
 from app.catalog import ALL, GAMES
 from app.club.stats import Record
 from app.graphics import reward_art
-from app.locales import t, tr
+from app.locales import msg
+from app.locales.resources import read, source
 from app.play import players, ui
 
 
@@ -19,8 +20,8 @@ class Goal:
     pet: str
     metric: str
     target: int
-    name: tuple[str, str, str]
-    task: tuple[str, str, str]
+    name: str
+    task: str
 
     def unlocked(self, counts):
         return counts[self.metric] >= self.target
@@ -31,47 +32,43 @@ GOALS = (
         "owl",
         "wins",
         1,
-        ("Первая победа", "First win", "初尝胜利"),
-        ("Выиграй первую партию", "Win a game", "赢得第一局"),
+        "club.wins_title",
+        "club.wins_task",
     ),
     Goal(
         "wolf",
         "comebacks",
         1,
-        ("Камбэк", "Comeback", "扳回一局"),
-        (
-            "После поражения выиграй следующую дуэль с тем же соперником",
-            "Lose a duel, then win your next duel against that player",
-            "输掉对战后，下次对战同一玩家时获胜",
-        ),
+        "club.comebacks_title",
+        "club.comebacks_task",
     ),
     Goal(
         "dolphin",
         "together",
         3,
-        ("Напарники", "Teammates", "好搭档"),
-        ("Победи в команде 3 раза", "Win 3 co-op games", "合作获胜 3 次"),
+        "club.together_title",
+        "club.together_task",
     ),
     Goal(
         "dino",
         "streak",
         5,
-        ("На взлёте", "On a roll", "势不可挡"),
-        ("Выиграй 5 партий подряд", "Win 5 games in a row", "连续获胜 5 局"),
+        "club.streak_title",
+        "club.streak_task",
     ),
     Goal(
         "octopus",
         "kinds",
         10,
-        ("Исследователь", "Explorer", "探索者"),
-        ("Попробуй 10 разных игр", "Play 10 different games", "体验 10 款不同的游戏"),
+        "club.kinds_title",
+        "club.kinds_task",
     ),
     Goal(
         "unicorn",
         "played",
         25,
-        ("Завсегдатай", "Regular", "常客"),
-        ("Заверши 25 партий", "Finish 25 games", "完成 25 局"),
+        "club.played_title",
+        "club.played_task",
     ),
 )
 _BY_PET = {goal.pet: goal for goal in GOALS}
@@ -140,15 +137,13 @@ async def new_unlocks(conn, uid, mid, version):
     if not earned:
         return ""
     icons = " ".join(players.RARE_ANIMALS[g.pet][0] for g in earned)
-    label = (
-        tr(*earned[0].name) if len(earned) == 1 else tr("Новые достижения", "New achievements", "新成就")
-    )
+    label = msg(earned[0].name) if len(earned) == 1 else msg("club.new_achievements")
     return f"🥇 {label}  ·  {icons}"
 
 
 def _back():
     return [
-        ui.menu_link("club", tr("‹ Клуб", "‹ Club", "‹ 俱乐部")),
+        ui.menu_link("club", msg("club.club")),
         ui.menu_link("home", ui.HOME),
     ]
 
@@ -157,51 +152,35 @@ def _animal(profile):
     page = ui.menu(profile, "")
     page.keyboard.inline_keyboard.insert(
         -1,
-        [
-            ui.menu_link(
-                "collection", tr("🐾 Редкие зверьки", "🐾 Rare animals", "🐾 稀有动物"), "primary"
-            )
-        ],
+        [ui.menu_link("collection", msg("club.rare_animals"), "primary")],
     )
     return page
 
 
 def _awards(counts):
-    title = tr("Достижения", "Achievements", "成就")
+    title = msg("club.achievements")
     items = []
     tasks = []
     for goal in GOALS:
         icon = players.RARE_ANIMALS[goal.pet][0]
         current = min(counts[goal.metric], goal.target)
-        items.append((icon, tr(*goal.name), current, goal.target))
+        items.append((icon, msg(goal.name), current, goal.target))
         mark = "✓" if goal.unlocked(counts) else f"{current}/{goal.target}"
-        tasks.append(f"{icon}  {tr(*goal.task)}  <b>{mark}</b>")
+        tasks.append(f"{icon}  {msg(goal.task)}  <b>{mark}</b>")
     body = (
         f"🥇 <b>{title}</b>\n\n"
-        + tr(
-            "За каждую цель получишь зверька для новых партий.",
-            "Each goal unlocks an animal for future games.",
-            "完成每个目标即可解锁一只动物，用于新对局。",
-        )
+        + msg("club.each_goal_unlocks_an_animal")
         + "\n\n"
         + "\n".join(tasks)
         + "\n\n<i>"
-        + tr(
-            "Учитываются только завершённые партии на счёт.",
-            "Only completed ranked games count.",
-            "仅统计已完成的计分对局。",
-        )
+        + msg("club.only_completed_ranked_games_count")
         + "</i>"
     )
     rows = [
+        [ui.menu_link("collection", msg("club.my_collection"), "primary")],
         [
-            ui.menu_link(
-                "collection", tr("🐾 Моя коллекция", "🐾 My collection", "🐾 我的收藏"), "primary"
-            )
-        ],
-        [
-            ui.menu_link("week", tr("📅 Моя неделя", "📅 My week", "📅 本周战绩")),
-            ui.menu_link("stats", t("🏆 Результаты")),
+            ui.menu_link("week", msg("club.my_week_2")),
+            ui.menu_link("stats", msg("ui.results")),
         ],
         _back(),
     ]
@@ -210,7 +189,7 @@ def _awards(counts):
 
 def _collection(profile, counts):
     key = profile.get("animal")
-    title = tr("Редкие зверьки", "Rare animals", "稀有动物")
+    title = msg("club.rare_animals_2")
     items = []
     buttons = []
     for goal in GOALS:
@@ -227,22 +206,10 @@ def _collection(profile, counts):
                     "success" if selected else None,
                 )
             )
-    prompt = (
-        tr(
-            "Выбери зверька для новых партий. В начатых играх значок сохранится.",
-            "Pick an animal for new games. Current games keep their icons.",
-            "为新对局选择动物。进行中的对局保留原图标。",
-        )
-        if buttons
-        else tr(
-            "Выиграй первую партию на счёт, чтобы открыть сову.",
-            "Win your first ranked game to unlock the owl.",
-            "赢得第一局计分游戏即可解锁猫头鹰。",
-        )
-    )
+    prompt = msg("club.pick_an_animal_for_new") if buttons else msg("club.win_your_first_ranked_game")
     body = (
         f"🐾 <b>{title}</b>  ·  {len(buttons)}/{len(items)}\n\n"
-        + tr("Сейчас", "Selected", "当前")
+        + msg("club.selected")
         + "  "
         + players.animal_label(key)
         + "\n\n"
@@ -254,11 +221,11 @@ def _collection(profile, counts):
             [
                 ui.menu_link(
                     "awards",
-                    tr("🥇 Условия и прогресс", "🥇 Goals and progress", "🥇 目标与进度"),
+                    msg("club.goals_and_progress"),
                     "primary" if not buttons else None,
                 )
             ],
-            [ui.menu_link("animal", tr("🐾 Обычные зверьки", "🐾 Common animals", "🐾 普通动物"))],
+            [ui.menu_link("animal", msg("club.common_animals"))],
             _back(),
         ]
     )
@@ -292,17 +259,15 @@ async def week_screen(pool, uid, start: date):
 
 def _week(start, entries):
     current = start == week_start()
-    title = (
-        tr("Моя неделя", "My week", "本周战绩")
-        if current
-        else tr("Итоги недели", "Weekly recap", "每周回顾")
-    )
+    title = msg("club.my_week_3") if current else msg("club.weekly_recap_2")
     end = start + timedelta(days=6)
-    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    date_span = tr(
-        f"{start:%d.%m} → {end:%d.%m.%Y}",
-        f"{start.day} {months[start.month - 1]} → {end.day} {months[end.month - 1]} {end.year}",
-        f"{start.year}年{start.month}月{start.day}日 → {end.month}月{end.day}日",
+    months = read("shared", "calendar")["english_months"]
+    date_span = msg(
+        "club.week_range",
+        start=start,
+        end=end,
+        start_month=months[start.month - 1],
+        end_month=months[end.month - 1],
     )
     days = [0] * 7
     games = Counter()
@@ -317,43 +282,34 @@ def _week(start, entries):
     rows = []
     if stats.played:
         body += (
-            tr("Всего партий", "Games", "总场次")
+            msg("club.games_2")
             + f"  <b>{stats.played}</b>\n"
-            + t(
-                "Победы <b>{}</b>  ·  Поражения <b>{}</b>  ·  Ничьи <b>{}</b>",
-                stats.wins,
-                stats.losses,
-                stats.draws,
-            )
+            + msg("ui.wins_losses_draws", stats.wins, stats.losses, stats.draws)
             + "\n\n"
-            + tr("Дней с играми", "Active days", "活跃天数")
+            + msg("club.active_days")
             + f"  <b>{sum(1 for n in days if n)}</b> / 7\n"
-            + tr("Разных игр", "Different games", "游戏种类")
+            + msg("club.different_games")
             + f"  <b>{len(games)}</b>"
         )
         key, count = games.most_common(1)[0]
         if game := GAMES.get(key):
-            body += "\n\n" + tr("Чаще всего", "Most played", "最常玩")
+            body += "\n\n" + msg("club.most_played")
             body += f"  ·  {game.icon} <b>{escape(loc.title(game))}</b>  × {count}"
             rows.append([ui.menu_link("game." + key, f"{game.icon} {loc.title(game)}", "primary")])
     else:
-        body += tr(
-            "За эти дни нет завершённых партий на счёт.",
-            "No ranked games finished during this period.",
-            "这段时间没有已完成的计分对局。",
-        )
-        rows.append([ui.choose(caption="🤝 Позвать друга")])
+        body += msg("club.no_ranked_games_finished_during")
+        rows.append([ui.choose(caption=source("ui.invite_a_friend"))])
     rows.extend(
         [
             [
-                ui.menu_link("week.prev", tr("‹ Прошлая неделя", "‹ Last week", "‹ 上周"))
+                ui.menu_link("week.prev", msg("club.last_week"))
                 if current
-                else ui.menu_link("week", tr("Эта неделя ›", "This week ›", "本周 ›")),
-                ui.menu_link("alerts", tr("🔔 Уведомления", "🔔 Alerts", "🔔 提醒")),
+                else ui.menu_link("week", msg("club.this_week")),
+                ui.menu_link("alerts", msg("club.alerts")),
             ],
             [
-                ui.menu_link("awards", tr("🥇 Достижения", "🥇 Achievements", "🥇 成就")),
-                ui.menu_link("stats", t("🏆 Результаты")),
+                ui.menu_link("awards", msg("club.achievements_2")),
+                ui.menu_link("stats", msg("ui.results")),
             ],
             _back(),
         ]

@@ -23,7 +23,7 @@ from app.graphics.brand import (
     wordmark,
 )
 from app.graphics.rendering import artwork
-from app.locales import t, tr
+from app.locales import msg
 
 
 def _header(title, note, mascot, height, *, dark=False):
@@ -39,7 +39,7 @@ def _header(title, note, mascot, height, *, dark=False):
 @artwork
 def achievements(title, items):
     earned = sum(done >= goal for _, _, done, goal in items)
-    note = tr("Открыто", "Unlocked", "已解锁") + f"  {earned} / {len(items)}"
+    note = msg("play.unlocked") + f"  {earned} / {len(items)}"
     im = _header(title, note, pose("victory", "spin", "magic", "present"), 850)
     d = ImageDraw.Draw(im)
     for i, (icon, name, current, goal) in enumerate(items):
@@ -73,7 +73,7 @@ def achievements(title, items):
 @artwork
 def collection(title, items):
     count = sum(unlocked for _, _, unlocked, _ in items)
-    note = tr("В коллекции", "Collected", "已收集") + f"  {count} / {len(items)}"
+    note = msg("play.collected") + f"  {count} / {len(items)}"
     im = _header(title, note, pose("present", "love", "wink", "magic"), 814, dark=True)
     d = ImageDraw.Draw(im)
     gap = 15
@@ -106,7 +106,7 @@ def week(title, date_span, stats, days):
     d = ImageDraw.Draw(im)
     d.rounded_rectangle((PAD, 305, W - PAD, 447), 28, INK)
     for i, (label, value) in enumerate(
-        ((t("Победы"), stats.wins), (t("Ничьи"), stats.draws), (t("Поражения"), stats.losses))
+        ((msg("ui.wins"), stats.wins), (msg("ui.draws"), stats.draws), (msg("ui.losses"), stats.losses))
     ):
         x = PAD + i * SPAN // 3
         if i:
@@ -114,13 +114,11 @@ def week(title, date_span, stats, days):
         centre_x = x + SPAN // 6
         text(im, str(value), centre_x, 355, 60, PAPER, 218, "m")
         text(im, label, centre_x, 407, 31, DARK["dim"], 218, "m", face="Bold")
-    text(im, tr("Партий за день", "Games per day", "每日场次"), PAD, 504, 39, INK, 474, face="Bold")
-    total = tr("Всего", "Total", "共") + f"  {stats.played}"
+    text(im, msg("play.games_per_day"), PAD, 504, 39, INK, 474, face="Bold")
+    total = msg("play.total") + f"  {stats.played}"
     text(im, total, W - PAD, 504, 38, INK, 275, "r", face="Bold")
     underline(im, W - PAD - 88, 531, 88)
-    labels = tr(
-        "Пн Вт Ср Чт Пт Сб Вс", "Mon Tue Wed Thu Fri Sat Sun", "周一 周二 周三 周四 周五 周六 周日"
-    ).split()
+    labels = msg("play.mon_tue_wed_thu_fri").split()
     peak = max(days) or 1
     for i, (label, count) in enumerate(zip(labels, days, strict=True)):
         x = PAD + round(SPAN * (i + 0.5) / 7)

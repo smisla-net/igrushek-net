@@ -306,3 +306,10 @@ async def test_incomplete_clue_preserves_turn_and_draft_from_both_keyboards(sql)
     await press(sql, 0, action(m, "~" + answer[-1]))
     await press(sql, 0, action(m, "~ok"))
     assert (await current(sql))["state"]["cleared"] == [True]
+
+
+@pytest.mark.parametrize("query", ["бот fleet", "bot fleet", "练习 fleet"])
+async def test_localized_training_prefix(sql, query):
+    choices = await find(sql, query)
+    assert [row.id.split(":")[-1] for row in choices] == ["fleet"]
+    assert choices[0].title.endswith("С ботом")

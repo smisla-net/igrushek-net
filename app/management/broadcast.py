@@ -12,7 +12,7 @@ from aiogram.exceptions import (
 from aiogram.types import LinkPreviewOptions
 
 from app import db
-from app.locales import tr, using
+from app.locales import msg, using
 from app.management import audience
 from app.model import Invalid
 from app.play import ui
@@ -25,7 +25,7 @@ ELIGIBLE = """p.news AND p.can_message AND NOT u.blocked AND
 
 async def preview(conn, uid, lang, body):
     if not audience.admin(uid) or not body.strip() or len(body) > 650:
-        raise Invalid("Нужен текст до 650 символов.")
+        raise Invalid(msg("admin.text_required"))
     code = db.code()
     await conn.execute("DELETE FROM campaigns WHERE author=$1 AND status='draft'", uid)
     await conn.execute(
@@ -42,7 +42,7 @@ async def preview(conn, uid, lang, body):
 
 async def confirm(conn, uid, code, delay):
     if not audience.admin(uid) or delay not in (0, 60, 1440):
-        raise Invalid("Доступ закрыт.")
+        raise Invalid(msg("admin.access_denied"))
     updated = await conn.fetchval(
         """UPDATE campaigns c SET status='queued',
         send_at=now()+make_interval(mins=>$3)
@@ -54,12 +54,12 @@ async def confirm(conn, uid, code, delay):
         delay,
     )
     if not updated:
-        raise Invalid("Нет получателей или черновик устарел.")
+        raise Invalid(msg("admin.cannot_send"))
 
 
 async def cancel(conn, uid, code):
     if not audience.admin(uid):
-        raise Invalid("Доступ закрыт.")
+        raise Invalid(msg("admin.access_denied"))
     await conn.execute(
         """UPDATE campaigns SET status='cancelled',finished=now()
         WHERE id=$1 AND author=$2 AND status IN ('draft','queued')""",
@@ -108,9 +108,7 @@ async def deliver(pool, bot):
     delay = 0
     if lang and audience.admin(row["author"]):
         with using(lang):
-            keyboard = ui.markup(
-                [[ui.btn(tr("🔕 Отписаться", "🔕 Unsubscribe", "🔕 退订"), "news:stop")]]
-            )
+            keyboard = ui.markup([[ui.btn(msg("admin.unsubscribe"), "news:stop")]])
         try:
             await bot.send_message(
                 uid,

@@ -1,6 +1,7 @@
 """Coordinate a dig. Clues count every tomb, including those already excavated."""
 
 from app.games.duels.common import available, simultaneous, submit
+from app.locales.resources import compose, source
 from app.model import Game, State, View
 
 from .field import RNG, address, choose, grid, keyboard, nearby, private
@@ -34,21 +35,19 @@ def play(s: State, player: int, action: str) -> None:
             marked.append(address(pos, SIZE))
     if marked and first == second:
         s["opened"].append(first)
-        s["last"] = f"Вместе открыли гробницу в {marked[0]}!"
+        s["last"] = compose("tactics_dig.play_line").format(value1=marked[0])
     elif marked:
-        noun = "Вход" if len(marked) == 1 else "Входы"
-        s["last"] = f"🏺 {noun} в {' и '.join(marked)}."
+        noun = compose("tactics_dig.play") if len(marked) == 1 else compose("tactics_dig.play_2")
+        s["last"] = compose("tactics_dig.play_line_2").format(noun=noun, value2=" и ".join(marked))
     else:
-        spots = " и ".join(address(i, SIZE) for i in visited)
-        s["last"] = f"В {spots} только песок."
+        spots = compose("tactics_dig.play_3").join(address(i, SIZE) for i in visited)
+        s["last"] = compose("tactics_dig.play_line_3").format(spots=spots)
     if len(s["opened"]) >= 2:
         s["result"] = 3
     elif len(s["opened"]) + DAYS - s["rounds"] < 2:
         s["result"] = 4
         s["last"] += (
-            " Время истекло."
-            if s["rounds"] == DAYS
-            else " За последний день уже не открыть две гробницы."
+            compose("tactics_dig.play_4") if s["rounds"] == DAYS else compose("tactics_dig.play_5")
         )
 
 
@@ -57,24 +56,18 @@ def task(s: State) -> str:
     visible = sorted(set(s["survey"]).intersection(s["tombs"]).difference(s["opened"]))
     if visible:
         spots = ", ".join(address(i, SIZE) for i in visible)
-        return f"🏺 Видимые входы · {spots}\nДоговоритесь об одном входе и оба нажмите его."
+        return compose("tactics_dig.task_line").format(spots=spots)
     if DAYS - s["rounds"] <= 2 - len(s["opened"]):
-        return (
-            "⏳ Времени на разведку нет. Выберите одну точку и оба нажмите её. "
-            "Если там гробница, вы сразу её откроете."
-        )
-    return (
-        "⛏ Разведайте две разные точки. Числа покажут, сколько гробниц вокруг.\n"
-        "Если оба попадёте на одну гробницу, сразу её откроете."
-    )
+        return compose("tactics_dig.task")
+    return compose("tactics_dig.task_2")
 
 
 def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?pick")
     spot = s["pending"][player]
     if spot is None:
-        return "Клетка пока не выбрана.\n" + task(s)
-    return f"Твой выбор · {address(spot, SIZE)}. Осталось дождаться второго археолога."
+        return compose("tactics_dig.secret") + task(s)
+    return compose("tactics_dig.secret_line").format(value1=address(spot, SIZE))
 
 
 def view(s: State) -> View:
@@ -89,17 +82,17 @@ def view(s: State) -> View:
     rows = []
     if not done:
         rows = keyboard(cells, SIZE, _legal(s))
-        rows.append([("⛏ Мой выбор", "?pick")])
-    intro = s["last"] or "Откройте любые 2 из 3 гробниц за 6 дней."
+        rows.append([(compose("tactics_dig.view"), "?pick")])
+    intro = s["last"] or source("tactics.dig.open_any_2_of_the")
     status = intro if done else f"{intro}\n{task(s)}"
     return View(
         status,
         rows,
         grid(cells, SIZE),
         [
-            f"День {s['rounds'] + (not done)}/{DAYS}",
-            f"Открыто {len(s['opened'])} из {len(s['tombs'])}   ·   Цель 2",
-            "🏺 Закрыто   🏆 Открыто" if done else "🏺 Сюда вдвоём",
+            compose("tactics_dig.view_line").format(value1=s["rounds"] + (not done), DAYS=DAYS),
+            compose("tactics_dig.view_line_2").format(value1=len(s["opened"]), value2=len(s["tombs"])),
+            source("tactics.dig.sealed_open") if done else compose("tactics_dig.view_2"),
         ],
         coords="ru",
     )
@@ -107,15 +100,11 @@ def view(s: State) -> View:
 
 GAME = Game(
     "dig",
-    "Археологи",
+    source("games.tactics.dig.title"),
     "🏺",
     "coop",
-    "Найдите две гробницы. Чтобы открыть их, копайте вместе.",
-    "На карте 3 гробницы. Откройте любые 2 за 6 дней. Каждый день оба тайно выбирают клетку. "
-    "На разных клетках вы быстрее разведаете поле. Цифры показывают число гробниц вокруг, "
-    "включая диагонали и уже открытые гробницы. Один археолог находит вход 🏺. "
-    "Чтобы открыть гробницу 🏆, оба нажмите её в один день. Так можно открыть даже скрытую "
-    "гробницу с первой попытки. Игра заканчивается, когда на победу уже не хватает дней.",
+    source("games.tactics.dig.summary"),
+    source("games.tactics.dig.rules"),
     new,
     view,
     play,

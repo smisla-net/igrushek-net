@@ -2,6 +2,7 @@
 
 from functools import partial
 
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import (
@@ -142,7 +143,7 @@ def _view(state: State, *, giveaway: bool = False) -> View:
     if "result" in state:
         status = end_note(state)
         if giveaway and state["result"] in (0, 1) and "_retired" not in state:
-            status += ".\nВ поддавках это победа."
+            status += compose("boards_draughts.view")
         return View(status, grid=rows_of(cells), lines=[*lines, *status.splitlines()], coords="chess")
 
     moves = _moves(state)
@@ -150,27 +151,43 @@ def _view(state: State, *, giveaway: bool = False) -> View:
     choices = {square(i) for i in (moves[NAMES[selected]] if selected else moves)}
     rows = piece_keyboard(cells, selected, choices, can_cancel=not state["taken"])
     if state["taken"]:
-        prompt = f"Продолжай бить с {selected}. Нажми 🟢. Через × прыгать нельзя."
+        prompt = compose("boards_draughts.view_line").format(selected=selected)
     elif selected:
-        label = "Дамка" if board[NAMES[selected]].isupper() else "Шашка"
-        action = "Нажми 🟢 для взятия." if forced else "Нажми 🟢 для хода."
-        prompt = f"{label} на {selected}. {action}"
+        label = (
+            compose("boards_draughts.view_2")
+            if board[NAMES[selected]].isupper()
+            else compose("boards_draughts.view_3")
+        )
+        action = (
+            source("boards.draughts.tap_to_capture") if forced else source("boards.draughts.tap_to_move")
+        )
+        prompt = compose("boards_draughts.view_line_2").format(
+            label=label, selected=selected, action=action
+        )
     else:
-        color = "белую" if colors[player] == "w" else "чёрную"
-        prompt = f"Нажми {color} шашку. Если хода нет, кнопка неактивна."
+        color = (
+            compose("boards_draughts.view_4")
+            if colors[player] == "w"
+            else compose("boards_draughts.view_5")
+        )
+        prompt = compose("boards_draughts.view_line_3").format(color=color)
         if forced:
-            prompt = "Бить обязательно. Нажми одну из активных шашек."
+            prompt = compose("boards_draughts.view_6")
         elif not state["last"]:
             goal = (
-                "Отдай все шашки или останься без ходов."
+                source("boards.draughts.lose_all_your_pieces_or")
                 if giveaway
-                else "Оставь соперника без шашек или ходов."
+                else source("boards.draughts.capture_or_block_all_opposing")
             )
-            prompt += f"\nЗатем нажми 🟢 по диагонали. {goal}"
+            prompt += compose("boards_draughts.view_line_4").format(goal=goal)
     if state["taken"]:
-        lines.append(f"Взято за ход · {len(state['taken'])}")
+        lines.append(compose("boards_draughts.view_line_5").format(value1=len(state["taken"])))
     else:
-        lines.append(f"Выбрано {selected}" if selected else f"Доступно шашек · {len(choices)}")
+        lines.append(
+            compose("boards_draughts.view_line_6").format(selected=selected)
+            if selected
+            else compose("boards_draughts.view_line_7").format(value1=len(choices))
+        )
     return View(
         prompt,
         rows,
@@ -195,15 +212,15 @@ def _pool_draw(state: State, changed: bool) -> str:
         moved = _colors(state)[1 - state["turn"]].upper()
         state["chase"] += int(moved == lone)
         if state["chase"] >= 13:
-            return "Одинокая дамка продержалась 13 ходов"
+            return source("boards.draughts.the_lone_king_survived_13")
         if [board[i] for i in LONG_DIAGONAL if board[i] != "."] == [lone]:
             state["road"] += int(moved != lone)
             if state["road"] >= 5:
-                return "Пять ходов на большой дороге"
+                return source("boards.draughts.5_moves_on_the_long")
         else:
             state["road"] = 0
     if state["stable"] >= 60:
-        return "30 ходов без взятий и превращений"
+        return source("boards.draughts.30_moves_without_a_capture")
     return ""
 
 
@@ -215,7 +232,7 @@ def _draw(state: State, giveaway: bool, king: bool, capture: bool, promotion: bo
     seen = state["seen"]
     seen[key] = seen.get(key, 0) + 1
     if seen[key] >= 3:
-        return "Троекратное повторение"
+        return source("boards.common.threefold_repetition")
     if _colors(state) == "bw":
         return _pool_draw(state, capture or promotion)
 
@@ -224,7 +241,7 @@ def _draw(state: State, giveaway: bool, king: bool, capture: bool, promotion: bo
     state["quiet"] = state["quiet"] + 1 if king and not capture else 0
     limit = 25 if not giveaway and total in (6, 7) else 15
     if state["quiet"] >= 2 * limit:
-        return f"{limit} ходов одними дамками"
+        return compose("boards_draughts.draw_line").format(limit=limit)
     if giveaway:
         return ""
 
@@ -232,7 +249,7 @@ def _draw(state: State, giveaway: bool, king: bool, capture: bool, promotion: bo
     if total <= 7 and "W" in board and "B" in board:
         limit = 5 if total <= 3 else 30 if total <= 5 else 60
         if state["stable"] >= 2 * limit:
-            return f"{limit} ходов без изменения сил"
+            return compose("boards_draughts.draw_line_2").format(limit=limit)
 
     # Against a lone king the stronger side has its own move allowance.
     # The shorter count applies when the lone king holds a1–h8 alone.
@@ -246,14 +263,14 @@ def _draw(state: State, giveaway: bool, king: bool, capture: bool, promotion: bo
         if board.count(color) >= 3 and not promotion:
             state["chase"] += int(side != state["turn"])
             if state["chase"] >= 15:
-                return "Лимит преследования дамки"
+                return source("boards.draughts.king_chase_limit_reached")
         elif board.count(color) < 3:
             state["chase"] = 0
         road = [board[i] for i in LONG_DIAGONAL if board[i] != "."]
         if total == 4 and road == [enemy]:
             state["road"] += int(side != state["turn"])
             if state["road"] >= 5 and not _must_take(reply):
-                return "Одинокая дамка на большой дороге"
+                return source("boards.draughts.lone_king_on_the_long")
         else:
             state["road"] = 0
     return ""
@@ -266,8 +283,8 @@ def _play(state: State, player: int, action: str, *, giveaway: bool) -> None:
     if not selected:
         if action not in {"s" + square(i) for i in moves}:
             if _must_take(moves):
-                raise Invalid("Выбери шашку, которая может бить.")
-            raise Invalid("Выбери свою шашку, у которой есть ход.")
+                raise Invalid(source("boards.draughts.choose_a_piece_that_can"))
+            raise Invalid(source("boards.draughts.choose_one_of_your_pieces"))
         state["selected"] = action[1:]
         return
     if action == "cancel" and not state["taken"]:
@@ -276,7 +293,7 @@ def _play(state: State, player: int, action: str, *, giveaway: bool) -> None:
 
     origin = NAMES[selected]
     if action not in {"m" + selected + square(i) for i in moves[origin]}:
-        raise Invalid("Нажми 🟢 для этой шашки.")
+        raise Invalid(source("boards.draughts.tap_for_this_piece"))
     target = NAMES[action[3:]]
     enemy = moves[origin][target]
     board = state["board"]
@@ -306,9 +323,11 @@ def _play(state: State, player: int, action: str, *, giveaway: bool) -> None:
     reply = _moves(state)
     if not reply:
         blocked = _colors(state)[1 - player]
-        side = "белых" if blocked == "w" else "чёрных"
+        side = compose("boards_draughts.play") if blocked == "w" else compose("boards_draughts.play_2")
         reason = (
-            f"У {side} нет ходов" if blocked in "".join(board).lower() else f"У {side} не осталось шашек"
+            compose("boards_draughts.play_line").format(side=side)
+            if blocked in "".join(board).lower()
+            else compose("boards_draughts.play_line_2").format(side=side)
         )
         state.update(result=1 - player if giveaway else player, reason=reason)
     elif reason := _draw(state, giveaway, king, enemy is not None, promotion, reply):
@@ -323,29 +342,26 @@ def _giveaway(state: State, player: int, action: str) -> None:
     _play(state, player, action, giveaway=True)
 
 
-_RULES = (
-    "Нажми шашку, затем 🟢. Ходи вперёд по диагонали. Бить надо до конца, можно назад. "
-    "На дальнем ряду сразу получишь дамку. Она ходит по всей диагонали."
-)
+_RULES = compose("boards_draughts.rules")
 
 DRAUGHTS = Game(
     "draughts",
-    "Русские шашки",
+    source("games.boards.draughts.title"),
     "⚪",
     "board",
-    "Сруби все чужие шашки или запри их.",
-    "Оставь соперника без ходов. " + _RULES,
+    source("games.boards.draughts.summary"),
+    compose("boards_draughts.draughts") + _RULES,
     _new,
     _view,
     _regular,
 )
 GIVEAWAY = Game(
     "giveaway",
-    "Шашки-поддавки",
+    source("games.boards.giveaway.title"),
     "🎁",
     "board",
-    "Вынуди соперника забрать все твои шашки.",
-    "Отдай все шашки или останься без ходов. " + _RULES,
+    source("games.boards.giveaway.summary"),
+    compose("boards_draughts.giveaway") + _RULES,
     _new,
     partial(_view, giveaway=True),
     _giveaway,
@@ -353,12 +369,11 @@ GIVEAWAY = Game(
 
 POOL = Game(
     "pool",
-    "Пул-шашки",
+    source("games.boards.pool.title"),
     "🔘",
     "board",
-    "Начинают чёрные. Дамку получишь только в конце хода.",
-    "Оставь соперника без ходов. Нажми шашку, затем 🟢. Ходи вперёд по диагонали. "
-    "Бить надо до конца, можно назад. Дамку получишь лишь в конце хода на дальнем ряду. Она ходит по всей диагонали.",
+    source("games.boards.pool.summary"),
+    source("games.boards.pool.rules"),
     _pool_new,
     _view,
     _regular,

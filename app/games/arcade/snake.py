@@ -3,6 +3,7 @@
 import random
 
 from app.games.boards.common import by_score, check_turn
+from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
 from .common import neighbors, screen
@@ -57,8 +58,11 @@ def _view(state: State) -> View:
         cells[pos] = "🟩" + cells[pos]
     buttons = [(arrow, action) if action in moves else ("·", "-") for action, arrow in ARROWS.items()]
     a, b = (len(snake) - 3 for snake in state["snakes"])
-    lines = [f"① 🔵 {a} из 4    ② 🟠 {b} из 4", f"Ходов осталось · {state['remaining']}"]
-    prompt = f"Голова змейки {HEAD[state['turn']]}. Нажми стрелку рядом с головой, чтобы сделать шаг.\nСобери 4 🍎 или запри соперника."
+    lines = [
+        compose("arcade_snake.view_line").format(a=a, b=b),
+        compose("arcade_snake.view_line_2").format(value1=state["remaining"]),
+    ]
+    prompt = compose("arcade_snake.view_line_3").format(value1=HEAD[state["turn"]])
     return screen(state, 7, cells, [buttons], prompt, lines)
 
 
@@ -66,7 +70,7 @@ def _play(state: State, player: int, action: str) -> None:
     check_turn(state, player, action)
     moves = _options(state)
     if action not in moves:
-        raise Invalid("Выбери стрелку в сторону зелёной клетки.")
+        raise Invalid(source("boards.snake.choose_an_arrow_toward_a"))
     pos = moves[action]
     snake = state["snakes"][player]
     snake.insert(0, pos)
@@ -77,24 +81,23 @@ def _play(state: State, player: int, action: str) -> None:
     state["turn"] = 1 - player
     state["remaining"] -= 1
     if len(snake) == 7:
-        state.update(result=player, reason="Собраны четыре яблока")
+        state.update(result=player, reason=source("boards.snake.four_apples_eaten"))
     elif not _options(state):
-        state.update(result=player, reason="Соперник в ловушке")
+        state.update(result=player, reason=source("boards.snake.rival_trapped"))
     elif not state["remaining"]:
         winner = by_score(*(len(body) for body in state["snakes"]))
-        state.update(result=winner, reason="Сыграно 40 ходов")
+        state.update(result=winner, reason=source("boards.snake.40_moves_played"))
     elif not state["apples"]:
         _refill(state)
 
 
 SNAKE = Game(
     "snake",
-    "Две змейки",
+    source("games.boards.snake.title"),
     "🐍",
     "duel",
-    "Съешь 4 яблока или запри соперника.",
-    "Собери 4 🍎 или запри соперника. Стрелкой шагни на зелёную клетку. Можно на место кончика своего хвоста. "
-    "Яблоко удлиняет змейку. После 40 ходов побеждает тот, кто съел больше.",
+    source("games.boards.snake.summary"),
+    source("games.boards.snake.rules"),
     _new,
     _view,
     _play,

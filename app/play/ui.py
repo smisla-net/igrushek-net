@@ -16,19 +16,20 @@ from app.catalog import ALL, GAMES, TRAIN, next_games, search
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture
 from app.graphics.rendering import Artwork
-from app.locales import t, tr
+from app.locales import msg, t
+from app.locales.resources import source
 from app.model import Game, View
 from app.play import drafts, live, players
 from app.play.players import ANIMALS, Players, public_rules
 
 CAT_LABELS = {
-    "board": "♟ На доске",
-    "duel": "⚡ Дуэли",
-    "word": "💬 Слова",
-    "coop": "🤝 Команда",
-    "solo": "🧩 Логика",
+    "board": source("ui.boards"),
+    "duel": source("ui.duels"),
+    "word": source("ui.words"),
+    "coop": source("ui.co_op"),
+    "solo": source("ui.puzzles"),
 }
-HOME = "⌂ Меню"
+HOME = source("ui.home")
 PER_PAGE = 7
 _CELL = Button(text="·", callback_data="-", style=None)
 
@@ -49,11 +50,11 @@ class PrivateMap:
     pair: Players | None = None
 
     def render(self):
-        pair = self.pair or Players([t("Игрок"), t("Игрок")], ("🐻", "🦊"))
+        pair = self.pair or Players([msg("ui.player"), msg("ui.player")], ("🐻", "🦊"))
         names = list(pair.names)
-        names[self.seat] = t("Вы")
+        names[self.seat] = msg("ui.you")
         return picture.board(
-            t("Ваш флот"),
+            msg("ui.your_fleet"),
             "duel",
             "⚓",
             names,
@@ -79,9 +80,9 @@ def markup(rows):
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def choose(key="", caption="💬 Выбрать чат"):
+def choose(key="", caption=None):
     return btn(
-        t(caption),
+        t(caption) if caption is not None else msg("ui.choose_chat"),
         style="primary",
         switch_inline_query=key,
     )
@@ -109,7 +110,7 @@ def menu(profile, username):
 
     if page == "animal":
         choice = profile.get("animal")
-        current = players.animal_label(choice) if choice in players.ALL_ANIMALS else t("🎲 Случайный")
+        current = players.animal_label(choice) if choice in players.ALL_ANIMALS else msg("ui.random")
         options = [
             menu_link(
                 "animal." + key,
@@ -123,41 +124,39 @@ def menu(profile, username):
             [
                 menu_link(
                     "animal.random",
-                    t("🎲 Случайный зверёк"),
+                    msg("ui.random_animal"),
                     "success" if choice not in players.ALL_ANIMALS else None,
                 )
             ]
         )
-        rows.append([menu_link("stats", t("🏆 Результаты")), home])
+        rows.append([menu_link("stats", msg("ui.results")), home])
         return screen(
-            t("Мой зверёк"),
+            msg("ui.my_animal"),
             current,
-            t(
-                "🐾 <b>Мой зверёк</b>  ·  {}\n\nВыбери значок для новых игр. Он появится рядом с твоим именем и ходами.\n\nЕсли вы выбрали одного зверька, он останется у автора приглашения. Гость получит другого на эту партию.",
-                current,
-            ),
+            msg("ui.my_animal_pick_an_icon", current),
         )
     if page.startswith("game."):
         g = GAMES.get(page.partition("/")[0].split(".")[1])
         if g:
-            rows.append([choose(g.key, t("🤝 Позвать друга"))])
+            rows.append([choose(g.key, msg("ui.invite_a_friend"))])
             if g.key in TRAIN:
-                rows.append([menu_link("train." + g.key, t("🤖 Потренироваться"))])
+                rows.append([menu_link("train." + g.key, msg("ui.practice"))])
             rows.append(
                 [
                     menu_link(
-                        "fav." + g.key, t("★ Убрать из любимых") if g.key in fav else t("☆ В любимые")
+                        "fav." + g.key,
+                        msg("ui.remove_favorite") if g.key in fav else msg("ui.add_favorite"),
                     )
                 ]
             )
             rows.append([example_button(g)])
             back = page.partition("/")[2] or "cat." + g.category + ".0"
-            rows.append([menu_link(back, t("‹ К списку")), home])
+            rows.append([menu_link(back, msg("ui.back_to_list")), home])
             return screen(
                 loc.title(g),
-                t("Два игрока  /  ") + t(picture.CATS[g.category]),
-                t(
-                    "{} <b>{}</b>\n\n{}\n\n<i>Нажми «Позвать друга» и выбери игру в подсказке Telegram. Можно также набрать <code>@{} {}</code> в переписке.</i>",
+                msg("ui.two_players") + t(picture.CATS[g.category]),
+                msg(
+                    "ui.tap_invite_a_friend_and",
                     g.icon,
                     escape(loc.title(g)),
                     escape(public_rules(loc.rules(g))),
@@ -171,19 +170,14 @@ def menu(profile, username):
     if page == "help":
         rows.extend(
             [
-                [choose(), choose(t("проба "), t("Разминка вдвоём"))],
-                [menu_link("cat.all.0", t("Каталог")), home],
+                [choose(), choose(msg("ui.practice_2"), msg("ui.warm_up_for_two"))],
+                [menu_link("cat.all.0", msg("ui.games")), home],
             ]
         )
         return screen(
-            t("Как играть"),
-            t("Два игрока  /  один чат"),
-            t(
-                "🎲 <b>Как начать</b>\nВ чате с другом набери <code>@{}</code> и пробел. Выбери игру. Другу нужно нажать «В игру». В группе играет первый откликнувшийся.\n\n🔎 Ищи по названию, эмодзи или словам «вместе», «дуэли», «слова», «доска». В приглашении есть «Пример хода».\n\n🐾 <b>Чей ход?</b>\nЗверьки отмечают игроков. Нажми «Кто я?», если запутался. Кнопка «💡 Подсказка» покажет твой следующий шаг только тебе.\n\n🔒 После /start я пришлю тебе личную карточку, когда начнётся игра вдвоём. Отключить это можно в разделе «Мои партии».\n\n🔒 Слова набирай кнопками. Черновик видишь только ты. «Ввести текстом» оставит в чате отметку о ходе.\n\n🤖 Тренировка  ·  <code>@{} бот море</code>\n🤝 Без статистики  ·  <code>@{} проба</code>\n\n<i>Партия хранится 72 часа после хода. Бот получает нажатия и текст запросов по мере набора.</i>",
-                username,
-                username,
-                username,
-            ),
+            msg("ui.how_to_play"),
+            msg("ui.two_players_one_chat"),
+            msg("ui.start_a_game_in_a", username, username, username) + "\n\n" + msg("play.studio_link"),
             "💬",
             "coop",
         )
@@ -192,13 +186,13 @@ def menu(profile, username):
             _, category, n = page.split(".")
             n = int(n)
             games = search("") if category == "all" else [g for g in ALL if g.category == category]
-            title = t(picture.CATS.get(category, "Все игры"))
+            title = t(picture.CATS.get(category, source("ui.all_games")))
             icon = {"board": "♟️", "word": "💬", "coop": "🤝", "duel": "⚡"}.get(category, "🎲")
             prefix = f"cat.{category}."
         elif page == "fav" or page.startswith("cat.fav."):
             games = [GAMES[k] for k in fav if k in GAMES]
             title, icon, category, n, prefix = (
-                t("Любимые"),
+                msg("ui.favorites"),
                 "⭐",
                 "board",
                 0 if page == "fav" else int(page.split(".")[-1]),
@@ -206,7 +200,7 @@ def menu(profile, username):
             )
         else:
             games = search(page[5:])[:PER_PAGE]
-            title, icon, category, n, prefix = t("Поиск"), "🔎", "word", 0, ""
+            title, icon, category, n, prefix = msg("ui.search"), "🔎", "word", 0, ""
         pages = max(1, (len(games) + PER_PAGE - 1) // PER_PAGE)
         n = min(max(0, n), pages - 1)
         for g in games[n * PER_PAGE : (n + 1) * PER_PAGE]:
@@ -220,35 +214,31 @@ def menu(profile, username):
                     menu_link(prefix + str((n + 1) % pages), "›"),
                 ]
             )
-        rows.append([menu_link("random", t("🎲 Случайная")), home])
+        rows.append([menu_link("random", msg("ui.random_game")), home])
         hint = (
-            t("Выбери игру или напиши её название.")
+            msg("ui.pick_a_game_or_type")
             if games
-            else (
-                t("Открой игру и нажми «☆ В любимые».")
-                if page == "fav"
-                else t("Ничего не нашлось. Попробуй написать «море» или «шахматы».")
-            )
+            else (msg("ui.open_a_game_and_tap") if page == "fav" else msg("ui.no_match_try_fleet_or"))
         )
         if not games:
-            rows.insert(0, [menu_link("cat.all.0", t("Все игры"), "primary")])
+            rows.insert(0, [menu_link("cat.all.0", msg("ui.all_games"), "primary")])
         return screen(
             title,
-            t("Страница {} из {}", n + 1, pages) if games else t("Пока пусто"),
+            msg("ui.page_of", n + 1, pages) if games else msg("ui.nothing_here_yet"),
             f"{icon} <b>{title}</b>\n\n{hint}",
             icon,
             category,
         )
     rows = [
         [
-            menu_link("cat.all.0", t("🎲 Все игры  ·  {}", len(ALL)), "primary"),
-            menu_link("random", t("Случайная")),
+            menu_link("cat.all.0", msg("ui.all_games_2", len(ALL)), "primary"),
+            menu_link("random", msg("ui.random_2")),
         ]
     ]
     rows.append(
         [
-            menu_link("club", tr("🏆 Игровой клуб", "🏆 Game club", "🏆 游戏俱乐部"), "primary"),
-            menu_link("daily", tr("☀️ Игра дня", "☀️ Daily game", "☀️ 今日游戏")),
+            menu_link("club", msg("play.game_club"), "primary"),
+            menu_link("daily", msg("play.daily_game")),
         ]
     )
     cats = [
@@ -259,26 +249,19 @@ def menu(profile, username):
     rows.extend(cats[i : i + 2] for i in range(0, len(cats), 2))
     rows.extend(
         [
-            [menu_link("fav", t("⭐ Любимые")), menu_link("stats", t("🏆 Результаты"))],
-            [menu_link("animal", t("🐾 Мой зверёк")), menu_link("help", t("Как играть"))],
-            [menu_link("cards", t("🔒 Мои партии")), choose()],
+            [menu_link("fav", msg("ui.favorites_2")), menu_link("stats", msg("ui.results"))],
+            [menu_link("animal", msg("ui.my_animal_2")), menu_link("help", msg("ui.how_to_play"))],
+            [menu_link("cards", msg("ui.my_games")), choose()],
         ]
     )
-    controls = [
-        menu_link("settings", tr("🌐 Настройки · Language", "🌐 Settings · 语言", "🌐 设置 · Language"))
-    ]
+    controls = [menu_link("settings", msg("play.settings"))]
     if profile.get("is_admin"):
-        controls.append(btn("📊 Админка", "a:home"))
+        controls.append(btn(msg("admin.open"), "a:home"))
     rows.append(controls)
     return screen(
-        t("Во что сыграем?"),
-        t("Выбирай игру и зови друга"),
-        "🎲 "
-        + t(
-            "<b>Игрушек.нет</b>  ·  {} игр для двоих\n\nЗови друга прямо в переписке. Набери <code>@{}</code> и пробел, чтобы пролистать все игры. Название вводить не обязательно.\n\n<i>Набери «вместе» для игр в команде, «дуэли» для соревнований или «море» для морского боя.</i>",
-            len(ALL),
-            username,
-        ),
+        msg("ui.what_shall_we_play"),
+        msg("ui.pick_a_game_and_invite"),
+        "🎲 " + msg("ui.igrushek_net_games_for_two", len(ALL), username),
     )
 
 
@@ -290,7 +273,7 @@ def paragraphs(value: str) -> str:
         if not line:
             continue
         if blocks and (
-            line.startswith(("• ", t("🟩 На месте"))) or (line[:3].isdigit() and " → " in line)
+            line.startswith(("• ", msg("ui.exact"))) or (line[:3].isdigit() and " → " in line)
         ):
             blocks[-1] += "\n" + line
         else:
@@ -299,27 +282,27 @@ def paragraphs(value: str) -> str:
 
 
 def example_button(g):
-    return btn(t("Пример хода"), "ex:" + g.key)
+    return btn(msg("ui.example"), "ex:" + g.key)
 
 
 def invitation(g: Game, name, training=False, practice=False):
     if practice:
-        return t(
-            "{} <b>{} · Разминка вдвоём</b>\n\n{}\n\n👋 <b>{}</b> зовёт поиграть без записи в статистику.\n\n↔️ Стрелки меняют игру и сбрасывают поле.\n\n🎮 <i>Нажми «В игру», чтобы присоединиться.</i>",
+        return msg(
+            "ui.warm_up_invites_you_to",
             g.icon,
             escape(loc.title(g)),
             escape(loc.summary(g)),
             user_html(name),
         )
     if training:
-        return t(
-            "🤖 <b>{} · Тренировка</b>\n\n{} играет с ботом.\n\n{}",
+        return msg(
+            "ui.practice_is_playing_against_the",
             escape(loc.title(g)),
             user_html(name),
             escape(loc.summary(g)),
         )
-    return t(
-        "{} <b>{}</b>\n\n👋 <b>{}</b> зовёт сыграть!\n\n{}\n\n🎮 <i>Нажми «В игру», чтобы присоединиться.</i>",
+    return msg(
+        "ui.invites_you_to_play_tap",
         g.icon,
         escape(loc.title(g)),
         user_html(name),
@@ -331,9 +314,9 @@ def invite_buttons(g, key, training):
     return markup(
         [
             [
-                btn(t("Начать тренировку") if training else t("В игру"), key, "success"),
+                btn(msg("ui.start_practice") if training else msg("ui.join"), key, "success"),
                 example_button(g),
-                btn(t("Правила"), "r:" + g.key),
+                btn(msg("ui.rules"), "r:" + g.key),
             ]
         ]
     )
@@ -347,8 +330,8 @@ def offers(games, name, code, thumbs, training=False, practice=False):
             InlineQueryResultArticle(
                 id=key,
                 title=loc.title(g)
-                + (t(" · С ботом") if training else t(" · Разминка") if practice else ""),
-                description=("" if training else t("Вместе · ") if g.cooperative else t("Дуэль · "))
+                + (msg("ui.practice_3") if training else msg("ui.warm_up") if practice else ""),
+                description=("" if training else msg("ui.co_op_2") if g.cooperative else msg("ui.duel"))
                 + loc.summary(g),
                 thumbnail_width=256 if g.key in thumbs else None,
                 thumbnail_height=256 if g.key in thumbs else None,
@@ -366,12 +349,12 @@ def result_line(result, names):
     if result is None:
         return ""
     if result == 2:
-        return t("🤝 Ничья")
+        return msg("ui.draw")
     if result == 3:
-        return t("🏆 Общая победа!")
+        return msg("ui.you_won_together")
     if result == 4:
-        return t("🌧 В этот раз не получилось")
-    return t("🏆 Победа · ") + (
+        return msg("ui.try_again_next_time")
+    return msg("ui.winner") + (
         user_html(names[result]) if " " in names[result] else escape(names[result])
     )
 
@@ -379,25 +362,25 @@ def result_line(result, names):
 def word_rows(g, state, act, private):
     extra = []
     if not drafts.typing(g, state):
-        extra = [[act(t("⌨ Назвать слово"), "~open", "primary")]]
+        extra = [[act(msg("ui.guess_word"), "~open", "primary")]]
     else:
         if g.key == "letters":
-            extra.append([act(t("‹ Выбрать одну букву"), "~back")])
+            extra.append([act(msg("ui.pick_one_letter"), "~back")])
         keys = [[act(c, "~" + c.lower()) for c in row] for row in drafts.LAYOUT]
         keys.extend(
             [
                 [
                     act("Ё", "~ё"),
                     act("⌫", "~del"),
-                    act(t("Стереть"), "~clear"),
-                    act(t("Моё слово"), "~show"),
+                    act(msg("ui.clear"), "~clear"),
+                    act(msg("ui.my_word"), "~show"),
                 ],
-                [act(t("✓ Подтвердить"), "~ok", "success")],
+                [act(msg("ui.confirm"), "~ok", "success")],
             ]
         )
         extra.extend(keys)
     if not private:
-        extra[-1].append(act(t("Ввести текстом ↗"), "input"))
+        extra[-1].append(act(msg("ui.type_instead"), "input"))
     return extra
 
 
@@ -407,8 +390,8 @@ def next_screen(choice, labels, act):
         game = GAMES[choice["game"]]
         sender = user_html(labels[choice["seat"]])
         receiver = user_html(labels[1 - choice["seat"]])
-        text = t(
-            "{} <b>{}</b>\n\n{} предлагает сыграть на счёт.\n\n{}\n\n🎮 {}, нажми «В игру», чтобы начать.",
+        text = msg(
+            "ui.proposes_a_ranked_game_tap",
             game.icon,
             escape(loc.title(game)),
             sender,
@@ -417,17 +400,17 @@ def next_screen(choice, labels, act):
         )
         return Screen(
             picture.cover(
-                loc.title(game), t("Сыграем ещё?"), game.icon, game.category, game_key=game.key
+                loc.title(game), msg("ui.another_game"), game.icon, game.category, game_key=game.key
             ),
             text,
             markup(
                 [
                     [
-                        act(t("В игру"), "!accept." + choice["token"], "success"),
+                        act(msg("ui.join"), "!accept." + choice["token"], "success"),
                         example_button(game),
-                        btn(t("Правила"), "r:" + game.key),
+                        btn(msg("ui.rules"), "r:" + game.key),
                     ],
-                    [act(t("Вернуться к итогам"), "!close")],
+                    [act(msg("ui.back_to_results"), "!close")],
                 ]
             ),
         )
@@ -437,17 +420,15 @@ def next_screen(choice, labels, act):
     pages = (len(ALL) + 8) // 9
     rows.append(
         [
-            act(t("‹ Назад"), f"!pick.{(page - 1) % pages}"),
+            act(msg("ui.back"), f"!pick.{(page - 1) % pages}"),
             btn(f"{page + 1} / {pages}", disabled=DisabledButton()),
-            act(t("Дальше ›"), f"!pick.{(page + 1) % pages}"),
+            act(msg("ui.next"), f"!pick.{(page + 1) % pages}"),
         ]
     )
-    rows.append([act(t("Вернуться к итогам"), "!close")])
+    rows.append([act(msg("ui.back_to_results"), "!close")])
     return Screen(
-        picture.cover(t("Ещё вдвоём"), t("Выбор игры"), "🎲"),
-        t(
-            "🎲 <b>Во что сыграем?</b>\n\nВыбери игру на двоих. Второй игрок подтвердит старт.\n\n🏆 Результат прошлой партии уже в профиле."
-        ),
+        picture.cover(msg("ui.play_again"), msg("ui.pick_a_game"), "🎲"),
+        msg("ui.what_shall_we_play_pick"),
         markup(rows),
     )
 
@@ -458,7 +439,7 @@ def board_view(g, state, pair):
         view = pair.decorate(
             loc.local_view(g.key, g.view({k: v for k, v in state.items() if k != "result"}))
         )
-        view.status = t("{} завершает партию досрочно.", pair.label(state["_retired"]))
+        view.status = msg("ui.resigned", pair.label(state["_retired"]))
         view.lines = [view.status]
         if g.key == "cipher":
             view.grid.pop()  # discard the unfinished draft on resignation
@@ -483,7 +464,7 @@ def match_screen(m, username=None, *, controls_only=False, compact=False):
         return Screen(
             picture.cover(
                 loc.title(g),
-                t("Тренировка") if training else t("Ждём второго игрока"),
+                msg("ui.practice_4") if training else msg("ui.waiting_for_a_friend"),
                 g.icon,
                 g.category,
                 game_key=g.key,
@@ -504,7 +485,7 @@ def match_screen(m, username=None, *, controls_only=False, compact=False):
             return btn(
                 label,
                 style="primary",
-                switch_inline_query_current_chat=f"{tr('ход', 'move', 'move')} {mid} {version} ",
+                switch_inline_query_current_chat=f"{msg('play.move')} {mid} {version} ",
             )
         return btn(label, f"g:{mid}:{version}:{action}", style)
 
@@ -527,14 +508,14 @@ def match_screen(m, username=None, *, controls_only=False, compact=False):
                 rows = []
             rows.extend(word_rows(g, state, act, private))
             if drafts.typing(g, state):
-                view.status += t("\n⌨️ Набери слово и нажми «Подтвердить».")
+                view.status += msg("ui.enter_a_word_and_tap")
                 if private:
-                    view.status += t(" Или напиши слово в этот чат.")
+                    view.status += msg("ui.or_send_a_word_in")
                     if error := state.get("_input_error"):
                         view.status += "\n⚠ " + loc.translate(g.key, error)
     title = f"{g.icon} <b>{escape(loc.title(g))}</b>"
     if practice:
-        title += t("  ·  Разминка без счёта")
+        title += msg("ui.unranked_warm_up")
     if result is None:
         info = user_html(pair.headline(state, private))
     else:
@@ -547,56 +528,56 @@ def match_screen(m, username=None, *, controls_only=False, compact=False):
         body += "\n\n" + status
     if result is not None:
         if m["replay"] is not None:
-            body += t("\n\n{} предлагает реванш.", user_html(labels[m["replay"]]))
+            body += msg("ui.wants_a_rematch", user_html(labels[m["replay"]]))
         if private:
-            rows.append([menu_link("train." + g.key, t("Ещё раз"), "success")])
+            rows.append([menu_link("train." + g.key, msg("ui.try_again"), "success")])
         elif not practice and "_contest" not in state:
             rows.append(
                 [
                     act(
-                        t("Ещё партию")
+                        msg("ui.play_again_2")
                         if 0 in m.get("users", [])
-                        else (t("Принять реванш") if m["replay"] is not None else t("Реванш")),
+                        else (msg("ui.accept_rematch") if m["replay"] is not None else msg("ui.rematch")),
                         "!again",
                         "success",
                     ),
-                    btn(t("Другие игры"), switch_inline_query_current_chat=""),
+                    btn(msg("ui.more_games"), switch_inline_query_current_chat=""),
                 ]
             )
             if username and not direct and 0 not in m.get("users", []) and m["replay"] is None:
-                rows.append([act(t("🎲 Сменить игру здесь"), "!pick.0")])
+                rows.append([act(msg("ui.switch_game_here"), "!pick.0")])
     if direct and result is None:
-        rows.append([act(t("💡 Подсказка"), "!tip"), example_button(g)])
+        rows.append([act(msg("ui.hint"), "!tip"), example_button(g)])
     if username and not private and result is None:
         rows.append(
             [
-                act(t("💡 Подсказка"), "!tip"),
+                act(msg("ui.hint"), "!tip"),
                 example_button(g),
-                btn(t("🔒 В личку"), url=f"https://t.me/{username}?start=match_{mid}"),
+                btn(msg("ui.private_card"), url=f"https://t.me/{username}?start=match_{mid}"),
             ]
         )
-    utility = [act(t("Правила"), "!rules")]
+    utility = [act(msg("ui.rules"), "!rules")]
     if private and result is None:
-        utility.extend([act(t("🔒 Подсказка"), "!who"), example_button(g)])
+        utility.extend([act(msg("ui.hint_2"), "!who"), example_button(g)])
     if not private:
         if result is None:
-            utility += [act(t("Кто я?"), "!who"), act(t("Обновить"), "!sync")]
+            utility += [act(msg("ui.who_am_i"), "!who"), act(msg("ui.refresh"), "!sync")]
             if not practice:
-                utility.append(act(t("Сдаться"), "!give"))
+                utility.append(act(msg("ui.resign"), "!give"))
         elif not practice and 0 not in m.get("users", []):
-            utility.append(act(t("Мой счёт"), "!score"))
+            utility.append(act(msg("ui.my_score"), "!score"))
     rows.append(utility)
     if practice:
         index = search("").index(g) + 1
         rows.append(
             [
-                act(t("‹ Назад"), "!prev"),
+                act(msg("ui.back"), "!prev"),
                 act(f"↻ {index} / {len(ALL)}", "!reset"),
-                act(t("Дальше ›"), "!next", "primary"),
+                act(msg("ui.next"), "!next", "primary"),
             ]
         )
     if private:
-        rows.append([menu_link("game." + g.key, t("‹ К игре")), menu_link("home", HOME)])
+        rows.append([menu_link("game." + g.key, msg("ui.back_to_game")), menu_link("home", HOME)])
     if controls_only:
         return Screen(b"", body, markup(rows))
     return Screen(

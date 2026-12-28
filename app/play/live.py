@@ -1,7 +1,7 @@
 """Playable keyboards built solely from the already public, localised View."""
 
 from app.games.arcade.snake import DIRECTIONS, HEAD
-from app.locales import tr
+from app.locales import msg
 from app.model import Rows, View
 
 # Public banner lines to keep next to the turn. Other games already explain
@@ -58,7 +58,7 @@ def progress(key: str, view: View, icons: tuple[str, str]) -> str:
     elif key == "fifth":
         return lines[1] + "   " + " ".join(grid[0])
     elif key == "ferry":
-        heading = tr("Места × очки за пассажира", "Seats × points per passenger", "座位 × 每人得分")
+        heading = msg("play.seats_points_per_passenger")
         fares = "    ".join(f"{name}  {space}{fare}" for name, space, fare in grid)
         return lines[-1] + "\n" + heading + "\n" + fares
     elif key == "tug":

@@ -1,5 +1,6 @@
 """A private fleet per player. Public rendering knows only revealed shots."""
 
+from app.locales.resources import compose, source
 from app.model import Game, State, View
 
 from .field import RNG, SEAT, active, address, choose, grid, keyboard, nearby, private, require_seat
@@ -80,21 +81,21 @@ def play(state: State, player: int, action: str) -> None:
     shots.append(pos)
     ship = next((ship for ship in target if pos in ship), None)
     if ship is None:
-        result = "🔹 мимо."
+        result = compose("tactics_fleet.play")
         state["turn"] = 1 - player
     elif set(shots).issuperset(ship):
-        result = "☠️ корабль потоплен!"
+        result = compose("tactics_fleet.play_2")
         if not _afloat(state, 1 - player):
             state["result"] = player
-            result = "☠️ потоплен последний корабль!"
+            result = compose("tactics_fleet.play_3")
     else:
-        result = "💥 попадание!"
+        result = compose("tactics_fleet.play_4")
     state["log"] = f"{SEAT[player]} {address(pos, SIZE)} · {result}"
 
 
 def last_shot(state: State) -> str:
     # Older saved matches appended a field switch to the last miss.
-    return state["log"].partition(" Теперь на поле выстрелы ")[0].replace(" — ", " · ")
+    return state["log"].partition(compose("tactics_fleet.last_shot"))[0].replace(" — ", " · ")
 
 
 def view(state: State) -> View:
@@ -105,24 +106,21 @@ def view(state: State) -> View:
         cells = ["" if cell == "·" else cell for cell in cells]
     rows = [] if done else keyboard(cells, SIZE, _targets(cells))
     if not done:
-        rows.append([("🗺 Моя карта", "?map"), ("⚓ Мой флот", "?fleet")])
+        rows.append(
+            [(compose("tactics_fleet.view"), "?map"), (compose("tactics_fleet.view_2"), "?fleet")]
+        )
     last = last_shot(state)
-    target = f"выстрелы {SEAT[shooter]} по флоту {SEAT[1 - shooter]}"
-    status = f"На поле {target}."
+    target = compose("tactics_fleet.view_line").format(value1=SEAT[shooter], value2=SEAT[1 - shooter])
+    status = compose("tactics_fleet.view_line_2").format(target=target)
     if last:
-        status = f"Последний выстрел · {last}\n{status}"
+        status = compose("tactics_fleet.view_line_3").format(last=last, status=status)
     if not done:
         if not any(state["shots"]):
-            status += (
-                "\n🎯 Потопи три корабля соперника. Нажми на точку, чтобы выстрелить."
-                "\n🗺 «Моя карта» покажет твои корабли только тебе."
-            )
+            status += compose("tactics_fleet.view_3")
         elif state["shots"][shooter] and cells[state["shots"][shooter][-1]] in ("💥", "☠️"):
-            status += (
-                "\n🎯 Стреляй ещё раз. Нажми на точку. Пустые клетки исключены, в них точно нет кораблей."
-            )
+            status += compose("tactics_fleet.view_4")
         else:
-            status += "\n🎯 Нажми на точку, чтобы выстрелить. 🔹 означает промах."
+            status += compose("tactics_fleet.view_5")
     return View(
         status,
         rows,
@@ -130,8 +128,12 @@ def view(state: State) -> View:
         [
             target.capitalize(),
             *([last] if last else []),
-            f"На плаву   ① {_afloat(state, 0)}   ② {_afloat(state, 1)}",
-            f"Выстрелов   ① {len(state['shots'][0])}   ② {len(state['shots'][1])}",
+            compose("tactics_fleet.view_line_4").format(
+                value1=_afloat(state, 0), value2=_afloat(state, 1)
+            ),
+            compose("tactics_fleet.view_line_5").format(
+                value1=len(state["shots"][0]), value2=len(state["shots"][1])
+            ),
         ],
         coords="ru",
     )
@@ -145,15 +147,21 @@ def defense(state: State, player: int) -> View:
     for ship in state["ships"][player]:
         for pos in ship:
             cells[pos] = "💥" if pos in hits else "🟩⚓"
-    lines = [f"Выстрелы {SEAT[1 - player]} по твоему флоту"]
+    lines = [compose("tactics_fleet.defense_line").format(value1=SEAT[1 - player])]
     if hits:
         pos = state["shots"][1 - player][-1]
         hull = next((ship for ship in state["ships"][player] if pos in ship), None)
-        result = "🔹 мимо"
+        result = compose("tactics_fleet.defense")
         if hull:
-            result = "☠️ потоплен" if hits.issuperset(hull) else "💥 попадание"
-        lines.append(f"Последний по тебе · {address(pos, SIZE)} · {result}")
-    lines.append("⚓ Целая палуба    💥 Попадание    🔹 Мимо")
+            result = (
+                compose("tactics_fleet.defense_2")
+                if hits.issuperset(hull)
+                else compose("tactics_fleet.defense_3")
+            )
+        lines.append(
+            compose("tactics_fleet.defense_line_2").format(value1=address(pos, SIZE), result=result)
+        )
+    lines.append(source("tactics.fleet.intact_hit_miss"))
     return View("", grid=grid(cells, SIZE), lines=lines, coords="ru")
 
 
@@ -169,9 +177,9 @@ def secret(state: State, player: int, action: str) -> str:
         ships.append(" ".join(address(pos, SIZE) + ("×" if pos in shots else "") for pos in ship))
     return "\n".join(
         [
-            f"Выстрелы {SEAT[1 - player]} по тебе · А Б В Г Д Е",
+            compose("tactics_fleet.secret_line").format(value1=SEAT[1 - player]),
             *[f"{n}  {''.join(row)}" for n, row in enumerate(grid(cells, SIZE), 1)],
-            "⬜ корабль  💥 удар  🔹 мимо",
+            source("tactics.fleet.ship_hit_miss"),
             " / ".join(ships),
         ]
     )
@@ -179,15 +187,11 @@ def secret(state: State, player: int, action: str) -> str:
 
 GAME = Game(
     "fleet",
-    "Морской бой",
+    source("games.tactics.fleet.title"),
     "⚓",
     "duel",
-    "Потопи три корабля соперника раньше, чем он найдёт твои.",
-    "Потопи все 3 корабля соперника. Бот ставит каждому по кораблю на 3, 2 и 1 клетку. "
-    "Они не касаются даже углами. Для выстрела нажми на точку. После 💥 попадания или "
-    "☠️ потопления стреляй ещё раз. При промахе ход переходит к сопернику, и поле покажет "
-    "его выстрелы. 🔹 Промах. Пустые клетки уже исключены.\nНажми «Моя карта», чтобы увидеть "
-    "свои корабли, или «Мой флот», чтобы узнать их координаты. Ответ виден только тебе.",
+    source("games.tactics.fleet.summary"),
+    source("games.tactics.fleet.rules"),
     new,
     view,
     play,
