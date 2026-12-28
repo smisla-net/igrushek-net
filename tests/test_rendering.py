@@ -6,22 +6,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app import (
-    brand,
-    contests,
-    db,
-    discovery_art,
-    locales,
-    personal,
-    picture,
-    rendering,
-    reward_art,
-    rooms,
-    service,
-    telegram,
-)
+from app import db, locales
 from app.catalog import GAMES
+from app.club import contests
+from app.delivery import telegram
+from app.graphics import brand, discovery_art, picture, rendering, reward_art
 from app.model import Record
+from app.play import personal, rooms, service
 
 BASE = "https://example.invalid"
 

@@ -3,9 +3,9 @@
 import pytest
 from PIL import Image, ImageDraw
 
-from app.brand import PAPER
-from app.field_art import paint_cell
 from app.games.arcade.pipes import GLYPH, PIPES
+from app.graphics.brand import PAPER
+from app.graphics.field_art import paint_cell
 
 
 @pytest.mark.parametrize("mask", GLYPH)

@@ -9,9 +9,11 @@ from aiogram.types import Update
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from app import db, service, telegram
-from app.media import Photos
-from app.telegram import Runtime
+from app import db
+from app.delivery import telegram
+from app.delivery.media import Photos
+from app.delivery.telegram import Runtime
+from app.play import service
 
 USER = {"id": 10, "is_bot": False, "first_name": "Аня"}
 FRIEND = {"id": 11, "is_bot": False, "first_name": "Боря"}

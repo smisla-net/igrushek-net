@@ -5,9 +5,10 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from app import brand, picture, ui
 from app.games.tactics import GAMES
+from app.graphics import brand, picture
 from app.model import View
+from app.play import ui
 
 pytestmark = pytest.mark.skipif(
     not all(

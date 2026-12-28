@@ -9,11 +9,13 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.methods import SendMessage
 from aiogram.types import Update
 
-from app import admin, audience, broadcast, db, personal, service, ui
+from app import db
 from app import locales as loc
 from app.catalog import ALL, search
+from app.delivery.telegram import Runtime
+from app.management import admin, audience, broadcast
 from app.model import Invalid
-from app.telegram import Runtime
+from app.play import personal, service, ui
 
 
 def user(uid, lang="ru"):

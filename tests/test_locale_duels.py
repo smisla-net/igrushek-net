@@ -257,7 +257,7 @@ def test_longest_wave_history_stays_within_popup_budget():
 
 
 def test_dynamic_templates_are_well_formed_in_both_languages():
-    from app.locales.duels_messages import MESSAGES
+    from app.locales.duels import MESSAGES
 
     for games, phrases in MESSAGES.items():
         for source, en, zh in phrases:

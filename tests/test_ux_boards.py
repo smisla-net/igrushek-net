@@ -12,7 +12,7 @@ from app.games.arcade import personal as arcade_help
 from app.games.boards import BOXES, CHESS, DRAUGHTS, ECHO, FOUR, GOMOKU, MISERE, REVERSI, TTT
 from app.games.boards import personal as board_help
 from app.games.boards.draughts import NAMES
-from app.players import Players, public_rules
+from app.play.players import Players, public_rules
 
 GAMES = [*boards.GAMES, *arcade.GAMES]
 PAIR = Players(["Алёна", "Илья"], ("🐱", "🐼"))

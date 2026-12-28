@@ -9,9 +9,11 @@ from types import SimpleNamespace as NS
 import pytest
 from PIL import Image
 
-from app import db, players, rewards, service
+from app import db
+from app.club import rewards
 from app.locales import using
 from app.model import Invalid
+from app.play import players, service
 
 MONDAY = datetime(2026, 12, 28, tzinfo=UTC)
 

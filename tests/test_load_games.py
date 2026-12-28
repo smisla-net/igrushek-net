@@ -1,7 +1,7 @@
 """A synthetic tap must be legal even when the opening deal changes."""
 
-from app import drafts
 from app.catalog import GAMES
+from app.play import drafts
 from tools.load_games import first_button
 
 

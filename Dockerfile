@@ -2,7 +2,7 @@ FROM python:3.15-slim-bookworm AS builder
 RUN pip install --no-cache-dir uv
 WORKDIR /srv
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project --no-python-downloads
+RUN uv sync --locked --no-dev --no-install-project --no-python-downloads
 
 FROM python:3.15-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-color-emoji fonts-noto-cjk fonts-dejavu-core ca-certificates \
@@ -10,7 +10,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-colo
 ENV PATH="/srv/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 COPY --from=builder /srv/.venv /srv/.venv
-COPY app ./app
+# Source files may have been created with umask 077. Keep the runtime user read-only.
+COPY --chmod=u=rwX,go=rX app ./app
 USER bot
 EXPOSE 8080
 CMD ["python","-m","app"]

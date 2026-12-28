@@ -6,11 +6,14 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app import db, personal, rendering, rooms, service, telegram
+from app import db
 from app.catalog import GAMES
+from app.delivery import telegram
+from app.delivery.media_queue import MediaLane
+from app.delivery.turn_queue import TurnQueue
+from app.graphics import rendering
 from app.locales import using
-from app.media_queue import MediaLane
-from app.turn_queue import TurnQueue
+from app.play import personal, rooms, service
 
 
 def match(key):

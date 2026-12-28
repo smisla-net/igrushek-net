@@ -11,10 +11,11 @@ from unittest.mock import AsyncMock
 import pytest
 from PIL import Image
 
-from app import contests, players, rooms, service, ui
 from app.catalog import GAMES
+from app.club import contests
 from app.locales import using
 from app.model import Invalid
+from app.play import players, rooms, service, ui
 
 HOST = 3101
 STRANGER = 8972

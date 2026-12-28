@@ -11,10 +11,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from app import db, personal, service, ui
+from app import db
 from app.catalog import GAMES
 from app.games.tactics import radio
 from app.model import Invalid
+from app.play import personal, service, ui
 
 PLAYERS = (NS(id=401, first_name="Анна"), NS(id=402, first_name="Лев"))
 SPECTATOR = NS(id=403, first_name="Женя")

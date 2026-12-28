@@ -6,3 +6,12 @@
 !Dockerfile
 **/__pycache__
 **/*.pyc
+**/.env*
+**/telegram.json
+**/*.session
+**/*.session-*
+**/*.key
+**/*.pem
+**/*.dump
+**/*.sql.gz
+**/*.sql.zst

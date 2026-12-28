@@ -416,7 +416,7 @@ ORDER BY uid {_CARD_CONFLICT}"""
 async def persist(conn, match, score=False, *, announce=False, pending=None):
     """Called inside the event transaction. Retries cannot overwrite a newer revision."""
     if score and "_contest" in match["state"]:
-        from app import contests
+        from app.club import contests
 
         contests.finish(match)
     state = match["state"]

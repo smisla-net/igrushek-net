@@ -7,9 +7,11 @@ Destinations use positional fields so Chinese can reorder the arguments.
 
 import re
 
-from .duels_clues import CLUES
-from .duels_copy import COPY
-from .duels_messages import MESSAGES
+from .resources import cards, dialogue, phrases
+
+COPY = cards("duels")
+MESSAGES = dialogue("duels")
+CLUES = phrases("clues")
 
 _FIELDS = {"@": r"(\d+)", "#": "([①②])", "~": "(.+?)", "*": "(.+?)"}
 _CARD = re.compile("[ВДКТ](?=[♠♥♣♦])")

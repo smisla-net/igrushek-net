@@ -6,6 +6,11 @@ from functools import cache
 
 from app.model import View
 
+from .resources import phrases, read
+
+EXAMPLES = read("ru", "examples")
+_UI = phrases("ui")
+
 LANGUAGES = {"ru": "Русский", "en": "English", "zh": "简体中文"}
 _current = ContextVar("locale", default="ru")
 language = _current.get
@@ -49,8 +54,6 @@ def rules(game):
 
 
 def example(key):
-    from app.examples import EXAMPLES
-
     return EXAMPLES[key] if language() == "ru" else games()[key].COPY[key][language()][3]
 
 
@@ -78,9 +81,7 @@ def local_view(key, view):
 
 def t(source, *values):
     """Translate only known templates. User data is inserted afterwards."""
-    from .common import COPY
-
     lang = language()
-    entry = COPY.get(source)
+    entry = _UI.get(source)
     fmt = source if lang == "ru" or entry is None else entry[0 if lang == "en" else 1]
     return fmt.format(*values) if values else fmt

@@ -9,10 +9,11 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from app import db, service
+from app import db
 from app.catalog import GAMES
-from app.telegram import ALLOWED, Runtime
-from app.webhook import CONNECTIONS, HEADER, PATH, Webhook
+from app.delivery.telegram import ALLOWED, Runtime
+from app.delivery.webhook import CONNECTIONS, HEADER, PATH, Webhook
+from app.play import service
 
 BASE = "https://example.invalid"
 
@@ -230,7 +231,8 @@ async def test_inline_form_keeps_icons_disabled_buttons_and_html():
     from aiogram.client.session.aiohttp import AiohttpSession
     from aiogram.methods import EditMessageCaption
 
-    from app import emoji_delivery, ui
+    from app.delivery import emoji_delivery
+    from app.play import ui
 
     keyboard = ui.markup(
         [

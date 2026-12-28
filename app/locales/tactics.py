@@ -6,46 +6,15 @@ from string import Formatter
 
 from app.games.tactics import GAMES, mines
 
-from .tactics_copy import COPY, PRIVATE_RULES
-from .tactics_dialog import DIALOG
-from .tactics_facts import FACTS
-from .tactics_maps import FLEET, MINES, RADIO
+from .resources import cards, dialogue, phrases, read
 
+COPY = cards("tactics")
 _SOURCES = {game.key: game for game in GAMES}
-_COMMON = [
-    (
-        "Играть могут только два участника партии.",
-        "Only the two players can play.",
-        "只有本局的两名玩家可以操作。",
-    ),
-    ("Партия завершена.", "The game has ended.", "本局已结束。"),
-    ("Партия уже завершена.", "The game has already ended.", "本局已经结束。"),
-    (
-        "Сейчас ход другого игрока. Дождись своей очереди.",
-        "Wait for the other player to finish.",
-        "请等对方完成本回合。",
-    ),
-    ("Сейчас ход другого игрока.", "It's the other player's turn.", "现在轮到对方。"),
-    ("Эта подсказка недоступна.", "This hint is unavailable.", "无法查看这条提示。"),
-    ("Выберите доступную клетку на поле.", "Choose an available square.", "请选择可以点击的格子。"),
-    ("Для этой игры нет личной подсказки.", "This game has no private hints.", "此游戏没有个人提示。"),
-    (
-        "Сначала нажми «В игру» под приглашением.",
-        "Tap Join on the invitation first.",
-        "请先点邀请下方的「加入」。",
-    ),
-    (
-        "Твой выбор уже принят. Ждём второго игрока.",
-        "Choice saved. Waiting for the other player.",
-        "已记录你的选择，请等对方选择。",
-    ),
-    (
-        "Так ходить нельзя. Выбери другую кнопку под полем.",
-        "That move isn't available. Choose another button.",
-        "这一步不可用，请选另一个按钮。",
-    ),
-]
-_MESSAGES = {**DIALOG, "fleet": FLEET, "mines": MINES, "radio": RADIO}
+_MESSAGES = dialogue("tactics", skip=("private_rules",))
+_COMMON = _MESSAGES.pop("common")
+PRIVATE_RULES = {lang: read(lang, "tactics")["private_rules"] for lang in ("en", "zh")}
+FACTS = [(source, *pair) for source, pair in phrases("facts").items()]
+
 _FIELDS = {
     "n": r"[+−-]?\d+",
     "m": r"[+−-]?\d+",

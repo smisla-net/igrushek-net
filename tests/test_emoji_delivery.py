@@ -5,9 +5,9 @@ from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import AnswerInlineQuery, EditMessageCaption, SendMessage, SendPhoto
 from aiogram.types import Message
 
-from app import emoji_delivery as ed
-from app import ui
 from app.catalog import GAMES
+from app.delivery import emoji_delivery as ed
+from app.play import ui
 
 
 def photo():

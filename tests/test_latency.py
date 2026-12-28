@@ -8,9 +8,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app import admin, latency, media_worker
+from app.delivery import latency, media_worker
+from app.delivery.telegram import Runtime
+from app.management import admin
 from app.model import Invalid
-from app.telegram import Runtime
 
 
 def test_one_second_boundary_and_weighted_percentiles():
@@ -84,7 +85,7 @@ async def test_count_only_committed_media_edits(outcome, monkeypatch):
     app = Runtime(AsyncMock(), AsyncMock(), "https://example.invalid", webhook=True)
     app.inline_screen = AsyncMock(return_value=outcome)
     page = SimpleNamespace(image=b"field", text="", keyboard=None)
-    monkeypatch.setattr("app.telegram.rooms.render", lambda *a, **kw: page)
+    monkeypatch.setattr("app.delivery.telegram.rooms.render", lambda *a, **kw: page)
     app.on_turn_ready = lambda: None
     item = {"inline_id": "inline", "id": "x", "state": {}, "version": 2, "users": [11, 12]}
     await app.screen("m:x", frame={"frame": "photo", "queued_s": 0.6}, snapshot=item, queued_s=0.6)

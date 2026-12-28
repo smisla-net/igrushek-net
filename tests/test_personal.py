@@ -10,10 +10,11 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import SendPhoto
 
-from app import db, personal, service, ui
+from app import db
 from app.catalog import ALL
+from app.delivery.telegram import Runtime
 from app.model import Invalid
-from app.telegram import Runtime
+from app.play import personal, service, ui
 
 A, B, C = [NS(id=i, first_name="Alex") for i in (11, 12, 13)]
 

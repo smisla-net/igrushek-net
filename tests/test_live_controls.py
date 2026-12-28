@@ -4,10 +4,11 @@ from copy import deepcopy
 
 import pytest
 
-from app import locales, ui
+from app import locales
 from app.catalog import GAMES
 from app.games.arcade import snake
 from app.games.tactics import radio
+from app.play import ui
 
 
 def match(key):

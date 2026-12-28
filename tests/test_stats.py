@@ -8,8 +8,9 @@ from io import BytesIO
 
 from PIL import Image
 
-from app import db, stats
+from app import db
 from app.catalog import GAMES
+from app.club import stats
 
 ME = 310000001
 OTHER = 420000002

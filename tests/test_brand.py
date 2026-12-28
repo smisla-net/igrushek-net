@@ -5,10 +5,12 @@ from io import BytesIO
 import pytest
 from PIL import Image, ImageChops
 
-from app import brand, contest_art, discovery_art, picture, reward_art, rooms, stats, ui
 from app.catalog import ALL
+from app.club import stats
 from app.games.tactics import fleet
+from app.graphics import brand, contest_art, discovery_art, picture, reward_art
 from app.locales import using
+from app.play import rooms, ui
 
 
 def assert_safe(raw):

@@ -6,11 +6,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app import db, personal, service, ui
+from app import db
 from app.catalog import GAMES
+from app.delivery.telegram import Runtime
 from app.games.tactics import mines
 from app.model import Invalid
-from app.telegram import Runtime
+from app.play import personal, service, ui
 
 
 def match(key, **overrides):

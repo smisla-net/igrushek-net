@@ -8,9 +8,9 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from app import ui
 from app.catalog import ALL, GAMES, TRAIN, search, train
 from app.model import Invalid
+from app.play import ui
 
 
 def test_every_offer_fits_one_query():

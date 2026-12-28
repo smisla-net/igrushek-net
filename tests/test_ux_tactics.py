@@ -6,8 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app import db, service, ui
-from app import personal as cards
+from app import db
 from app.games.tactics import (
     capture,
     courier,
@@ -23,6 +22,8 @@ from app.games.tactics import (
     trail,
 )
 from app.model import Invalid
+from app.play import personal as cards
+from app.play import service, ui
 
 
 def test_dig_needs_one_joint_pick_per_remaining_day():

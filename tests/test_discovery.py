@@ -8,11 +8,13 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from app import db, service, telegram, ui
+from app import db
 from app.catalog import GAMES, search
-from app.examples import EXAMPLES
-from app.media import Photos
-from app.telegram import Runtime
+from app.delivery import telegram
+from app.delivery.media import Photos
+from app.delivery.telegram import Runtime
+from app.locales import EXAMPLES
+from app.play import service, ui
 
 BASE = "https://example.invalid"
 
@@ -200,8 +202,8 @@ def test_remaining_moves_and_final_totals_are_unambiguous():
 
 
 def test_controls_without_jpeg_are_identical_in_all_games_and_locales(monkeypatch):
-    from app import rooms
     from app.locales import using
+    from app.play import rooms
 
     monkeypatch.setattr(ui.picture, "board", lambda *a, **k: b"jpeg")
     for lang in ("ru", "en", "zh"):

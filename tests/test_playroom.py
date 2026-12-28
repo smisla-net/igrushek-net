@@ -4,9 +4,10 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from app import db, players, service, ui
+from app import db
 from app.catalog import GAMES, search
 from app.model import Invalid
+from app.play import players, service, ui
 
 USERS = (NS(id=99, first_name="Alex"), NS(id=100, first_name="Alex"))
 

@@ -10,10 +10,14 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BotCommand, BotCommandScopeAllPrivateChats
 from dotenv import load_dotenv
 
-from app import broadcast, db, emoji_delivery, media_worker, reminders, rendering
+from app import db
 from app.catalog import ALL
-from app.telegram import WORKER_MODES, Runtime, location
-from app.webhook import Webhook
+from app.club import reminders
+from app.delivery import emoji_delivery, media_worker
+from app.delivery.telegram import WORKER_MODES, Runtime, location
+from app.delivery.webhook import Webhook
+from app.graphics import rendering
+from app.management import broadcast
 
 log = logging.getLogger("bot")
 

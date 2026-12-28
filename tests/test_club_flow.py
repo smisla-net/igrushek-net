@@ -7,9 +7,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app import audience, db, personal, reminders, rooms, service, ui
+from app import db
 from app import locales as loc
+from app.club import reminders
+from app.management import audience
 from app.model import Invalid
+from app.play import personal, rooms, service, ui
 
 
 def who(uid):
@@ -209,8 +212,8 @@ async def test_notices_superseded_opt_out_and_once(sql):
 
 
 async def test_weekly_delivery_and_challenge(sql, monkeypatch):
-    from app import reminders as worker
-    from app import stats
+    from app.club import reminders as worker
+    from app.club import stats
 
     code = await match(sql)
     await finish(sql, code)

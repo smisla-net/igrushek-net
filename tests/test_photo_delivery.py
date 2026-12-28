@@ -14,8 +14,11 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from telethon import types, utils
 
-from app import brand, db, rooms, telegram, telegram_upload, ui
-from app.telegram import Runtime
+from app import db
+from app.delivery import telegram, telegram_upload
+from app.delivery.telegram import Runtime
+from app.graphics import brand
+from app.play import rooms, ui
 
 BASE = "https://example.invalid"
 BOARD = {"id": "board", "inline_id": "inline", "version": 3, "state": {}, "users": [41, 42]}
@@ -389,7 +392,7 @@ async def test_buffered_card_is_sent_with_known_length(initial):
     from aiogram.methods import SendPhoto
     from aiogram.types import BufferedInputFile, InputMediaPhoto
 
-    from app.emoji_delivery import GameSession
+    from app.delivery.emoji_delivery import GameSession
 
     data = b"\xff\xd8private-card\xff\xd9"
     photo = BufferedInputFile(data, filename="game.jpg")

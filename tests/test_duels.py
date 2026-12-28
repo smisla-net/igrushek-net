@@ -8,7 +8,6 @@ from copy import deepcopy
 
 import pytest
 
-from app import ui
 from app.games.duels import GAMES
 from app.games.duels.lexicon import CLUES, SEEDS, TOPICS
 from app.games.duels.puzzles import CIPHER, NIM, PAIRS
@@ -16,6 +15,7 @@ from app.games.duels.simultaneous import AUCTION, BULLETS, ELEMENTS, RPS, TUG
 from app.games.duels.table import BLUFF, TWENTY, _value
 from app.games.duels.words import CLUE_GAME, KEYS, LETTERS, WAVE
 from app.model import Invalid
+from app.play import ui
 
 
 def rejected(game, state, player, action):

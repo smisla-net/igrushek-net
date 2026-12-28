@@ -39,7 +39,7 @@ class Telegram:
         if polling:
             from aiogram.client.default import DefaultBotProperties
 
-            from app.emoji_delivery import GameSession
+            from app.delivery.emoji_delivery import GameSession
 
             # Build the real outgoing form, without opening a session or socket.
             self.default = DefaultBotProperties()
@@ -107,7 +107,7 @@ class Telegram:
         if self.polling:
             from aiogram.methods import EditMessageCaption
 
-            from app.emoji_delivery import _change
+            from app.delivery.emoji_delivery import _change
 
             request = EditMessageCaption(inline_message_id=inline_message_id, **kwargs)
             self.session.build_form_data(self, _change(request, False))
@@ -119,7 +119,7 @@ class Telegram:
         if self.polling:
             from aiogram.methods import EditMessageMedia
 
-            from app.emoji_delivery import _change
+            from app.delivery.emoji_delivery import _change
 
             request = EditMessageMedia(
                 media=media, inline_message_id=inline_message_id, chat_id=chat_id, **kwargs
@@ -222,7 +222,7 @@ async def run(
         from aiohttp import web
         from aiohttp.test_utils import TestClient, TestServer
 
-        from app.webhook import CONNECTIONS, HEADER, PATH, Webhook
+        from app.delivery.webhook import CONNECTIONS, HEADER, PATH, Webhook
 
         receiver = Webhook(runtime, runtime.photos.base)
         receiver.ready = True
@@ -426,7 +426,7 @@ async def run(
         raise AssertionError(f"Missing final keyboard for {Counter(missing)}, updated {applied}")
     assert bot.photo_versions == expected, "missing final photo"
     if repeat:
-        from app import personal
+        from app.play import personal
 
         assert len(button_times) == len(matches) * len(sequence)
         for mid, _, users, *_ in matches:
@@ -602,8 +602,11 @@ async def scenarios(pool, renderer):
 
 if __name__ == "__main__":
     # Keep the heavy Telegram client out of spawned Pillow workers.
-    from app import db, media_worker, rendering, service, telegram, telegram_upload
+    from app import db
     from app.catalog import ALL, GAMES
-    from app.telegram import Runtime
+    from app.delivery import media_worker, telegram, telegram_upload
+    from app.delivery.telegram import Runtime
+    from app.graphics import rendering
+    from app.play import service
 
     asyncio.run(main())

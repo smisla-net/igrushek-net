@@ -7,9 +7,11 @@ from unittest.mock import AsyncMock
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import EditMessageCaption
 
-from app import db, service, telegram
+from app import db
 from app.catalog import GAMES
-from app.turn_queue import MAX_ACTIVE, TurnQueue
+from app.delivery import telegram
+from app.delivery.turn_queue import MAX_ACTIVE, TurnQueue
+from app.play import service
 
 
 async def seed(sql, count=1):

@@ -10,10 +10,11 @@ import pytest
 from aiohttp import ClientSession, UnixConnector, web
 from aiohttp.test_utils import TestClient, TestServer
 
-from app import db, media_worker
-from app.media import Photos
-from app.telegram import Runtime
-from app.turn_queue import WritePaused
+from app import db
+from app.delivery import media_worker
+from app.delivery.media import Photos
+from app.delivery.telegram import Runtime
+from app.delivery.turn_queue import WritePaused
 
 BASE = "https://example.invalid"
 

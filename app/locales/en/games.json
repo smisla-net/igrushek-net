@@ -1,0 +1,278 @@
+{
+  "boards": {
+    "ttt": {
+      "title": "Tic-Tac-Toe",
+      "summary": "Line up 3 marks on a 3×3 board.",
+      "rules": "① plays ❌, ② plays ⭕. Tap · to place a mark. Get 3 or more in a row across, down or diagonally. A full board with no winning line is a draw.",
+      "example": "If you hold two opposite corners, tap the empty center to win on the diagonal."
+    },
+    "tttfour": {
+      "title": "Tic-Tac-Toe 4×4",
+      "summary": "Line up 4 marks on a 4×4 board.",
+      "rules": "① plays ❌, ② plays ⭕. Tap · to place a mark. Get 4 or more in a row across, down or diagonally. A full board with no winning line is a draw.",
+      "example": "Three crosses across the top are not enough. Tap the last empty spot in that row to win."
+    },
+    "tttfive": {
+      "title": "Tic-Tac-Toe 5×5",
+      "summary": "Line up 4 marks on a 5×5 board.",
+      "rules": "① plays ❌, ② plays ⭕. Tap · to place a mark. Get 4 or more in a row across, down or diagonally. A full board with no winning line is a draw.",
+      "example": "Marks in columns 2, 3, 4 and 5 of the same row win. Column 1 can stay empty."
+    },
+    "gomoku": {
+      "title": "Gomoku",
+      "summary": "Line up 5 marks on a 8×8 board.",
+      "rules": "① plays ❌, ② plays ⭕. Tap · to place a mark. Get 5 or more in a row across, down or diagonally. A full board with no winning line is a draw.",
+      "example": "Four of your marks in a diagonal? Tap an empty spot at either end to make five in a row."
+    },
+    "echo": {
+      "title": "Fading Tic-Tac-Toe",
+      "summary": "Line up three marks before your oldest one disappears.",
+      "rules": "Tap · to get 3 in a row, diagonals included. Your fourth mark removes your oldest one, shown in yellow (× or ○). Draw if a position occurs 3 times or after 60 moves.",
+      "example": "If your ❌ on a1 is yellow, it will disappear when you place your next mark. Plan a line without it."
+    },
+    "misere": {
+      "title": "Reverse Tic-Tac-Toe",
+      "summary": "Avoid making a line of three of your own marks.",
+      "rules": "① plays ❌, ② plays ⭕. Tap · to place a mark. The first to make a line of three loses, even on a diagonal. A full board with no line is a draw.",
+      "example": "Already have two crosses in the top row? A third there loses the game. Tap a spot in another row."
+    },
+    "four": {
+      "title": "Four in a Row",
+      "summary": "Drop discs into columns to line up four.",
+      "rules": "① plays 🔴, ② plays 🟡. Tap a column number. Your disc drops to the bottom or lands on another disc. Line up 4 of your discs across, down or diagonally.",
+      "example": "Tap 3 to drop your disc into the third column. If a disc is at the bottom, yours lands right on top."
+    },
+    "draughts": {
+      "title": "Russian Checkers",
+      "summary": "Capture or block all opposing pieces.",
+      "rules": "Leave your rival no moves. Tap a piece, then 🟢. Move diagonally forward. All jumps are mandatory, even backward. Reach the far row to crown at once. Kings slide along diagonals.",
+      "example": "Tap a white piece, then a green square. If you can jump over an opposing piece, you must capture."
+    },
+    "giveaway": {
+      "title": "Giveaway Checkers",
+      "summary": "Win by losing all your pieces or running out of moves.",
+      "rules": "Lose all your pieces or get blocked. Tap a piece, then 🟢. Move diagonally forward. All jumps are mandatory, even backward. Crown at once on the far row. Kings slide diagonally.",
+      "example": "Offer your last piece where your rival can jump it. Captures are compulsory, so you win if they take it."
+    },
+    "pool": {
+      "title": "Pool Checkers",
+      "summary": "Black starts. Crowning happens only at the end of a turn.",
+      "rules": "Leave your rival no moves. Tap a piece, then 🟢. Move diagonally forward. All jumps are mandatory, even backward. End on the far row to earn a king. Kings slide along diagonals.",
+      "example": "Jump onto the far row, then jump back off it in the same turn. Your piece stays uncrowned."
+    },
+    "reversi": {
+      "title": "Reversi",
+      "summary": "Trap opposing discs between yours to flip them.",
+      "rules": "① plays ⚫, ② plays ⚪. Tap 🟢 to flip all discs trapped between yours in a straight line, including diagonals. No move means a pass. Win by finishing with more discs.",
+      "example": "Playing black? Tap 🟢 in ⚫ ⚪ 🟢. The white disc flips, giving you ⚫ ⚫ ⚫."
+    },
+    "boxes": {
+      "title": "Dots and Boxes",
+      "summary": "Join two dots. Close a box to play again.",
+      "rules": "Tap + between two dots to draw a line. Each box you close earns a point and you go again. One line can close two boxes. Whoever closes more boxes wins.",
+      "example": "See a box with three sides? Tap + on the missing side to score a point and take another turn."
+    },
+    "chess": {
+      "title": "Chess",
+      "summary": "Checkmate the other king. Tap a piece to see its moves.",
+      "rules": "① plays White at the bottom, ② plays Black. Give checkmate to win. Tap a piece, then 🟢 to move or 🎯 to capture. Move the king two squares to castle. Stalemate is a draw.",
+      "example": "White can open by tapping the pawn on e2, then 🟢 on e4. A 🎯 marks a capture."
+    },
+    "slide": {
+      "title": "Sliding Tiles 3×3",
+      "summary": "Take turns sliding the tiles into order from 1 to 8.",
+      "rules": "Build 1 2 3 / 4 5 6 / 7 8 □ before you run out of moves. Take turns tapping a tile with an arrow to slide it into the gap. Green tiles are in place.",
+      "example": "If 8 is just left of the gap, tap 8 → to slide it right. Leave the bottom right corner empty."
+    },
+    "pipes": {
+      "title": "Water Pipes",
+      "summary": "Turn pipes to bring water to the sprout through every square.",
+      "rules": "Connect 💧 to 🌱 through all 16 squares before you run out of moves. Tap a pipe to turn it 90° clockwise. Arrows show where to connect the ends. Blue shows the water flow.",
+      "example": "Tap a horizontal pipe to turn it upright. If water reaches 🌱 but some pipes are dry, reroute it through those pipes too."
+    },
+    "snake": {
+      "title": "Snake Duel",
+      "summary": "Eat 4 apples or trap the other snake.",
+      "rules": "Use an arrow to step onto green. You can move onto your own tail tip. Apples make you grow. Eat 4 🍎 or trap your rival to win. After 40 moves, whoever ate more apples wins.",
+      "example": "If an apple is on the green square to your right, tap →. Your snake grows by one square."
+    },
+    "sudoku": {
+      "title": "Mini Sudoku",
+      "summary": "Fill in digits 1 to 4. Complete a row for a bonus.",
+      "rules": "Tap +, then 1 to 4. No repeats in a row, column or 2×2 box. Score +1 if correct and +1 per group you finish. A mistake costs 1 point and reveals the digit. Highest score wins.",
+      "example": "In a row showing 1, 2, +, 4, tap + and then 3. A correct answer that finishes the row earns at least 2 points."
+    },
+    "merge": {
+      "title": "Number Merge",
+      "summary": "Merge equal neighbors to score their sum.",
+      "rules": "Tap two equal 🟢 numbers that share an edge. Their sum goes in the second square and into your score. Tiles fall. When no pairs remain, highest score wins.",
+      "example": "Tap a green 2, then another 2 beside it. You get 4 points and the second tile becomes a 4. Diagonal pairs do not count."
+    }
+  },
+  "duels": {
+    "rps": {
+      "title": "Rock, Paper, Scissors",
+      "summary": "Pick a secret gesture. First to 3 points wins.",
+      "rules": "Tap a gesture. Both picks appear together. Rock beats scissors, scissors beat paper, and paper beats rock. A win earns 1 point. A tie earns none. First to 3 wins, or the higher score after 9 rounds.",
+      "example": "You pick paper and your rival picks rock. Paper covers rock, so you get 1 point."
+    },
+    "elements": {
+      "title": "Five Elements",
+      "summary": "Each element beats two others. Guess your rival’s pick.",
+      "rules": "Choose in secret. The element on the left beats both on the right. Win 1 point per round, none for ties. First to 3 wins, or lead after 9 rounds.\n• 🔥 → 🌿 ❄️\n• 💧 → 🔥 🪨\n• 🌿 → 💧 🪨\n• ❄️ → 💧 🌿\n• 🪨 → 🔥 ❄️",
+      "example": "Fire beats forest and ice, but loses to water and rock."
+    },
+    "bullets": {
+      "title": "Three Shots",
+      "summary": "Load, fire or block. Catch your rival while they reload.",
+      "rules": "Both pick secretly. Load adds 1 round of ammo, up to 3. Fire costs 1 and beats Load. Two shots cancel out. Shield blocks a shot and cannot be used twice in a row. A hit wins the game. No hits in 12 rounds means a draw.",
+      "example": "You load while your rival shields. You now have 1 shot and they cannot shield next round."
+    },
+    "auction": {
+      "title": "Secret Auction",
+      "summary": "Spend 100 coins across seven lots to score the most points.",
+      "rules": "Bid secretly or tap 0 to pass. Only the higher bidder pays and scores the lot’s points. Equal bids cancel the sale. After 7 lots or when both run out of coins, high score wins. Spare coins break a tie.",
+      "example": "You bid 12, your rival bids 8. You pay 12 for the lot. Your rival keeps all their coins."
+    },
+    "tug": {
+      "title": "Tug of War",
+      "summary": "Pull the flag your way. Make 15 energy last for 7 rounds.",
+      "rules": "One player pulls left, the other right. Secretly spend 0 to 5 energy. Both pay, and the flag moves one step toward the higher bid. Reach your edge or lead after 7 rounds or when both run out. A centered flag means a draw.",
+      "example": "Spend 3 against 2. Both pay their bids and the flag moves one step toward you."
+    },
+    "cipher": {
+      "title": "Three Digits",
+      "summary": "Guess your rival’s three-digit code before they guess yours.",
+      "rules": "Each player has a secret code. Tap 3 distinct digits from 1 to 6 to guess your rival’s. The third tap submits it. Green counts exact matches, blue counts correct digits elsewhere. You each get 7 tries. Solve on the same turn number for a draw.",
+      "example": "Code 123, guess 142. Green 1 for the first digit, blue 1 for the 2 in the wrong place."
+    },
+    "wave": {
+      "title": "In Sync",
+      "summary": "Think of the same Russian word without discussing it.",
+      "rules": "Look at the pair and each submit a new Russian word in secret. A match wins for both of you. If you differ, your answers become the next pair. No repeats. You have 4 rounds. Use 2 to 20 Russian letters. Е and Ё count as one letter.",
+      "example": "For кино (cinema) and кукуруза (corn), you both choose попкорн (popcorn). You win!"
+    },
+    "keys": {
+      "title": "Two Keys",
+      "summary": "Share private clues and solve a Russian word together.",
+      "rules": "Each tap My key to see your own letter and clue. Share them in chat. Take turns guessing one Russian word in 4 tries. Each miss reveals a letter, the second adds a clue. Start at 100 points, lose 20 per miss, and get 1 extra per second left in the first minute.",
+      "example": "You see “On a hike” and your partner sees “Helps you stay on course”. Compare letters and guess."
+    },
+    "clues": {
+      "title": "Three Clues",
+      "summary": "Use the clues to solve 3 of 5 Russian words together.",
+      "rules": "Take turns guessing a Russian noun in its dictionary form. Share 3 tries per word. A miss reveals another clue. After 3 misses you see the answer. Solve 3 words to win, or miss 3 words to lose. Е and Ё count as one letter.",
+      "example": "A clue says “Falls from the sky”. Check the length before submitting a Russian noun."
+    },
+    "letters": {
+      "title": "Letter Hunt",
+      "summary": "Reveal Russian letters for points or guess the whole word.",
+      "rules": "Tap a Russian letter. Score 1 point each time it appears, then pass the turn. You can guess the whole Russian word twice. A correct answer earns 1 per hidden letter plus 1 bonus point. High score wins even if the other player solves it. Е and Ё match.",
+      "example": "If your letter appears twice, you get 2 points. Solving with 3 blanks left earns 4 points."
+    },
+    "pairs": {
+      "title": "Find a Pair",
+      "summary": "Match two pictures to claim a pair and play again.",
+      "rules": "Tap two cards. A match gives you the pair and another turn. A miss passes the turn. Your rival can reopen either card. Find more pairs in 36 shared attempts or before all 8 pairs are gone.",
+      "example": "Card 3 and card 9 both show a cherry. Take the pair, then choose your next card."
+    },
+    "nim": {
+      "title": "The Last Match",
+      "summary": "Take 1 to 3 matches. Leave the last one to your rival.",
+      "rules": "Choose a single row and take 1 to 3 matches. You must take at least one. Whoever takes the very last match on the board loses.",
+      "example": "B −2 removes two matches from row B. If B holds 6, it will have 4 left."
+    },
+    "bluff": {
+      "title": "Dice Bluff",
+      "summary": "Five dice each. Raise the bid or call your rival’s bluff.",
+      "rules": "Each player sees 5 of the 10 dice. Bid a quantity, then a face. Bluff if you like. Raise the quantity or keep it and raise the face. Tap Challenge to reveal all dice. If the count falls short, you score. Otherwise your rival scores. Reroll after each check. First to 2 wins.",
+      "example": "3 × 6 claims at least three sixes in total. If you challenge and find only two, you score."
+    },
+    "twenty": {
+      "title": "Twenty-One",
+      "summary": "Beat your rival’s total without going over 21.",
+      "rules": "Tap My hand to see your private cards. Hit to draw, Stand to keep your total. Aces count as 1 or 11, face cards as 10. Going over 21 loses the hand. Ties score nothing. Win 2 hands or lead after 5 deals.",
+      "example": "An ace and an 8 make 19. Drawing a 5 changes the ace to 1, so your new total is 14."
+    },
+    "unique": {
+      "title": "Lowest Unique",
+      "summary": "Pick three numbers. The lowest unmatched number wins.",
+      "rules": "Secretly pick 3 different numbers from 1 to 9 and confirm. Cancel numbers you both picked. The lowest remaining number wins the round. Identical sets score nothing. Your picks sit out the next round. Prizes are 1, 2, 1, 2 and 3 points. High score wins.",
+      "example": "Choose 1, 2, 3 against 1, 3, 4. Cancel 1 and 3. Your 2 beats 4."
+    },
+    "balloon": {
+      "title": "Don’t Pop It",
+      "summary": "Pump for points and bank them before the balloon pops.",
+      "rules": "Each player gets 3 balloons. The first 2 pumps are safe. Bank to score and pass the turn. A pop scores 0 for that balloon. Use the valve once per game to protect your current points on one pump. Each balloon is worth up to 36. High total wins.",
+      "example": "You have 6 points at stake. Pump with the valve. If it pops, you still bank 6."
+    }
+  },
+  "tactics": {
+    "fleet": {
+      "title": "Fleet Duel",
+      "summary": "Find and sink three ships before your opponent sinks yours.",
+      "rules": "Each fleet has ships of 3, 2 and 1 squares. They never touch, even diagonally. Tap a dot to fire. A hit 💥 or a sinking ☠️ gives you another shot. A miss 🔹 passes the turn and switches the board to the other player's shots. Blank squares are known water. My map and My fleet show only your own ships. Sink all three enemy ships to win.",
+      "example": "If you hit В2, try В1, В3, Б2 or Г2 next. A ship cannot run diagonally."
+    },
+    "radio": {
+      "title": "Two Radio Operators",
+      "summary": "Compare your charts to steer past mines and currents together.",
+      "rules": "Sail from А6 to port Е1 in 8 moves. Both tap My radar. ① sees mines and picks a neighboring square. ② sees currents and can drift one more square, spend one of 3 anchors to stop on the first square, or change course for free. Check both squares together. A mine on either square sinks you. There is no drift in port.",
+      "example": "For А5 → Б5, check both squares. If only Б5 is mined, drop anchor at А5. If А5 is mined, change course."
+    },
+    "capture": {
+      "title": "Territory Clash",
+      "summary": "Claim squares and turn neighboring pieces your color.",
+      "rules": "① plays 🔵 and ② plays 🟠. Choose a + next to your territory. You take that square and any enemy pieces directly above, below, left or right. Forts 🏰 never change color. If you have no move, your turn passes. When neither player can move, most squares wins.",
+      "example": "Claim Б2 next to an enemy piece on В2. You gain two squares. A diagonal piece on В3 stays put."
+    },
+    "courier": {
+      "title": "Courier Race",
+      "summary": "Deliver two orders. Land together and your destinations swap.",
+      "rules": "① delivers to 🔵 and ② to 🟠. Both secretly choose an arrow to move 1 or 2 squares. Check My route for destinations. Cross an edge to reappear on the opposite side. Only the landing square counts. Land together and you swap destinations before deliveries are checked. First to 2 deliveries wins. After 12 rounds, the higher total wins. Ties are draws.",
+      "example": "Move left from А1 by one square to reach Д1. Passing another courier on the way is safe."
+    },
+    "mines": {
+      "title": "Minefield Duel",
+      "summary": "Use the numbers to find safe squares and flag suspected mines.",
+      "rules": "Tap a dot. Your first move is safe. Score +1 per safe move, even for a whole area, or −2 for a mine. Numbers count adjacent mines, including diagonals and explosions. Tap Flag, then a dot or flag to place or remove a shared marker for free. Up to 6 flags. If none of the dots are free, the oldest flag comes off. When all mines or all safe squares are open, high score wins.",
+      "example": "A 2 touches one exploded mine and two covered squares. Exactly one of those squares is mined."
+    },
+    "trail": {
+      "title": "Hot on the Trail",
+      "summary": "Find the treasure in five steps. One clue may be a lie.",
+      "rules": "① hides the treasure, then ② starts in the center and has 5 steps. Move one square horizontally or vertically. The hider says warmer if the path got shorter, colder if longer. The hider can lie once per hunt. My journal shows clues to the seeker and the hiding place to the hider. Switch roles. Faster find wins. If both miss, closer finish wins. Ties are draws.",
+      "example": "From В3 to В2, a warmer clue points north. Check your other clues before trusting it."
+    },
+    "dig": {
+      "title": "Archaeologists",
+      "summary": "Find two tombs and dig together to open them.",
+      "rules": "Open any 2 of 3 tombs in 6 days. Each day both players secretly pick a square. Split up to survey more ground. A number counts nearby tombs, including diagonals and opened tombs. One explorer finds an entrance 🏺. Both picking the same tomb on the same day opens it 🏆, even if it was hidden. The expedition ends when too few days remain.",
+      "example": "If one player finds 🏺 at Б3, both choose Б3 the next day to open the tomb."
+    },
+    "ferry": {
+      "title": "Last Ferry",
+      "summary": "Choose a ferry in secret. Overload it and you both score zero.",
+      "rules": "Score the most points over 5 trips. Secretly choose a ferry and 1 to 3 passengers each trip. The board shows seats and points per passenger. You each earn points for your own passengers unless you pick the same ferry and exceed its capacity. Then you both score 0. Seat counts may change each trip.",
+      "example": "Ferry B has 4 seats at 2 points each. Taking 3 passengers scores 6 if your rival brings at most 1 on B."
+    },
+    "stars": {
+      "title": "Constellations",
+      "summary": "Light 16 stars with alternating horizontal and vertical pulses.",
+      "rules": "Light every star in 8 moves. Take turns tapping any square. ① flips it and its immediate neighbors to the left and right. ② flips it and its neighbors above and below. Dots light up and stars go dark. At an edge you may flip only two squares. Plan together.",
+      "example": "① tapping Б2 flips А2, Б2 and В2. For ② the same tap flips Б1, Б2 and Б3."
+    },
+    "fifth": {
+      "title": "The Fifth Letter",
+      "summary": "Compare clues and uncover a five-letter Russian word together.",
+      "rules": "Find a Russian word with 5 different letters. Share your private clues. In each of 3 rounds, both choose a word to test. If you disagree, the captain decides. You take turns as captain. Matching letters appear in alphabetical order. Each new match scores 1, including clue letters only when tested. Score 3 to reach the final. Both must then pick the correct word.",
+      "example": "If a test reveals Б and Л, both letters are in the answer. They can appear in any position."
+    },
+    "fake": {
+      "title": "Fact or Fake",
+      "summary": "Publish a headline or decide whether your rival is bluffing.",
+      "rules": "Over 8 rounds each player writes 4 headlines and checks 4. The writer taps My headlines and publishes a fact or a fake. Each player can publish 2 fakes. The checker earns a point for a correct verdict. A wrong verdict gives the writer the point. Each checker may play ×2 once to double the stakes for both. An explanation follows each answer. Highest score wins.",
+      "example": "If you spot a false claim and tap False ×2, you score 2. If it was true, the writer scores 2."
+    }
+  }
+}

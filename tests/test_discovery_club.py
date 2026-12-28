@@ -7,10 +7,10 @@ from io import BytesIO
 import pytest
 from PIL import Image, ImageChops
 
-from app import discovery as club
 from app import locales as loc
 from app import studio_emoji
 from app.catalog import GAMES, TRAIN
+from app.club import discovery as club
 
 DAY = date(2027, 1, 1)
 VIEWER = 123456781
@@ -194,8 +194,8 @@ async def test_rival_invitations_are_bound_to_both_people(sql):
 async def test_reserved_challenge_through_real_inline_handlers(sql):
     from types import SimpleNamespace
 
-    from app import service
     from app.model import Invalid
+    from app.play import service
 
     await record(sql, RIVAL, 1, "ttt", 0)
     profile = {"uid": VIEWER, "page": "rivals"}

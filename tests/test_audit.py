@@ -7,10 +7,11 @@ from unittest.mock import create_autospec
 import pytest
 from aiogram import Bot
 
-from app import db, players, service, ui
+from app import db
 from app.catalog import GAMES
+from app.delivery.telegram import Runtime
 from app.model import Invalid
-from app.telegram import Runtime
+from app.play import players, service, ui
 
 ALICE = NS(id=101, first_name="Аня <a>&")
 BOB = NS(id=102, first_name="Борис")

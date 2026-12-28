@@ -5,10 +5,10 @@ from copy import deepcopy
 
 import pytest
 
-from app import drafts, ui
 from app.games.duels import CLUE_GAME, GAMES, KEYS, LETTERS, WAVE
 from app.games.duels.lexicon import CLUES, SEEDS, TOPICS
 from app.model import Invalid
+from app.play import drafts, ui
 
 
 def _screen(state, version=1):

@@ -4,7 +4,6 @@ from copy import deepcopy
 
 import pytest
 
-from app import drafts, personal, picture, ui
 from app.games.duels import (
     AUCTION,
     BALLOON,
@@ -24,7 +23,9 @@ from app.games.duels import (
 )
 from app.games.duels.lexicon import CLUES
 from app.games.duels.personal import hint
+from app.graphics import picture
 from app.model import Invalid
+from app.play import drafts, personal, ui
 
 
 def _match(game, s):
