@@ -1,14 +1,21 @@
-[![Игрушек.нет · smisla.net 工作室的 45 款双人游戏](docs/assets/cover.zh-CN.png)](https://t.me/krestikinolikigamebot)
+<p align="center">
+  <a href="https://t.me/krestikinolikigamebot"><img src="docs/assets/cover.zh-CN.svg" width="100%" alt="Игрушек.нет · 45 款双人游戏"></a>
+</p>
 
-[Русский](README.md) · [English](README.en.md) · **简体中文**
+<p align="center">
+  <a href="https://smisla.net/">smisla.net 工作室出品</a><br>
+  <a href="README.md">Русский</a> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <strong>简体中文</strong>
+</p>
+
+<p align="center">
+  <strong><a href="https://t.me/krestikinolikigamebot">🎮&nbsp;开始游戏</a></strong> &nbsp;·&nbsp; <a href="CATALOG.zh-CN.md">📚&nbsp;45&nbsp;款游戏</a>
+</p>
 
 # Игрушек.нет
 
-[smisla.net](https://smisla.net/) 工作室出品。
-
 在 Telegram 聊天里就能和好友开一局。棋盘和比分会在同一条消息中更新，双方都不用提前打开机器人。
 
-**[打开机器人](https://t.me/krestikinolikigamebot)** · **[全部 45 款游戏](CATALOG.zh-CN.md)** · [玩法指南](docs/playing.zh-CN.md)
+[玩法指南](docs/playing.zh-CN.md)
 
 > **[600 名模拟玩家 · 每秒 100 步](#performance)**<br>
 > 在一分钟的压力测试中，95% 的按钮更新在 **246 毫秒**内完成。

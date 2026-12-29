@@ -1,14 +1,21 @@
-[![Игрушек.нет · 45 игр для двоих от студии смысла.нет](docs/assets/cover.png)](https://t.me/krestikinolikigamebot)
+<p align="center">
+  <a href="https://t.me/krestikinolikigamebot"><img src="docs/assets/cover.svg" width="100%" alt="Игрушек.нет · 45 игр для двоих"></a>
+</p>
 
-**Русский** · [English](README.en.md) · [简体中文](README.zh-CN.md)
+<p align="center">
+  <a href="https://smisla.net/">Проект студии смысла.нет</a><br>
+  <strong>Русский</strong> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <strong><a href="https://t.me/krestikinolikigamebot">🎮&nbsp;Играть</a></strong> &nbsp;·&nbsp; <a href="CATALOG.md">📚&nbsp;45&nbsp;игр</a>
+</p>
 
 # Игрушек.нет
 
-Проект студии [смысла.нет](https://smisla.net/).
-
 Начни партию с другом прямо в Telegram. Поле и счёт обновляются в одном сообщении. Заранее запускать бота не нужно.
 
-**[Открыть бота](https://t.me/krestikinolikigamebot)** · **[Все 45 игр](CATALOG.md)** · [Как играть](docs/playing.md)
+[Как играть](docs/playing.md)
 
 > **[600 виртуальных игроков · 100 ходов/с](#performance)**<br>
 > В минутном тесте на стенде 95% обновлений кнопок заняли не больше **246 мс**.

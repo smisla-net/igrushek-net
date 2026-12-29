@@ -1,14 +1,21 @@
-[![Igrushek.net · 45 games for two by smisla.net](docs/assets/cover.en.png)](https://t.me/krestikinolikigamebot)
+<p align="center">
+  <a href="https://t.me/krestikinolikigamebot"><img src="docs/assets/cover.en.svg" width="100%" alt="Igrushek.net · 45 games for two"></a>
+</p>
 
-[Русский](README.md) · **English** · [简体中文](README.zh-CN.md)
+<p align="center">
+  <a href="https://smisla.net/">A project by smisla.net studio</a><br>
+  <a href="README.md">Русский</a> &nbsp;·&nbsp; <strong>English</strong> &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <strong><a href="https://t.me/krestikinolikigamebot">🎮&nbsp;Play</a></strong> &nbsp;·&nbsp; <a href="CATALOG.en.md">📚&nbsp;45&nbsp;games</a>
+</p>
 
 # Igrushek.net
 
-A project by [smisla.net](https://smisla.net/) studio.
-
 Play a game with a friend right in your Telegram chat. The board and score update in a single message. Neither of you needs to open the bot first.
 
-**[Open the bot](https://t.me/krestikinolikigamebot)** · **[All 45 games](CATALOG.en.md)** · [How to play](docs/playing.en.md)
+[How to play](docs/playing.en.md)
 
 > **[600 simulated players · 100 moves/s](#performance)**<br>
 > In a one-minute load test, 95% of button updates took **246 ms** or less.
