@@ -19,7 +19,10 @@ ROOT = Path(__file__).resolve().parents[1]
 )
 def test_catalog_matches_registry(lang, suffix, yes, no):
     text = (ROOT / f"CATALOG{suffix}.md").read_text(encoding="utf-8")
-    rows = re.findall(r"\*\*(.+?)\*\* \| `(\w+)` \| (.+?) \| (.+)$", text, re.MULTILINE)
+    guide = re.escape(f"docs/games{suffix}.md")
+    rows = re.findall(
+        rf"\[\*\*(.+?)\*\*\]\({guide}#(\w+)\) \| `\2` \| (.+?) \| (.+)$", text, re.MULTILINE
+    )
     assert sorted(key for _, key, _, _ in rows) == sorted(GAMES)
     with loc.using(lang):
         for title, key, summary, training in rows:
