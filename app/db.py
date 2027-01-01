@@ -1,11 +1,16 @@
 """Durable idempotent actions and coalescing PostgreSQL outbox."""
 
 import json
+from contextvars import ContextVar
 from datetime import timedelta
 from pathlib import Path
 from secrets import token_urlsafe
 
 import asyncpg
+
+# Zero is reserved for the original BOT_TOKEN, including pre-mirror games.
+# Set for one Telegram update only, never on a pooled connection.
+source_bot = ContextVar("source_bot", default=0)
 
 
 def code():

@@ -47,7 +47,22 @@ CREATE TABLE IF NOT EXISTS scores (
     uid bigint NOT NULL, game text NOT NULL, played integer NOT NULL, wins integer NOT NULL,
     draws integer NOT NULL, PRIMARY KEY(uid,game)
 );
-CREATE TABLE IF NOT EXISTS receipts (id bigint PRIMARY KEY, ts timestamptz NOT NULL DEFAULT now());
+-- A Telegram update id and a private message id are local to one bot.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS bot_id bigint NOT NULL DEFAULT 0;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bot_id bigint NOT NULL DEFAULT 0;
+ALTER TABLE offers ADD COLUMN IF NOT EXISTS bot_id bigint NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS receipts (
+    id bigint NOT NULL, ts timestamptz NOT NULL DEFAULT now(),
+    bot_id bigint NOT NULL DEFAULT 0, PRIMARY KEY (bot_id,id)
+);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='receipts'::regclass
+               AND contype='p' AND cardinality(conkey)=1) THEN
+        ALTER TABLE receipts ADD COLUMN IF NOT EXISTS bot_id bigint NOT NULL DEFAULT 0;
+        ALTER TABLE receipts DROP CONSTRAINT receipts_pkey, ADD PRIMARY KEY (bot_id,id);
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS receipt_age ON receipts(ts);
 CREATE TABLE IF NOT EXISTS delivery (
     target text PRIMARY KEY, seq bigint NOT NULL DEFAULT 1, due timestamptz NOT NULL DEFAULT now(),

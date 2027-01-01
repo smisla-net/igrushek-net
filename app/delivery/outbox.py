@@ -71,6 +71,13 @@ async def deliver(rt: Runtime, item, *, interactive=False, controls_only=False):
         await db.finish(rt.pool, item, delay)
         return
     try:
+        if rt.mirrors:
+            destination = await rt.mirrors.destination(rt.pool, item)
+            if destination is None:
+                # Missing games or offline mirrors must never fall back to another login.
+                await db.finish(rt.pool, item)
+                return
+            rt = destination
         # Stay below the 65 s lease even when an inline download stalls.
         queued = item.get("queued_s", 0)
         busy = not interactive and queued >= 0.25 and rt.uploader.client is not None
@@ -122,8 +129,9 @@ async def deliver(rt: Runtime, item, *, interactive=False, controls_only=False):
     except TelegramForbiddenError:
         if target.startswith("p:"):
             await rt.pool.execute(
-                "UPDATE profiles SET can_message=false,news=false,turn_alerts=false,weekly=false,challenges=false,card_notice=NULL WHERE uid=$1",
+                "UPDATE profiles SET can_message=false,news=false,turn_alerts=false,weekly=false,challenges=false,card_notice=NULL WHERE uid=$1 AND bot_id=$2",
                 int(target[2:]),
+                rt.source_id,
             )
     except TelegramBadRequest as e:
         info = e.message.lower()

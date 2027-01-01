@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://t.me/krestikinolikigamebot"><img src="docs/assets/cover.zh-CN.svg" width="100%" alt="Игрушек.нет · 45 款双人游戏"></a>
+  <a href="https://t.me/igrushek_net_bot"><img src="docs/assets/cover.zh-CN.svg" width="100%" alt="Игрушек.нет · 45 款双人游戏"></a>
 </p>
 
 <p align="center">
@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://t.me/krestikinolikigamebot">🎮&nbsp;开始游戏</a></strong> &nbsp;·&nbsp; <a href="CATALOG.zh-CN.md">📚&nbsp;45&nbsp;款游戏</a>
+  <strong><a href="https://t.me/igrushek_net_bot">🎮&nbsp;开始游戏</a></strong> &nbsp;·&nbsp; <a href="CATALOG.zh-CN.md">📚&nbsp;45&nbsp;款游戏</a>
 </p>
 
 # Игрушек.нет
@@ -34,13 +34,13 @@
 
 ## 开始第一局
 
-1. 在和好友的聊天窗口里输入 `@krestikinolikigamebot fleet`。
+1. 在和好友的聊天窗口里输入 `@igrushek_net_bot fleet`。
 2. 在搜索结果中选择**海战对决**，好友点击**加入**即可开局。
 3. 点击**开火**，再选一个圆点。击中后可以继续射击。点击 **⚓ 舰队** 可查看自己的舰船位置，只有你能看到。
 
-在开始页面复制 `@krestikinolikigamebot` 并粘贴到聊天中。上方三个红色图标分别是今日游戏、系列赛和锦标赛。点击深色的**选择分类**卡片即可发送分类按钮。点击**全部游戏**就能单独浏览 45 款游戏及其玩法简介。
+在开始页面复制 `@igrushek_net_bot` 并粘贴到聊天中。上方三个红色图标分别是今日游戏、系列赛和锦标赛。点击深色的**选择分类**卡片即可发送分类按钮。点击**全部游戏**就能单独浏览 45 款游戏及其玩法简介。
 
-🤖 在[机器人私聊](https://t.me/krestikinolikigamebot)点击**人机对战**，再选择分类或**全部游戏**。在 Telegram 搜索结果中选择 34 款游戏之一，即可开始练习。练习不计入战绩。
+🤖 在[机器人私聊](https://t.me/igrushek_net_bot)点击**人机对战**，再选择分类或**全部游戏**。在 Telegram 搜索结果中选择 34 款游戏之一，即可开始练习。练习不计入战绩。
 
 🎛️ 打开 **设置 → 游戏界面 → 选择游戏 → 对比界面**。走一步后切换界面，即可对比同一局面。自动模式下，国际象棋最初使用 64 个按钮的棋盘，其他游戏也各有推荐界面。
 
@@ -139,6 +139,8 @@ chmod 600 .env
 ```sh
 uv run --frozen python -m app
 ```
+
+同一个进程可以运行多个机器人。玩家的设置、对局和战绩在各个机器人之间共享。要添加第二个机器人，请用 `BOT_TOKENS_FILE` 指定令牌文件的路径。[配置镜像机器人](docs/development.zh-CN.md#镜像机器人)。
 
 ### 检查与测试
 

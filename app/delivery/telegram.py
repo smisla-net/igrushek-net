@@ -41,7 +41,10 @@ class Runtime:
     staged images or private session data across runtimes.
     """
 
-    def __init__(self, bot: Bot, pool, base, *, renderer=None, webhook=False):
+    def __init__(self, bot: Bot, pool, base, *, renderer=None, webhook=False, source_id=0):
+        self.source_id = source_id
+        self.mirrors = None
+        self.primary_username = ""
         self.monitor = Monitor()
         self.renderer = renderer
         self.outbound = self.on_turn_ready = None
@@ -51,7 +54,7 @@ class Runtime:
         self.deferred_frames = 0
         self.bot, self.pool = bot, pool
         self.photos = Photos(base)
-        self.uploader = BoardUploader(max_inflight=34 if webhook else 6)
+        self.uploader = BoardUploader(max_inflight=34 if webhook else 6, source_id=source_id)
         self.username = ""
         self.icons = {}
         self.mini_covers = {}
@@ -99,7 +102,8 @@ class Runtime:
         self.icons = {key: self.photos.cover(artwork.get(key) or picture.thumb(key)) for key in keys}
 
     async def health(self, req):
-        if time.monotonic() - self.last_contact > 85:
+        receivers = self.mirrors.by_id.values() if self.mirrors else (self,)
+        if any(time.monotonic() - rt.last_contact > 85 for rt in receivers):
             raise web.HTTPServiceUnavailable()
         await asyncio.wait_for(self.pool.fetchval("SELECT 1"), 2)
         return web.json_response({"ok": True, "catalog": len(ALL)})
@@ -132,7 +136,8 @@ class Runtime:
         return await updates.event(self, u, webhook=webhook)
 
     async def act(self, u, *, webhook=False):
-        return await updates.act(self, u, webhook=webhook)
+        with db.source_bot.set(self.source_id):
+            return await updates.act(self, u, webhook=webhook)
 
     async def answer(self, cb, text="", alert=False):
         return await replies.answer(self, cb, text, alert)

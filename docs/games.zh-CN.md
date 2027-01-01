@@ -12,7 +12,7 @@
 
 > **示例** · 如果你已占据两个对角，点空着的中心格就能斜向连成三子。
 
-`@krestikinolikigamebot ttt` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot ttt` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="tttfour"></a>
 
@@ -22,7 +22,7 @@
 
 > **示例** · 第一行已有三个叉？点这一行最后一个空格，连成四子才算赢。
 
-`@krestikinolikigamebot tttfour` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot tttfour` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="tttfive"></a>
 
@@ -32,7 +32,7 @@
 
 > **示例** · 一行中的第 2、3、4 格都是你的棋子。点第 5 格就赢，第 1 格可以留空。
 
-`@krestikinolikigamebot tttfive` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot tttfive` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="gomoku"></a>
 
@@ -42,7 +42,7 @@
 
 > **示例** · 斜线上已有四子相连？点两端任意一个空位就能连成五子。
 
-`@krestikinolikigamebot gomoku` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot gomoku` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="echo"></a>
 
@@ -52,7 +52,7 @@
 
 > **示例** · 已有 3 个标记时，落子后最早的那个会消失。连线时要把它排除在外。
 
-`@krestikinolikigamebot echo` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot echo` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="misere"></a>
 
@@ -62,7 +62,7 @@
 
 > **示例** · 第一行已有两个叉？再下一个叉就输了。点其他行的空格吧。
 
-`@krestikinolikigamebot misere` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot misere` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="four"></a>
 
@@ -72,7 +72,7 @@
 
 > **示例** · 点 3，棋子会落入第三列。如果底部已有一枚棋子，新棋子就会叠在它上面。
 
-`@krestikinolikigamebot four` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot four` · [实现代码](../app/games/boards/lines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="draughts"></a>
 
@@ -82,7 +82,7 @@
 
 > **示例** · 选择可移动的棋子，再点对角的绿色格。如能跳吃对方的棋子，就必须吃。
 
-`@krestikinolikigamebot draughts` · [实现代码](../app/games/boards/draughts.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot draughts` · [实现代码](../app/games/boards/draughts.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="giveaway"></a>
 
@@ -92,7 +92,7 @@
 
 > **示例** · 把最后一枚棋子送到对手能跳吃的位置。有子必吃，对方吃掉它你就赢了。
 
-`@krestikinolikigamebot giveaway` · [实现代码](../app/games/boards/draughts.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot giveaway` · [实现代码](../app/games/boards/draughts.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="pool"></a>
 
@@ -102,7 +102,7 @@
 
 > **示例** · 如果你跳到底线后，在同一回合又跳了回来，这枚棋子就不会升王。
 
-`@krestikinolikigamebot pool` · [实现代码](../app/games/boards/draughts.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot pool` · [实现代码](../app/games/boards/draughts.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="reversi"></a>
 
@@ -112,7 +112,7 @@
 
 > **示例** · 你执黑棋时，点 ⚫ ⚪ 🟢 中的 🟢，白棋就会翻面，变成 ⚫ ⚫ ⚫。
 
-`@krestikinolikigamebot reversi` · [实现代码](../app/games/boards/reversi.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot reversi` · [实现代码](../app/games/boards/reversi.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="boxes"></a>
 
@@ -122,7 +122,7 @@
 
 > **示例** · 方格已有三条边。点击最后一边的两点之间，得 1 分并再走一次。
 
-`@krestikinolikigamebot boxes` · [实现代码](../app/games/boards/boxes.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot boxes` · [实现代码](../app/games/boards/boxes.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="chess"></a>
 
@@ -132,7 +132,7 @@
 
 > **示例** · 白方开局可以先点 e2 的兵，再点 e4 的 🟢。🎯 表示可以吃子。
 
-`@krestikinolikigamebot chess` · [实现代码](../app/games/boards/chess_game.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot chess` · [实现代码](../app/games/boards/chess_game.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="pairs"></a>
 
@@ -142,7 +142,7 @@
 
 > **示例** · 3 号和 9 号都是樱桃。你拿走这一对，再翻一张牌。
 
-`@krestikinolikigamebot pairs` · [实现代码](../app/games/duels/puzzles.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot pairs` · [实现代码](../app/games/duels/puzzles.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="capture"></a>
 
@@ -152,7 +152,7 @@
 
 > **示例** · 占据紧挨对方棋子的格，就能翻转它。只算上下左右，城堡不变色。
 
-`@krestikinolikigamebot capture` · [实现代码](../app/games/tactics/capture.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot capture` · [实现代码](../app/games/tactics/capture.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="mines"></a>
 
@@ -164,7 +164,7 @@
 
 > **示例** · 数字 1 周围只剩一个未翻格，也没有已爆的雷？这格就是雷。点「插旗」或「预测」再点该格。仍然轮到你。
 
-`@krestikinolikigamebot mines` · [实现代码](../app/games/tactics/mines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot mines` · [实现代码](../app/games/tactics/mines.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="sudoku"></a>
 
@@ -174,7 +174,7 @@
 
 > **示例** · 一行显示 1、2、+、4 时，点 + 再选 3。答对并填满这一行，至少得 2 分。
 
-`@krestikinolikigamebot sudoku` · [实现代码](../app/games/arcade/sudoku.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot sudoku` · [实现代码](../app/games/arcade/sudoku.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="merge"></a>
 
@@ -184,7 +184,7 @@
 
 > **示例** · 同一行有两个相邻的 2。先点左边再点右边，右边会出现 4，你得 4 分。斜向相邻的数字不能合并。
 
-`@krestikinolikigamebot merge` · [实现代码](../app/games/arcade/merge.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot merge` · [实现代码](../app/games/arcade/merge.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="rps"></a>
 
@@ -194,7 +194,7 @@
 
 > **示例** · 你出布，对方出石头。布包住石头，你得 1 分。
 
-`@krestikinolikigamebot rps` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot rps` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="bullets"></a>
 
@@ -204,7 +204,7 @@
 
 > **示例** · 你装弹，对方用盾。下一轮你有 1 发子弹，对方暂时不能用盾。
 
-`@krestikinolikigamebot bullets` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot bullets` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="auction"></a>
 
@@ -214,7 +214,7 @@
 
 > **示例** · 你出 12，对方出 8。你付 12 并得分，对方不用付款。
 
-`@krestikinolikigamebot auction` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot auction` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="tug"></a>
 
@@ -224,7 +224,7 @@
 
 > **示例** · 你用 3 点，对方用 2 点。双方各扣相应体力，旗子向你移动一格。
 
-`@krestikinolikigamebot tug` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot tug` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="cipher"></a>
 
@@ -234,7 +234,7 @@
 
 > **示例** · 密码是 123，猜 142。1 的位置对，2 的位置错，所以绿色 1，蓝色 1。
 
-`@krestikinolikigamebot cipher` · [实现代码](../app/games/duels/puzzles.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot cipher` · [实现代码](../app/games/duels/puzzles.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="elements"></a>
 
@@ -249,7 +249,7 @@
 
 > **示例** · 火能赢森林和冰，却会输给水和岩石。
 
-`@krestikinolikigamebot elements` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot elements` · [实现代码](../app/games/duels/simultaneous.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="nim"></a>
 
@@ -259,7 +259,7 @@
 
 > **示例** · 点 B −2 会从 B 行拿走两根。原来有 6 根，就剩 4 根。
 
-`@krestikinolikigamebot nim` · [实现代码](../app/games/duels/puzzles.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot nim` · [实现代码](../app/games/duels/puzzles.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="bluff"></a>
 
@@ -269,7 +269,7 @@
 
 > **示例** · 3 × 6 表示至少有 3 枚骰子是 6 点。如果你质疑后只找到 2 枚，你就得分。
 
-`@krestikinolikigamebot bluff` · [实现代码](../app/games/duels/table.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot bluff` · [实现代码](../app/games/duels/table.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="twenty"></a>
 
@@ -279,7 +279,7 @@
 
 > **示例** · A 和 8 合计 19 点。再抽一张 5，A 改算 1 点，总计 14 点。
 
-`@krestikinolikigamebot twenty` · [实现代码](../app/games/duels/table.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot twenty` · [实现代码](../app/games/duels/table.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="unique"></a>
 
@@ -289,7 +289,7 @@
 
 > **示例** · 你选 1、2、3，对方选 1、3、4。划掉 1 和 3，你的 2 小于 4，所以你赢。
 
-`@krestikinolikigamebot unique` · [实现代码](../app/games/duels/extra.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot unique` · [实现代码](../app/games/duels/extra.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="balloon"></a>
 
@@ -299,7 +299,7 @@
 
 > **示例** · 当前气球值 6 分。用安全阀充气，即使这次爆掉也能拿到 6 分。
 
-`@krestikinolikigamebot balloon` · [实现代码](../app/games/duels/extra.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot balloon` · [实现代码](../app/games/duels/extra.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="fleet"></a>
 
@@ -309,7 +309,7 @@
 
 > **示例** · 选第 3 行第 2 格，也就是 Б3。打中了就射击相邻格。没打中就会看到对方的射击记录。
 
-`@krestikinolikigamebot fleet` · [实现代码](../app/games/tactics/fleet.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot fleet` · [实现代码](../app/games/tactics/fleet.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="courier"></a>
 
@@ -319,7 +319,7 @@
 
 > **示例** · 从А1向左走1格会到Д1。途中经过对方的位置不会交换目的地。
 
-`@krestikinolikigamebot courier` · [实现代码](../app/games/tactics/courier.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot courier` · [实现代码](../app/games/tactics/courier.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="trail"></a>
 
@@ -329,7 +329,7 @@
 
 > **示例** · 从В3走到В2，如果提示「更热」，宝藏可能在北边。也要考虑这次提示是否可信。
 
-`@krestikinolikigamebot trail` · [实现代码](../app/games/tactics/trail.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot trail` · [实现代码](../app/games/tactics/trail.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="ferry"></a>
 
@@ -339,7 +339,7 @@
 
 > **示例** · B船有4个座位，每人2分。你带3人，如果对方在B船最多带1人，你就得6分。
 
-`@krestikinolikigamebot ferry` · [实现代码](../app/games/tactics/ferry.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot ferry` · [实现代码](../app/games/tactics/ferry.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="fake"></a>
 
@@ -349,7 +349,7 @@
 
 > **示例** · 如果你点「假 ×2」并且猜对了，你得2分。若头条是真的，出题人得2分。
 
-`@krestikinolikigamebot fake` · [实现代码](../app/games/tactics/fake.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot fake` · [实现代码](../app/games/tactics/fake.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="snake"></a>
 
@@ -359,7 +359,7 @@
 
 > **示例** · 蛇头右边有苹果？点 → 吃掉它，蛇就会变长。吃到 4 个苹果或困住对手即可获胜。
 
-`@krestikinolikigamebot snake` · [实现代码](../app/games/arcade/snake.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot snake` · [实现代码](../app/games/arcade/snake.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="wave"></a>
 
@@ -369,7 +369,7 @@
 
 > **示例** · 看到「电影」和「玉米」，两人都想到「爆米花」就赢了！
 
-`@krestikinolikigamebot wave` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot wave` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="radio"></a>
 
@@ -379,7 +379,7 @@
 
 > **示例** · 若雷达显示А5 → Б5，只有Б5有雷时可在А5抛锚。若А5有雷，就要改道。
 
-`@krestikinolikigamebot radio` · [实现代码](../app/games/tactics/radio.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot radio` · [实现代码](../app/games/tactics/radio.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="dig"></a>
 
@@ -389,7 +389,7 @@
 
 > **示例** · 一人在Б3找到🏺，第二天两人都点Б3，就能打开这座墓。
 
-`@krestikinolikigamebot dig` · [实现代码](../app/games/tactics/dig.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot dig` · [实现代码](../app/games/tactics/dig.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="stars"></a>
 
@@ -399,7 +399,7 @@
 
 > **示例** · ①点Б2会翻转А2、Б2和В2。②点同一格会翻转Б1、Б2和Б3。
 
-`@krestikinolikigamebot stars` · [实现代码](../app/games/tactics/stars.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot stars` · [实现代码](../app/games/tactics/stars.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="fifth"></a>
 
@@ -409,7 +409,7 @@
 
 > **示例** · 如果测试发现「明」和「月」，这两个字都在答案里，但位置还不确定。
 
-`@krestikinolikigamebot fifth` · [实现代码](../app/games/tactics/fifth.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot fifth` · [实现代码](../app/games/tactics/fifth.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="slide"></a>
 
@@ -419,7 +419,7 @@
 
 > **示例** · 如果 8 在空格左侧，点「8 →」就能把它向右滑动。最后要让右下角空着。
 
-`@krestikinolikigamebot slide` · [实现代码](../app/games/arcade/slide.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot slide` · [实现代码](../app/games/arcade/slide.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="pipes"></a>
 
@@ -429,7 +429,7 @@
 
 > **示例** · 点一下横管就能把它转成竖管。如果水已流到 🌱，但有些管子还是干的，就要改道让水也流经它们。
 
-`@krestikinolikigamebot pipes` · [实现代码](../app/games/arcade/pipes.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot pipes` · [实现代码](../app/games/arcade/pipes.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="keys"></a>
 
@@ -439,7 +439,7 @@
 
 > **示例** · 一人看到「关于学习」，另一人看到「复习旧知识能有新体会」。交换提示字，试试「温故而知新」。
 
-`@krestikinolikigamebot keys` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot keys` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="letters"></a>
 
@@ -449,7 +449,7 @@
 
 > **示例** · 所选的字出现两次就得 2 分。还剩 3 个空格时猜对整个词可得 4 分。
 
-`@krestikinolikigamebot letters` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot letters` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
 
 <a id="clues"></a>
 
@@ -459,4 +459,4 @@
 
 > **示例** · 提示为「有七种颜色」，有两个空格。试试「彩虹」。
 
-`@krestikinolikigamebot clues` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)
+`@igrushek_net_bot clues` · [实现代码](../app/games/duels/words.py) · [↑ 游戏目录](../CATALOG.zh-CN.md)

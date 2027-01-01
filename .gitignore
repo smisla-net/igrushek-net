@@ -15,6 +15,9 @@ work/
 
 # Local Telegram sessions and database exports
 telegram.json
+telegram-*.json
+mirrors
+nettoken*.txt
 *.session
 *.session-*
 *.dump

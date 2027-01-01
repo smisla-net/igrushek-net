@@ -4,11 +4,11 @@
 
 [How to play](docs/playing.en.md) · [Board games](#boards) · [Duels](#duels) · [Co-op games](#coop) · [Word games](#words)
 
-Type `@krestikinolikigamebot` in a chat and search by title or code. The dark **Choose a category** card posts filters in the chat. Each title below opens the rules and an example move.
+Type `@igrushek_net_bot` in a chat and search by title or code. The dark **Choose a category** card posts filters in the chat. Each title below opens the rules and an example move.
 
-Tap **Play a bot**, select a category or **All games**, then pick one of 34 games in Telegram search. In Saved Messages you can also type `@krestikinolikigamebot bot fleet`.
+Tap **Play a bot**, select a category or **All games**, then pick one of 34 games in Telegram search. In Saved Messages you can also type `@igrushek_net_bot bot fleet`.
 
-Type `@krestikinolikigamebot practice` for an unranked game with a friend. Tap **↻ Restart** to reset the board or **Find a game** to switch games.
+Type `@igrushek_net_bot practice` for an unranked game with a friend. Tap **↻ Restart** to reset the board or **Find a game** to switch games.
 
 <a id="boards"></a>
 

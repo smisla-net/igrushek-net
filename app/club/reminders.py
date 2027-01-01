@@ -18,6 +18,7 @@ from app import db
 from app.catalog import GAMES
 from app.clock import MSK
 from app.delivery.emoji_delivery import user_html
+from app.delivery.mirrors import recipient
 from app.graphics import picture, rendering
 from app.locales import msg, title, using
 from app.play import rooms, ui
@@ -183,11 +184,13 @@ async def deliver(pool, bot, *, renderer=None):
     uid, kind, subject = item["uid"], item["kind"], item["subject"]
     status = "skipped"
     delay = 0
-    lang = await pool.fetchval(
-        f"""SELECT coalesce(preference,telegram_lang) FROM profiles JOIN bot_users USING(uid)
+    address = await pool.fetchrow(
+        f"""SELECT bot_id, coalesce(preference,telegram_lang) AS lang FROM profiles JOIN bot_users USING(uid)
         WHERE uid=$1 AND can_message AND NOT blocked AND {FIELDS[kind]}""",
         uid,
     )
+    bot = recipient(bot, address["bot_id"]) if address else None
+    lang = address["lang"] if bot else None
     if lang:
         with using(lang), rendering.capture(renderer):
             result = await content(pool, item)
@@ -212,8 +215,9 @@ async def deliver(pool, bot, *, renderer=None):
             except TelegramForbiddenError:
                 await pool.execute(
                     """UPDATE profiles SET can_message=false,news=false,turn_alerts=false,
-                    challenges=false,weekly=false,card_notice=NULL WHERE uid=$1""",
+                    challenges=false,weekly=false,card_notice=NULL WHERE uid=$1 AND bot_id=$2""",
                     uid,
+                    address["bot_id"],
                 )
                 status = "failed"
             except TelegramRetryAfter as exc:

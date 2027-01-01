@@ -74,7 +74,7 @@ async def show(rt: Runtime, key, *, force_media, busy, frame, defer, snapshot, q
     m = snapshot
     if m is None:
         m = await db.frame_match(rt.pool, frame) if frame else await db.game_by_id(rt.pool, key)
-    if not m:
+    if not m or m.get("bot_id", 0) != rt.source_id:
         return
     if force_media:
         rt.last_frame.pop(m["inline_id"], None)

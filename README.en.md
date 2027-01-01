@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://t.me/krestikinolikigamebot"><img src="docs/assets/cover.en.svg" width="100%" alt="Igrushek.net · 45 games for two"></a>
+  <a href="https://t.me/igrushek_net_bot"><img src="docs/assets/cover.en.svg" width="100%" alt="Igrushek.net · 45 games for two"></a>
 </p>
 
 <p align="center">
@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://t.me/krestikinolikigamebot">🎮&nbsp;Play</a></strong> &nbsp;·&nbsp; <a href="CATALOG.en.md">📚&nbsp;45&nbsp;games</a>
+  <strong><a href="https://t.me/igrushek_net_bot">🎮&nbsp;Play</a></strong> &nbsp;·&nbsp; <a href="CATALOG.en.md">📚&nbsp;45&nbsp;games</a>
 </p>
 
 # Igrushek.net
@@ -34,13 +34,13 @@ Built by [paracosm17](https://github.com/paracosm17) at [smisla.net](https://smi
 
 ## Your first game
 
-1. In a chat with a friend, type `@krestikinolikigamebot fleet`.
+1. In a chat with a friend, type `@igrushek_net_bot fleet`.
 2. Pick **Fleet Duel** from the results. Your friend taps **Join**.
 3. Tap **Fire a shot** and pick a dot. A hit earns another shot. Tap **⚓ Fleet** to see your own ships in private.
 
-Copy `@krestikinolikigamebot` from the start screen and paste it in a chat. Three red icons mark the daily game, series and tournament. Tap the dark **Choose a category** card to post filters in the chat. **All games** opens just the 45 games with descriptions.
+Copy `@igrushek_net_bot` from the start screen and paste it in a chat. Three red icons mark the daily game, series and tournament. Tap the dark **Choose a category** card to post filters in the chat. **All games** opens just the 45 games with descriptions.
 
-🤖 Tap **Play a bot** in the [bot chat](https://t.me/krestikinolikigamebot). Choose a category or **All games**, then select one of the 34 games in Telegram search. Practice does not affect your stats.
+🤖 Tap **Play a bot** in the [bot chat](https://t.me/igrushek_net_bot). Choose a category or **All games**, then select one of the 34 games in Telegram search. Practice does not affect your stats.
 
 🎛️ Open **Settings → Game layout → Choose a game → Compare layouts**. Make a move and switch layouts without resetting the position. Auto starts chess with a 64-button board and uses a recommendation for each of the other games.
 
@@ -139,6 +139,8 @@ Set `BOT_TOKEN` to the test bot’s token, `DATABASE_URL` to an empty database a
 ```sh
 uv run --frozen python -m app
 ```
+
+One process can serve multiple bots. Players keep their settings, matches and scores across them. For a second bot, set `BOT_TOKENS_FILE` to a private token file. [Connect mirrors](docs/development.en.md#mirrors).
 
 ### Checks
 

@@ -8,6 +8,9 @@
 **/*.pyc
 **/.env*
 **/telegram.json
+**/telegram-*.json
+**/mirrors
+**/nettoken*.txt
 **/*.session
 **/*.session-*
 **/*.key

@@ -12,7 +12,7 @@
 
 > **Пример** · Ставь свой знак нажатием на точку. Если твои знаки уже в противоположных углах, точка в центре даст победу по диагонали.
 
-`@krestikinolikigamebot ttt` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot ttt` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="tttfour"></a>
 
@@ -22,7 +22,7 @@
 
 > **Пример** · Нажимай точки. Три крестика в верхней строке ещё не победа. Нужен четвёртый в той же строке.
 
-`@krestikinolikigamebot tttfour` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot tttfour` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="tttfive"></a>
 
@@ -32,7 +32,7 @@
 
 > **Пример** · В строке уже стоят твои знаки на местах 2, 3 и 4. Нажми пятую клетку для победы. Первая может остаться пустой.
 
-`@krestikinolikigamebot tttfive` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot tttfive` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="gomoku"></a>
 
@@ -42,7 +42,7 @@
 
 > **Пример** · Четыре знака стоят подряд по диагонали? Нажми свободную клетку с любого конца, чтобы собрать пять.
 
-`@krestikinolikigamebot gomoku` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot gomoku` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="echo"></a>
 
@@ -52,7 +52,7 @@
 
 > **Пример** · У тебя уже 3 знака. Если для победы нужен самый старый, учти, что он исчезнет сразу после твоего хода.
 
-`@krestikinolikigamebot echo` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot echo` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="misere"></a>
 
@@ -62,7 +62,7 @@
 
 > **Пример** · Два крестика в верхнем ряду? Третий там принесёт поражение. Выбери точку в другой строке.
 
-`@krestikinolikigamebot misere` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot misere` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="four"></a>
 
@@ -72,7 +72,7 @@
 
 > **Пример** · Нажми 3. Фишка упадёт в третью колонку. Если снизу уже лежит фишка, новая встанет на неё. Собери четыре в ряд.
 
-`@krestikinolikigamebot four` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot four` · [Код игры](../app/games/boards/lines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="draughts"></a>
 
@@ -82,7 +82,7 @@
 
 > **Пример** · Нажми доступную шашку, затем зелёную клетку по диагонали. Если можешь перепрыгнуть чужую шашку, бить обязательно.
 
-`@krestikinolikigamebot draughts` · [Код игры](../app/games/boards/draughts.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot draughts` · [Код игры](../app/games/boards/draughts.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="giveaway"></a>
 
@@ -92,7 +92,7 @@
 
 > **Пример** · Нажми шашку, затем зелёную клетку. Подставь шашку под удар. Соперник обязан бить, а ты хочешь отдать все свои шашки.
 
-`@krestikinolikigamebot giveaway` · [Код игры](../app/games/boards/draughts.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot giveaway` · [Код игры](../app/games/boards/draughts.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="pool"></a>
 
@@ -102,7 +102,7 @@
 
 > **Пример** · Первыми ходят чёрные. Нажми шашку, затем зелёную клетку. Чтобы получить дамку, закончи ход на дальнем ряду.
 
-`@krestikinolikigamebot pool` · [Код игры](../app/games/boards/draughts.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot pool` · [Код игры](../app/games/boards/draughts.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="reversi"></a>
 
@@ -112,7 +112,7 @@
 
 > **Пример** · Если на линии стоят ⚫ ⚪ 🟢 и ты играешь за чёрных, нажми 🟢. Получится ⚫ ⚫ ⚫. У кого больше фишек в конце, тот победил.
 
-`@krestikinolikigamebot reversi` · [Код игры](../app/games/boards/reversi.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot reversi` · [Код игры](../app/games/boards/reversi.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="boxes"></a>
 
@@ -122,7 +122,7 @@
 
 > **Пример** · У квадрата есть три стороны. Нажми между точками на открытой стороне, получи очко и ходи снова.
 
-`@krestikinolikigamebot boxes` · [Код игры](../app/games/boards/boxes.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot boxes` · [Код игры](../app/games/boards/boxes.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="chess"></a>
 
@@ -132,7 +132,7 @@
 
 > **Пример** · Начни за белых. Нажми пешку на e2, затем зелёную клетку e4. Чтобы взять чужую фигуру, выбери клетку с мишенью.
 
-`@krestikinolikigamebot chess` · [Код игры](../app/games/boards/chess_game.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot chess` · [Код игры](../app/games/boards/chess_game.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="pairs"></a>
 
@@ -142,7 +142,7 @@
 
 > **Пример** · Нажми 3, затем 8. Если под обеими карточками вишни, пара твоя и ты снова ходишь. Если картинки разные, запомни их места.
 
-`@krestikinolikigamebot pairs` · [Код игры](../app/games/duels/puzzles.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot pairs` · [Код игры](../app/games/duels/puzzles.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="capture"></a>
 
@@ -152,7 +152,7 @@
 
 > **Пример** · Займи клетку у чужой фишки и забери её. Перекрашиваются соседи по стороне. Крепости сохраняют цвет.
 
-`@krestikinolikigamebot capture` · [Код игры](../app/games/tactics/capture.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot capture` · [Код игры](../app/games/tactics/capture.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="mines"></a>
 
@@ -165,7 +165,7 @@
 
 > **Пример** · У единицы одна закрытая клетка и нет взрывов рядом? Там мина. Нажми «Флажок» или «Прогноз» и выбери эту клетку. Ход останется у тебя.
 
-`@krestikinolikigamebot mines` · [Код игры](../app/games/tactics/mines.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot mines` · [Код игры](../app/games/tactics/mines.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="sudoku"></a>
 
@@ -175,7 +175,7 @@
 
 > **Пример** · В строке 1, 2, +, 4 нажми +, затем 3. Одинаковые цифры не могут стоять в одной строке, столбце или квадрате 2×2.
 
-`@krestikinolikigamebot sudoku` · [Код игры](../app/games/arcade/sudoku.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot sudoku` · [Код игры](../app/games/arcade/sudoku.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="merge"></a>
 
@@ -185,7 +185,7 @@
 
 > **Пример** · Две двойки в одном ряду. Нажми левую, затем правую. Справа появится 4, ты получишь 4 очка. По диагонали соединять нельзя.
 
-`@krestikinolikigamebot merge` · [Код игры](../app/games/arcade/merge.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot merge` · [Код игры](../app/games/arcade/merge.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="rps"></a>
 
@@ -200,7 +200,7 @@
 
 > **Пример** · Тайно нажми «Камень». Против ножниц получишь очко, против бумаги проиграешь. Если оба выбрали камень, очков нет.
 
-`@krestikinolikigamebot rps` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot rps` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="bullets"></a>
 
@@ -214,7 +214,7 @@
 
 > **Пример** · Нажми «Заряд», чтобы получить патрон. Если соперник снова заряжается, жми «Огонь». Если ждёшь выстрел, подними щит.
 
-`@krestikinolikigamebot bullets` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot bullets` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="auction"></a>
 
@@ -224,7 +224,7 @@
 
 > **Пример** · Лот стоит 5 очков. Ты нажал 10, соперник 8. За 10 монет получаешь 5 очков. Остальные монеты пригодятся на следующем торге.
 
-`@krestikinolikigamebot auction` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot auction` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="tug"></a>
 
@@ -234,7 +234,7 @@
 
 > **Пример** · Нажми 3. Если соперник выбрал 2, флаг сдвинется к тебе на одну клетку. Оба потратят выбранные силы. Прибереги часть на конец.
 
-`@krestikinolikigamebot tug` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot tug` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="cipher"></a>
 
@@ -250,7 +250,7 @@
 
 > **Пример** · Тайный код 123. Нажми 1, 4, 2. Бот покажет 🟩 1 на месте и 🟦 1 не на месте. Какие именно цифры подошли, предстоит вычислить.
 
-`@krestikinolikigamebot cipher` · [Код игры](../app/games/duels/puzzles.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot cipher` · [Код игры](../app/games/duels/puzzles.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="elements"></a>
 
@@ -267,7 +267,7 @@
 
 > **Пример** · Выбери «Огонь». Против леса или льда получишь очко, против воды или камня проиграешь. Все пары есть на кнопке «Кто кого побеждает?».
 
-`@krestikinolikigamebot elements` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot elements` · [Код игры](../app/games/duels/simultaneous.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="nim"></a>
 
@@ -277,7 +277,7 @@
 
 > **Пример** · Нажми «А −2», чтобы убрать две спички из ряда А. Если на всём поле останется одна спичка, сопернику придётся взять её и проиграть.
 
-`@krestikinolikigamebot nim` · [Код игры](../app/games/duels/puzzles.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot nim` · [Код игры](../app/games/duels/puzzles.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="bluff"></a>
 
@@ -289,7 +289,7 @@
 
 > **Пример** · Нажми «Мои кубики». Думаешь, у вас вместе хотя бы три шестёрки? Выбери 3, затем 6. Соперник может повысить заявку или проверить её.
 
-`@krestikinolikigamebot bluff` · [Код игры](../app/games/duels/table.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot bluff` · [Код игры](../app/games/duels/table.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="twenty"></a>
 
@@ -300,7 +300,7 @@
 
 > **Пример** · Открой «Моя рука». У тебя 19? Жми «Стоп» или рискни взять ещё карту. Если сумма станет больше 21, раздачу заберёт соперник.
 
-`@krestikinolikigamebot twenty` · [Код игры](../app/games/duels/table.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot twenty` · [Код игры](../app/games/duels/table.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="unique"></a>
 
@@ -312,7 +312,7 @@
 
 > **Пример** · Выбери 1, 2, 3 и подтверди. У соперника 1, 3, 4. Общие 1 и 3 исчезнут. Твоя двойка меньше четвёрки, значит, ты выиграл раунд.
 
-`@krestikinolikigamebot unique` · [Код игры](../app/games/duels/extra.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot unique` · [Код игры](../app/games/duels/extra.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="balloon"></a>
 
@@ -323,7 +323,7 @@
 
 > **Пример** · Дважды нажми «Надуть». Теперь можно забрать 3 очка или рискнуть ради большего выигрыша. Если шар лопнет, потеряешь очки за этот шар.
 
-`@krestikinolikigamebot balloon` · [Код игры](../app/games/duels/extra.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot balloon` · [Код игры](../app/games/duels/extra.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="fleet"></a>
 
@@ -333,7 +333,7 @@
 
 > **Пример** · Выбери вторую клетку в третьей строке. Это Б3. Попал? Стреляй рядом. Промахнулся? Теперь видны выстрелы соперника.
 
-`@krestikinolikigamebot fleet` · [Код игры](../app/games/tactics/fleet.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot fleet` · [Код игры](../app/games/tactics/fleet.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="courier"></a>
 
@@ -343,7 +343,7 @@
 
 > **Пример** · Открой «Мой маршрут». Если твой адрес на две клетки правее, нажми → 2. Если оба курьера прибудут в одну клетку, они обменяются адресами.
 
-`@krestikinolikigamebot courier` · [Код игры](../app/games/tactics/courier.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot courier` · [Код игры](../app/games/tactics/courier.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="trail"></a>
 
@@ -353,7 +353,7 @@
 
 > **Пример** · Спрячь клад, нажав точку. Искатель шагнул ближе? Нажми «Сказать правду» или «Обмануть». Соврать можно раз за раунд.
 
-`@krestikinolikigamebot trail` · [Код игры](../app/games/tactics/trail.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot trail` · [Код игры](../app/games/tactics/trail.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="ferry"></a>
 
@@ -363,7 +363,7 @@
 
 > **Пример** · На пароме три места. Если ты везёшь двух пассажиров и соперник тоже двух, оба получите ноль. Выбери рейс и число пассажиров одной кнопкой.
 
-`@krestikinolikigamebot ferry` · [Код игры](../app/games/tactics/ferry.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot ferry` · [Код игры](../app/games/tactics/ferry.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="fake"></a>
 
@@ -373,7 +373,7 @@
 
 > **Пример** · Открой «Мои заголовки». Нажми «Подделка», чтобы показать ложный вывод. Если соперник поверит ему, очко твоё.
 
-`@krestikinolikigamebot fake` · [Код игры](../app/games/tactics/fake.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot fake` · [Код игры](../app/games/tactics/fake.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="snake"></a>
 
@@ -383,7 +383,7 @@
 
 > **Пример** · Справа от головы яблоко? Нажми →, чтобы съесть его и вырасти. Собери 4 яблока или перекрой все выходы сопернику.
 
-`@krestikinolikigamebot snake` · [Код игры](../app/games/arcade/snake.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot snake` · [Код игры](../app/games/arcade/snake.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="wave"></a>
 
@@ -393,7 +393,7 @@
 
 > **Пример** · Выпали «снег» и «морковь»? Набери «снеговик» и подтверди. Если оба независимо ввели одно слово, вы победили.
 
-`@krestikinolikigamebot wave` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot wave` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="radio"></a>
 
@@ -403,7 +403,7 @@
 
 > **Пример** · Откройте «Мой радар». Один предлагает Б6. Второй видит снос в Б5. Если в Б5 мина, а Б6 чиста, бросайте якорь. На самой Б6 якорь от мины не спасёт.
 
-`@krestikinolikigamebot radio` · [Код игры](../app/games/tactics/radio.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot radio` · [Код игры](../app/games/tactics/radio.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="dig"></a>
 
@@ -413,7 +413,7 @@
 
 > **Пример** · Сначала нажмите разные точки. Если один нашёл вход в гробницу, на следующий день нажмите эту клетку вдвоём, чтобы открыть её.
 
-`@krestikinolikigamebot dig` · [Код игры](../app/games/tactics/dig.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot dig` · [Код игры](../app/games/tactics/dig.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="stars"></a>
 
@@ -423,7 +423,7 @@
 
 > **Пример** · Нажми точку в центре. Один игрок меняет её и соседей слева и справа, второй меняет её и соседей сверху и снизу. Горящие звёзды при этом гаснут.
 
-`@krestikinolikigamebot stars` · [Код игры](../app/games/tactics/stars.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot stars` · [Код игры](../app/games/tactics/stars.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="fifth"></a>
 
@@ -433,7 +433,7 @@
 
 > **Пример** · Нажмите «Моя буква» и обменяйтесь подсказками. Если проверите слово ЛИМОН, а ответ ЛОДКА, откроются Л и О. Места букв пока неизвестны.
 
-`@krestikinolikigamebot fifth` · [Код игры](../app/games/tactics/fifth.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot fifth` · [Код игры](../app/games/tactics/fifth.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="slide"></a>
 
@@ -443,7 +443,7 @@
 
 > **Пример** · Если 8 стоит слева от пустой клетки, нажми «8 →». Восьмёрка сдвинется вправо. Соберите ряды 123, 456 и 78 с пустой клеткой в конце.
 
-`@krestikinolikigamebot slide` · [Код игры](../app/games/arcade/slide.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot slide` · [Код игры](../app/games/arcade/slide.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="pipes"></a>
 
@@ -453,7 +453,7 @@
 
 > **Пример** · Нажми горизонтальную трубу, чтобы поставить её вертикально. Синим отмечен путь воды. Вода должна пройти через каждую клетку до ростка.
 
-`@krestikinolikigamebot pipes` · [Код игры](../app/games/arcade/pipes.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot pipes` · [Код игры](../app/games/arcade/pipes.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="keys"></a>
 
@@ -464,7 +464,7 @@
 
 > **Пример** · Оба нажмите «Мой ключ». У одного буква К и подсказка «летает», у другого А и «в космос». Сравните подсказки и попробуйте РАКЕТА.
 
-`@krestikinolikigamebot keys` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot keys` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="letters"></a>
 
@@ -474,7 +474,7 @@
 
 > **Пример** · Нажми О. Если в слове две О, заработаешь два очка. Уже знаешь ответ? Нажми «Назвать слово» и набери слово.
 
-`@krestikinolikigamebot letters` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot letters` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)
 
 <a id="clues"></a>
 
@@ -484,4 +484,4 @@
 
 > **Пример** · Подсказка «растёт в лесу». Попробуй «гриб». Промах даст вторую подсказку, а следующую версию предложит напарник.
 
-`@krestikinolikigamebot clues` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)
+`@igrushek_net_bot clues` · [Код игры](../app/games/duels/words.py) · [↑ Каталог](../CATALOG.md)

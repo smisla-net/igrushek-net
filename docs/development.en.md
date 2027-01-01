@@ -15,6 +15,18 @@ uv run --frozen ruff format --check
 uv run --frozen python -m pytest -q
 ```
 
+## Mirrors
+
+Keep the original token in `BOT_TOKEN` so existing messages and invitations continue to work. A single bot needs no additional configuration.
+
+1. Create a file outside Git with permissions `0600`. List only additional tokens, one per line. The first entry sets the public handle on the home screen. Do not repeat the original token.
+2. Set `BOT_TOKENS_FILE` to the absolute path. In a container you can mount the file read-only at `/run/game-media/mirrors`. Check that the application can read it.
+3. Restart the application once for the whole list. Check `/start` and inline search for each bot. Add a favourite with one bot and open the list with another. Send an invitation through each bot and make a move.
+
+The [router](../app/delivery/mirrors.py) shares the queues. Update numbers are unique per bot. Each webhook has a separate secret on the same path. The bot that created a board edits it. Private messages and reminders come from the bot the player last used in a private chat. Tapping an old button in another bot reopens its home screen.
+
+Mirrors receive and deliver updates in one process regardless of `GAME_SPLIT_MEDIA`. Each bot has its own Telegram file cache and optional media upload session. Let ongoing matches finish before retiring a mirror. Telegram only allows the original bot to edit its boards.
+
 ## Code map
 
 - [Games](../app/games/) implement rules and state transitions. [The registry](../app/catalog.py) connects games, search and training opponents. Update all three catalogs when the registry changes.

@@ -6,11 +6,11 @@
 
 ## Invite a friend
 
-In a chat with a friend, type `@krestikinolikigamebot fleet` and pick **Fleet Duel**. Your friend taps **Join**. Tap **Fire a shot** and pick a dot. A hit earns another shot. A miss passes the turn and shows your friend's shots. Tap **Map** for your board or **Fleet** for your ship coordinates. Only you can see the reply.
+In a chat with a friend, type `@igrushek_net_bot fleet` and pick **Fleet Duel**. Your friend taps **Join**. Tap **Fire a shot** and pick a dot. A hit earns another shot. A miss passes the turn and shows your friend's shots. Tap **Map** for your board or **Fleet** for your ship coordinates. Only you can see the reply.
 
-- **Browse.** Copy `@krestikinolikigamebot` from the start screen and paste it in a chat. Three red icons mark the daily game, series and tournament. Tap the dark **Choose a category** card to post filters in the chat. **All games** opens just the 45 games with descriptions.
-- **Train solo.** Open `/start` → **Play a bot**. Choose a category or **All games** and select a game in Telegram search. All 34 training games are unranked. In Saved Messages you can also type `@krestikinolikigamebot bot fleet`.
-- **Warm up together.** Type `@krestikinolikigamebot practice`. The unranked warning means the result won’t affect your stats. Tap **↻ Restart** to reset or **Find a game** to send another warm-up invitation.
+- **Browse.** Copy `@igrushek_net_bot` from the start screen and paste it in a chat. Three red icons mark the daily game, series and tournament. Tap the dark **Choose a category** card to post filters in the chat. **All games** opens just the 45 games with descriptions.
+- **Train solo.** Open `/start` → **Play a bot**. Choose a category or **All games** and select a game in Telegram search. All 34 training games are unranked. In Saved Messages you can also type `@igrushek_net_bot bot fleet`.
+- **Warm up together.** Type `@igrushek_net_bot practice`. The unranked warning means the result won’t affect your stats. Tap **↻ Restart** to reset or **Find a game** to send another warm-up invitation.
 
 ## Game layout
 

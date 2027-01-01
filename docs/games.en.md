@@ -12,7 +12,7 @@
 
 > **Example** · If you hold two opposite corners, tap the empty center to win on the diagonal.
 
-`@krestikinolikigamebot ttt` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot ttt` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="tttfour"></a>
 
@@ -22,7 +22,7 @@
 
 > **Example** · Three crosses across the top are not enough. Tap the last empty spot in that row to win.
 
-`@krestikinolikigamebot tttfour` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot tttfour` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="tttfive"></a>
 
@@ -32,7 +32,7 @@
 
 > **Example** · Your marks fill squares 2, 3 and 4 of the row. Tap square 5 to win. Square 1 can stay empty.
 
-`@krestikinolikigamebot tttfive` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot tttfive` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="gomoku"></a>
 
@@ -42,7 +42,7 @@
 
 > **Example** · Four of your marks in a diagonal? Tap an empty square at either end to make five.
 
-`@krestikinolikigamebot gomoku` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot gomoku` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="echo"></a>
 
@@ -52,7 +52,7 @@ Line up 3 marks. Your fourth replaces the oldest, which stays on the board until
 
 > **Example** · You have 3 marks. If your line needs the oldest one, remember that it disappears as soon as you play.
 
-`@krestikinolikigamebot echo` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot echo` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="misere"></a>
 
@@ -62,7 +62,7 @@ Line up 3 marks. Your fourth replaces the oldest, which stays on the board until
 
 > **Example** · Already have two crosses in the top row? A third there loses the game. Tap a spot in another row.
 
-`@krestikinolikigamebot misere` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot misere` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="four"></a>
 
@@ -72,7 +72,7 @@ Line up 3 marks. Your fourth replaces the oldest, which stays on the board until
 
 > **Example** · Tap 3 to drop your disc into the third column. If a disc is at the bottom, yours lands right on top.
 
-`@krestikinolikigamebot four` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot four` · [Implementation](../app/games/boards/lines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="draughts"></a>
 
@@ -82,7 +82,7 @@ Leave your rival no moves. Tap a piece, then 🟢. Move diagonally forward. All 
 
 > **Example** · Pick a movable checker, then a green diagonal square. If you can jump over an opponent’s checker, you must take it.
 
-`@krestikinolikigamebot draughts` · [Implementation](../app/games/boards/draughts.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot draughts` · [Implementation](../app/games/boards/draughts.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="giveaway"></a>
 
@@ -92,7 +92,7 @@ Lose all your pieces or get blocked. Tap a piece, then 🟢. Move diagonally for
 
 > **Example** · Offer your last piece where your rival can jump it. Captures are compulsory, so you win if they take it.
 
-`@krestikinolikigamebot giveaway` · [Implementation](../app/games/boards/draughts.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot giveaway` · [Implementation](../app/games/boards/draughts.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="pool"></a>
 
@@ -102,7 +102,7 @@ Leave your rival no moves. Tap a piece, then 🟢. Move diagonally forward. All 
 
 > **Example** · Jump onto the far row, then jump back off it in the same turn. Your piece stays uncrowned.
 
-`@krestikinolikigamebot pool` · [Implementation](../app/games/boards/draughts.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot pool` · [Implementation](../app/games/boards/draughts.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="reversi"></a>
 
@@ -112,7 +112,7 @@ Leave your rival no moves. Tap a piece, then 🟢. Move diagonally forward. All 
 
 > **Example** · Playing black? Tap 🟢 in ⚫ ⚪ 🟢. The white disc flips, giving you ⚫ ⚫ ⚫.
 
-`@krestikinolikigamebot reversi` · [Implementation](../app/games/boards/reversi.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot reversi` · [Implementation](../app/games/boards/reversi.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="boxes"></a>
 
@@ -122,7 +122,7 @@ Tap a free edge between adjacent dots. Close a square to play again. A single ed
 
 > **Example** · Three sides are in place. Tap between the two dots on the open side to score and play again.
 
-`@krestikinolikigamebot boxes` · [Implementation](../app/games/boards/boxes.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot boxes` · [Implementation](../app/games/boards/boxes.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="chess"></a>
 
@@ -132,7 +132,7 @@ Tap a free edge between adjacent dots. Close a square to play again. A single ed
 
 > **Example** · White can open by tapping the pawn on e2, then 🟢 on e4. A 🎯 marks a capture.
 
-`@krestikinolikigamebot chess` · [Implementation](../app/games/boards/chess_game.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot chess` · [Implementation](../app/games/boards/chess_game.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="pairs"></a>
 
@@ -142,7 +142,7 @@ Tap two cards. A match gives you the pair and another turn. A miss passes the tu
 
 > **Example** · Card 3 and card 9 both show a cherry. Take the pair, then choose your next card.
 
-`@krestikinolikigamebot pairs` · [Implementation](../app/games/duels/puzzles.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot pairs` · [Implementation](../app/games/duels/puzzles.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="capture"></a>
 
@@ -152,7 +152,7 @@ Tap two cards. A match gives you the pair and another turn. A miss passes the tu
 
 > **Example** · Take a square beside a rival piece to flip it. Only side neighbors flip. Forts keep their colors.
 
-`@krestikinolikigamebot capture` · [Implementation](../app/games/tactics/capture.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot capture` · [Implementation](../app/games/tactics/capture.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="mines"></a>
 
@@ -164,7 +164,7 @@ When all mines or all safe squares are open, high score wins.
 
 > **Example** · Only one covered square beside a 1 and no explosions nearby? The mine is there. Tap Flag or Predict, then that square. You keep the turn.
 
-`@krestikinolikigamebot mines` · [Implementation](../app/games/tactics/mines.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot mines` · [Implementation](../app/games/tactics/mines.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="sudoku"></a>
 
@@ -174,7 +174,7 @@ Tap +, then 1 to 4. No repeats in a row, column or 2×2 box. Score +1 if correct
 
 > **Example** · In a row showing 1, 2, +, 4, tap + and then 3. A correct answer that finishes the row earns at least 2 points.
 
-`@krestikinolikigamebot sudoku` · [Implementation](../app/games/arcade/sudoku.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot sudoku` · [Implementation](../app/games/arcade/sudoku.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="merge"></a>
 
@@ -184,7 +184,7 @@ Tap two matching numbers that share a side. Score their sum. It stays on the sec
 
 > **Example** · Two 2s share a row. Tap the left one, then the right one. A 4 appears on the right and you score 4. Diagonal pairs do not count.
 
-`@krestikinolikigamebot merge` · [Implementation](../app/games/arcade/merge.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot merge` · [Implementation](../app/games/arcade/merge.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="rps"></a>
 
@@ -194,7 +194,7 @@ Tap a gesture. Both picks appear together. Rock beats scissors, scissors beat pa
 
 > **Example** · You pick paper and your rival picks rock. Paper covers rock, so you get 1 point.
 
-`@krestikinolikigamebot rps` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot rps` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="bullets"></a>
 
@@ -204,7 +204,7 @@ Both pick secretly. Load adds 1 round of ammo, up to 3. Fire costs 1 and beats L
 
 > **Example** · You load while your rival shields. You now have 1 shot and they cannot shield next round.
 
-`@krestikinolikigamebot bullets` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot bullets` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="auction"></a>
 
@@ -214,7 +214,7 @@ Bid secretly or tap 0 to pass. Only the higher bidder pays and scores the lot’
 
 > **Example** · You bid 12, your rival bids 8. You pay 12 for the lot. Your rival keeps all their coins.
 
-`@krestikinolikigamebot auction` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot auction` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="tug"></a>
 
@@ -224,7 +224,7 @@ One player pulls left, the other right. Secretly spend 0 to 5 energy. Both pay, 
 
 > **Example** · Spend 3 against 2. Both pay their bids and the flag moves one step toward you.
 
-`@krestikinolikigamebot tug` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot tug` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="cipher"></a>
 
@@ -234,7 +234,7 @@ Each player has a secret code. Tap 3 distinct digits from 1 to 6 to guess your r
 
 > **Example** · Code 123, guess 142. Green 1 for the first digit, blue 1 for the 2 in the wrong place.
 
-`@krestikinolikigamebot cipher` · [Implementation](../app/games/duels/puzzles.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot cipher` · [Implementation](../app/games/duels/puzzles.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="elements"></a>
 
@@ -249,7 +249,7 @@ Choose in secret. The element on the left beats both on the right. Win 1 point p
 
 > **Example** · Fire beats forest and ice, but loses to water and rock.
 
-`@krestikinolikigamebot elements` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot elements` · [Implementation](../app/games/duels/simultaneous.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="nim"></a>
 
@@ -259,7 +259,7 @@ Choose a single row and take 1 to 3 matches. You must take at least one. Whoever
 
 > **Example** · B −2 removes two matches from row B. If B holds 6, it will have 4 left.
 
-`@krestikinolikigamebot nim` · [Implementation](../app/games/duels/puzzles.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot nim` · [Implementation](../app/games/duels/puzzles.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="bluff"></a>
 
@@ -269,7 +269,7 @@ Each player sees 5 of the 10 dice. Bid a quantity, then a face. Bluff if you lik
 
 > **Example** · 3 × 6 claims at least three sixes in total. If you challenge and find only two, you score.
 
-`@krestikinolikigamebot bluff` · [Implementation](../app/games/duels/table.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot bluff` · [Implementation](../app/games/duels/table.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="twenty"></a>
 
@@ -279,7 +279,7 @@ Tap My hand to see your private cards. Hit to draw, Stand to keep your total. Ac
 
 > **Example** · An ace and an 8 make 19. Drawing a 5 changes the ace to 1, so your new total is 14.
 
-`@krestikinolikigamebot twenty` · [Implementation](../app/games/duels/table.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot twenty` · [Implementation](../app/games/duels/table.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="unique"></a>
 
@@ -289,7 +289,7 @@ Secretly pick 3 different numbers from 1 to 9 and confirm. Cancel numbers you bo
 
 > **Example** · Choose 1, 2, 3 against 1, 3, 4. Cancel 1 and 3. Your 2 beats 4.
 
-`@krestikinolikigamebot unique` · [Implementation](../app/games/duels/extra.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot unique` · [Implementation](../app/games/duels/extra.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="balloon"></a>
 
@@ -299,7 +299,7 @@ Each player gets 3 balloons. The first 2 pumps are safe. Bank to score and pass 
 
 > **Example** · You have 6 points at stake. Pump with the valve. If it pops, you still bank 6.
 
-`@krestikinolikigamebot balloon` · [Implementation](../app/games/duels/extra.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot balloon` · [Implementation](../app/games/duels/extra.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="fleet"></a>
 
@@ -309,7 +309,7 @@ Sink 3 ships of lengths 3, 2 and 1. Ships never touch, even diagonally. Choose a
 
 > **Example** · Pick the second cell in row 3. That’s Б3. Hit? Shoot next to it. Miss? You’ll see the other player’s shots.
 
-`@krestikinolikigamebot fleet` · [Implementation](../app/games/tactics/fleet.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot fleet` · [Implementation](../app/games/tactics/fleet.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="courier"></a>
 
@@ -319,7 +319,7 @@ Sink 3 ships of lengths 3, 2 and 1. Ships never touch, even diagonally. Choose a
 
 > **Example** · Move left from А1 by one square to reach Д1. Passing another courier on the way is safe.
 
-`@krestikinolikigamebot courier` · [Implementation](../app/games/tactics/courier.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot courier` · [Implementation](../app/games/tactics/courier.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="trail"></a>
 
@@ -329,7 +329,7 @@ Sink 3 ships of lengths 3, 2 and 1. Ships never touch, even diagonally. Choose a
 
 > **Example** · From В3 to В2, a warmer clue points north. Check your other clues before trusting it.
 
-`@krestikinolikigamebot trail` · [Implementation](../app/games/tactics/trail.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot trail` · [Implementation](../app/games/tactics/trail.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="ferry"></a>
 
@@ -339,7 +339,7 @@ Score the most points over 5 trips. Secretly choose a ferry and 1 to 3 passenger
 
 > **Example** · Ferry B has 4 seats at 2 points each. Taking 3 passengers scores 6 if your rival brings at most 1 on B.
 
-`@krestikinolikigamebot ferry` · [Implementation](../app/games/tactics/ferry.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot ferry` · [Implementation](../app/games/tactics/ferry.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="fake"></a>
 
@@ -349,7 +349,7 @@ Each player publishes 4 headlines and checks 4. The editor taps My headlines and
 
 > **Example** · If you spot a false claim and tap False ×2, you score 2. If it was true, the editor scores 2.
 
-`@krestikinolikigamebot fake` · [Implementation](../app/games/tactics/fake.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot fake` · [Implementation](../app/games/tactics/fake.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="snake"></a>
 
@@ -359,7 +359,7 @@ Tap an arrow to move one square. You can move onto your own tail tip. Apples mak
 
 > **Example** · Apple just to the right of your head? Tap → to eat it and grow. Eat 4 apples or trap the other snake.
 
-`@krestikinolikigamebot snake` · [Implementation](../app/games/arcade/snake.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot snake` · [Implementation](../app/games/arcade/snake.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="wave"></a>
 
@@ -369,7 +369,7 @@ Each enter a new word linking the pair. Match to win. Different answers become t
 
 > **Example** · If you see film and corn, you could both think of popcorn. Choose the same word to win.
 
-`@krestikinolikigamebot wave` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot wave` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="radio"></a>
 
@@ -379,7 +379,7 @@ Sail from А6 to port Е1 in 8 moves. Both tap My radar. ① sees mines and pick
 
 > **Example** · For А5 → Б5, check both squares. If only Б5 is mined, drop anchor at А5. If А5 is mined, change course.
 
-`@krestikinolikigamebot radio` · [Implementation](../app/games/tactics/radio.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot radio` · [Implementation](../app/games/tactics/radio.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="dig"></a>
 
@@ -389,7 +389,7 @@ Open any 2 of 3 tombs in 6 days. Discuss your move and tap a square each. Both p
 
 > **Example** · If one player finds 🏺 at Б3, both choose Б3 the next day to open the tomb.
 
-`@krestikinolikigamebot dig` · [Implementation](../app/games/tactics/dig.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot dig` · [Implementation](../app/games/tactics/dig.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="stars"></a>
 
@@ -399,7 +399,7 @@ Light every star in 8 moves. Take turns tapping any square. ① flips it and its
 
 > **Example** · ① tapping Б2 flips А2, Б2 and В2. For ② the same tap flips Б1, Б2 and Б3.
 
-`@krestikinolikigamebot stars` · [Implementation](../app/games/tactics/stars.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot stars` · [Implementation](../app/games/tactics/stars.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="fifth"></a>
 
@@ -409,7 +409,7 @@ Find 5 distinct characters. Share your private clues. Both pick one test group i
 
 > **Example** · If a test reveals A and L, both letters belong to the answer. Their positions are still unknown.
 
-`@krestikinolikigamebot fifth` · [Implementation](../app/games/tactics/fifth.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot fifth` · [Implementation](../app/games/tactics/fifth.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="slide"></a>
 
@@ -419,7 +419,7 @@ Build 1 2 3 / 4 5 6 / 7 8 □ before you run out of moves. Take turns tapping a 
 
 > **Example** · If 8 is just left of the gap, tap 8 → to slide it right. Leave the bottom right corner empty.
 
-`@krestikinolikigamebot slide` · [Implementation](../app/games/arcade/slide.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot slide` · [Implementation](../app/games/arcade/slide.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="pipes"></a>
 
@@ -429,7 +429,7 @@ Connect 💧 to 🌱 through all 16 squares before you run out of moves. Tap a p
 
 > **Example** · Tap a horizontal pipe to turn it upright. If water reaches 🌱 but some pipes are dry, reroute it through those pipes too.
 
-`@krestikinolikigamebot pipes` · [Implementation](../app/games/arcade/pipes.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot pipes` · [Implementation](../app/games/arcade/pipes.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="keys"></a>
 
@@ -439,7 +439,7 @@ Tap My key and share the clue and letter with your partner. Take turns. You get 
 
 > **Example** · You see “On a hike” and your partner sees “Helps you stay on course”. Compare letters. Could it be COMPASS?
 
-`@krestikinolikigamebot keys` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot keys` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="letters"></a>
 
@@ -449,7 +449,7 @@ Tap a letter to score 1 point per match. You can try the whole word twice. A sol
 
 > **Example** · If your letter appears twice, you get 2 points. Solving with 3 blanks left earns 4 points.
 
-`@krestikinolikigamebot letters` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot letters` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)
 
 <a id="clues"></a>
 
@@ -459,4 +459,4 @@ Take turns guessing one noun at a time. You share 3 attempts. A miss reveals ano
 
 > **Example** · The clue says “Falls from the sky”. There are 4 blanks. Try RAIN.
 
-`@krestikinolikigamebot clues` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)
+`@igrushek_net_bot clues` · [Implementation](../app/games/duels/words.py) · [↑ Catalog](../CATALOG.en.md)

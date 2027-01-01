@@ -256,3 +256,51 @@ async def test_inline_form_keeps_icons_disabled_buttons_and_html():
 
     assert fields(emoji_delivery.GameSession()) == fields(AiohttpSession())
     assert method.reply_markup == keyboard
+
+
+async def test_two_webhooks_can_commit_the_same_update_number(sql):
+    from app.delivery.mirrors import Mirrors
+    from app.delivery.webhook import WebhookMux
+
+    await seed(sql, 4)
+    await sql.execute("UPDATE matches SET bot_id=7 WHERE inline_id IN ('card-2','card-3')")
+    runtimes = [Runtime(AsyncMock(), sql, BASE, webhook=True, source_id=i) for i in [0, 7]]
+    routes = Mirrors(runtimes)
+    hooks = [Webhook(rt, BASE) for rt in runtimes]
+    for hook in hooks:
+        hook.ready = True
+    server = web.Application()
+    server.router.add_post(PATH, WebhookMux(hooks).receive)
+    async with TestClient(TestServer(server)) as http:
+        for headers in ({}, {HEADER: "wrong"}, [(HEADER, h.secret) for h in hooks]):
+            assert (await http.post(PATH, json=tap(0), headers=headers)).status == 401
+
+        async def send(i):
+            return await http.post(
+                PATH, json=tap(i, event=42 + i % 2), headers={HEADER: hooks[i // 2].secret}
+            )
+
+        responses = await asyncio.gather(*(send(i) for i in range(4)))
+        assert all(r.status == 200 for r in responses)
+        assert (await send(2)).status == 200
+        assert (
+            await http.post(
+                PATH,
+                json=tap(2, event=99, actor=15, version=2, action="b3"),
+                headers={HEADER: hooks[0].secret},
+            )
+        ).status == 200
+    assert await sql.fetchval("SELECT count(*) FROM receipts WHERE id=42") == 2
+    assert await sql.fetchval("SELECT count(*) FROM matches WHERE version=2") == 4
+    for rt in runtimes:
+        rt.screen = AsyncMock(return_value=False)
+    cards = await db.claim_turns(sql, 8)
+    assert len(cards) == 4
+    for item in cards:
+        await runtimes[0].deliver(item, interactive=True)
+        assert (await routes.destination(sql, {"target": item["target"]})).source_id == item["bot_id"]
+    for rt in runtimes:
+        assert rt.screen.await_count == 2
+        assert all(
+            call.kwargs["snapshot"]["bot_id"] == rt.source_id for call in rt.screen.await_args_list
+        )

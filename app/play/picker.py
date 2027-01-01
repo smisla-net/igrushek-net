@@ -214,8 +214,9 @@ async def results(pool, q, thumbs, key, query):
     async with pool.acquire() as conn, conn.transaction():
         p = await conn.fetchrow(
             """SELECT uid,page,screen,updated,can_message,fav,classic_boards,layout_mode,layout_games,settings_locale
-               FROM profiles WHERE uid=$1""",
+               FROM profiles WHERE uid=$1 AND bot_id=$2""",
             uid,
+            db.source_bot.get(),
         )
         if not _allowed(p, key):
             return []
@@ -271,7 +272,9 @@ async def choose(conn, user, handle):
     # ChosenInlineResult and the incoming via_bot message may race. Lock the profile
     # first, then consume only this owner's current, unexpired selection, once.
     p = await conn.fetchrow(
-        "SELECT uid,page,screen,updated,can_message FROM profiles WHERE uid=$1 FOR UPDATE", user.id
+        "SELECT uid,page,screen,updated,can_message FROM profiles WHERE uid=$1 AND bot_id=$2 FOR UPDATE",
+        user.id,
+        db.source_bot.get(),
     )
     if not p or not p["can_message"]:
         return False

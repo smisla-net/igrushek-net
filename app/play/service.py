@@ -56,10 +56,11 @@ def slot(inline_id):
 
 async def navigate(conn, user, page, source_message=None, *, picked=False):
     p = await conn.fetchrow(
-        """INSERT INTO profiles(uid,name) VALUES($1,$2) ON CONFLICT(uid)
+        """INSERT INTO profiles(uid,name,bot_id) VALUES($1,$2,$3) ON CONFLICT(uid)
         DO UPDATE SET name=excluded.name,updated=now(),can_message=true RETURNING *""",
         user.id,
         player_name(user),
+        db.source_bot.get(),
     )
     if source_message and source_message != p["screen"]:
         raise Invalid(msg("ui.open_the_latest_screen_with"))
@@ -636,7 +637,7 @@ async def invite(conn, inline_id, data, user, room=None):
         code,
         key,
     )
-    if not offer:
+    if not offer or offer["bot_id"] != db.source_bot.get():
         raise Invalid(msg("ui.invitation_expired_send_a_new"))
     owner = offer["owner"]
     if offer["owner_blocked"] and not audience.admin(owner):
@@ -656,8 +657,8 @@ async def invite(conn, inline_id, data, user, room=None):
         return await rooms.inline(conn, offer, key, inline_id, user, room)
     mid = slot(inline_id)
     await conn.execute(
-        """INSERT INTO matches(id,game,users,names,state,inline_id,locale)
-        VALUES($1,$2,$3,$4,$6,$5,$7) ON CONFLICT DO NOTHING""",
+        """INSERT INTO matches(id,game,users,names,state,inline_id,locale,bot_id)
+        VALUES($1,$2,$3,$4,$6,$5,$7,$8) ON CONFLICT DO NOTHING""",
         mid,
         key,
         [owner],
@@ -670,9 +671,16 @@ async def invite(conn, inline_id, data, user, room=None):
             **({"_mini": "rich"} if compact else {}),
         },
         offer["locale"],
+        offer["bot_id"],
     )
     m = await db.game_by_id(conn, mid, True)
-    if not m or m["inline_id"] != inline_id or m["game"] != key or owner not in m["users"]:
+    if (
+        not m
+        or m["bot_id"] != offer["bot_id"]
+        or m["inline_id"] != inline_id
+        or m["game"] != key
+        or owner not in m["users"]
+    ):
         raise Invalid(msg("ui.this_invitation_is_invalid"))
     if len(m["users"]) == 1 and m["state"].get("offer") != code:
         raise Invalid(msg("ui.invitation_code_changed"))
@@ -808,7 +816,11 @@ async def game_button(conn, c, match, m, *, private=False, pending=None):
     if not m:
         raise Invalid(msg("ui.game_expired_start_another"))
     if m["inline_id"]:
-        if m["inline_id"] != c.inline_message_id or m["room"] != c.chat_instance:
+        if (
+            m.get("bot_id", 0) != db.source_bot.get()
+            or m["inline_id"] != c.inline_message_id
+            or m["room"] != c.chat_instance
+        ):
             raise Invalid(msg("ui.use_the_original_game_card"))
     elif m.get("direct"):
         if not private or u.id not in m["members"]:
@@ -841,7 +853,13 @@ async def text_result(conn, u, match, commit=False):
     mid = match[1]
     rev = int(match[2])
     m = await db.game_by_id(conn, mid, commit)
-    if not m or not m["inline_id"] or u.id not in m["users"] or len(m["users"]) != 2:
+    if (
+        not m
+        or m.get("bot_id", 0) != db.source_bot.get()
+        or not m["inline_id"]
+        or u.id not in m["users"]
+        or len(m["users"]) != 2
+    ):
         raise Invalid(msg("ui.open_your_own_game"))
     seat = m["users"].index(u.id)
     if rev != m["version"] and not simultaneous_ok(m, seat, rev):
@@ -953,7 +971,9 @@ async def inline(pool, q, thumbs):
     code = db.code()
     name = player_name(u)
     headers = bool(games)
-    statement = "INSERT INTO offers(code,owner,name,games,locale,opponent) VALUES ($1,$2,$3,$4,$5,$6)"
+    statement = (
+        "INSERT INTO offers(code,owner,name,games,locale,opponent,bot_id) VALUES ($1,$2,$3,$4,$5,$6,$7)"
+    )
     args = (
         code,
         u.id,
@@ -963,6 +983,7 @@ async def inline(pool, q, thumbs):
         + (["@trainer"] if training else ["@practice"] if practice else []),
         loc.language(),
         opponent,
+        db.source_bot.get(),
     )
     if headers:
         # Use the same DB round trip. Joining still honours the host's latest setting.

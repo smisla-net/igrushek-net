@@ -334,3 +334,72 @@ def test_whole_catalog_and_cards(lang):
             assert [(a) for row in g.view(state).rows for _, a in row] == [
                 a for row in ui.board_view(g, state, personal.Players.of(m)).rows for _, a in row
             ]
+
+
+async def test_private_mirror_switch_keeps_profile_and_forgets_foreign_message_ids(app, sql):
+    from app.delivery.mirrors import Mirrors, recipient
+
+    second = Runtime(AsyncMock(), sql, "https://example.invalid", source_id=7)
+    second.username = "other_bot"
+    routes = Mirrors([app, second])
+    assert app.primary_username == second.username
+    assert (
+        app.file_ids is not second.file_ids and app.uploader.session_path != second.uploader.session_path
+    )
+    assert app.order is second.order and app.turns is second.turns
+    await app.act(event(1, 3, "message", "/start"))
+    await app.screen("p:3")
+    await sql.execute("UPDATE profiles SET fav='{chess}',news=true WHERE uid=3")
+    await second.act(event(1, 3, "message", "/settings"))
+    p = await sql.fetchrow("SELECT * FROM profiles WHERE uid=3")
+    assert p["bot_id"] == 7 and p["screen"] is None and p["page"] == "settings"
+    assert p["fav"] == ["chess"] and p["news"]
+    assert recipient(routes, p["bot_id"]) is second.bot
+    assert recipient(routes, 6) is None
+    second.bot.send_rich_message.return_value = NS(message_id=88)
+    item = await db.claim(sql)
+    await app.deliver(item)
+    second.bot.send_rich_message.assert_awaited_once()
+    second.bot.edit_message_text.assert_not_awaited()
+    await app.act(event(2, 3, "callback_query", "p:lang.zh"))
+    assert not await sql.fetchval("SELECT preference FROM bot_users WHERE uid=3")
+    assert await sql.fetchval("SELECT bot_id FROM profiles WHERE uid=3") == 0
+    assert await sql.fetchval("SELECT count(*) FROM profiles") == 1
+
+
+async def test_new_mirror_owns_invitation_and_shared_board(sql):
+    owner = NS(id=3, first_name="Blue")
+    with db.source_bot.set(7):
+        result = (await service.inline(sql, NS(from_user=owner, query="ttt"), {}))[0]
+    with pytest.raises(Invalid):
+        await service.invite(sql, "demo", result.id, owner)
+    with db.source_bot.set(7):
+        async with sql.acquire() as conn, conn.transaction():
+            await service.invite(conn, "demo", result.id, owner)
+    assert await sql.fetchval("SELECT bot_id FROM matches WHERE inline_id='demo'") == 7
+    assert db.source_bot.get() == 0
+
+
+async def test_migration_preserves_existing_receipts(sql):
+    async with sql.acquire() as conn:
+        await conn.execute("""DROP TABLE receipts;
+        CREATE TABLE receipts (id bigint PRIMARY KEY, ts timestamptz NOT NULL DEFAULT now());
+        INSERT INTO receipts(id) VALUES(2)""")
+        await db.setup(conn)
+        await db.setup(conn)
+        await conn.execute("INSERT INTO receipts(id,bot_id) VALUES(2,7),(2,0) ON CONFLICT DO NOTHING")
+        assert await conn.fetchval("SELECT count(*) FROM receipts WHERE id=2") == 2
+
+
+def test_mirror_config_deduplicates_by_bot_identity(tmp_path, monkeypatch):
+    from app.delivery.mirrors import credentials
+
+    path = tmp_path / "bots"
+    monkeypatch.setenv("BOT_TOKEN", "1:original")
+    monkeypatch.setenv("BOT_TOKENS_FILE", str(path))
+    path.write_text("2:second\n\n3:third\n")
+    path.chmod(0o600)
+    assert credentials() == ["1:original", "2:second", "3:third"]
+    path.write_text("1:replacement")
+    with pytest.raises(ValueError, match="Duplicate"):
+        credentials()

@@ -152,17 +152,23 @@ async def inline(conn, offer, kind, inline_id, user, chat):
 
     mid = slot(inline_id)
     await conn.execute(
-        """INSERT INTO matches(id,game,users,names,state,inline_id,locale)
-        VALUES($1,'ttt',ARRAY[$2::bigint],ARRAY[$3::text],$4,$5,$6) ON CONFLICT DO NOTHING""",
+        """INSERT INTO matches(id,game,users,names,state,inline_id,locale,bot_id)
+        VALUES($1,'ttt',ARRAY[$2::bigint],ARRAY[$3::text],$4,$5,$6,$7) ON CONFLICT DO NOTHING""",
         mid,
         offer["owner"],
         offer["name"],
         lobby(kind, offer["owner"], offer["name"], offer["opponent"], offer["code"]),
         inline_id,
         offer["locale"],
+        offer["bot_id"],
     )
     m = await db.game_by_id(conn, mid, True)
-    if not m or m["inline_id"] != inline_id or m["state"].get("_lobby", {}).get("offer") != offer["code"]:
+    if (
+        not m
+        or m["bot_id"] != offer["bot_id"]
+        or m["inline_id"] != inline_id
+        or m["state"].get("_lobby", {}).get("offer") != offer["code"]
+    ):
         raise closed()
     if chat is None:
         await db.notify(conn, m)
@@ -344,6 +350,7 @@ async def lobby_action(conn, cb):
         await verify(conn, cb, ("entry." if action == "join" else "room.") + mid)
     elif (
         m["inline_id"]
+        and m.get("bot_id", 0) == db.source_bot.get()
         and m["inline_id"] == cb.inline_message_id
         and m["room"] in (None, cb.chat_instance)
     ):

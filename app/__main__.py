@@ -14,8 +14,9 @@ from app import db
 from app.catalog import ALL
 from app.club import reminders
 from app.delivery import emoji_delivery, media_worker, mini_covers
+from app.delivery.mirrors import Mirrors, credentials
 from app.delivery.telegram import WORKER_MODES, Runtime, location
-from app.delivery.webhook import Webhook
+from app.delivery.webhook import Webhook, WebhookMux
 from app.graphics import rendering
 from app.locales.resources import read, source
 from app.management import broadcast
@@ -72,77 +73,90 @@ async def main():
     mode = os.getenv("TELEGRAM_TRANSPORT", "polling")
     if mode not in ("polling", "webhook"):
         raise ValueError("Invalid Telegram transport")
-    split = mode == "webhook" and os.getenv("GAME_SPLIT_MEDIA", "1") != "0"
+    tokens = credentials()
+    split = len(tokens) == 1 and mode == "webhook" and os.getenv("GAME_SPLIT_MEDIA", "1") != "0"
     if split:
         media_worker.prepare_imports(uploader=False)
     pool = await db.pool(os.environ["DATABASE_URL"])
-    async with (
-        pool,
-        Bot(
-            os.environ["BOT_TOKEN"],
-            session=emoji_delivery.GameSession(limit=200 if mode == "webhook" else 100),
-        ) as bot,
-        pool.acquire() as leader,
-        AsyncExitStack() as stack,
-    ):
-        if not await leader.fetchval("SELECT pg_try_advisory_lock($1::bigint)", bot.id):
-            raise RuntimeError("Duplicate receiver")
+    async with pool, pool.acquire() as leader, AsyncExitStack() as stack:
+        bots = []
+        for token in tokens:
+            session = emoji_delivery.GameSession(limit=200 if mode == "webhook" else 100)
+            bot = await stack.enter_async_context(Bot(token, session=session))
+            if not await leader.fetchval("SELECT pg_try_advisory_lock($1::bigint)", bot.id):
+                raise RuntimeError("Duplicate receiver")
+            bots.append(bot)
         leader.add_termination_listener(lambda _: stop.set())
         await db.setup(leader)
-        emoji_delivery.install(bot)
-        if mode == "polling" and (await bot.get_webhook_info()).url:
-            raise RuntimeError("Remove existing webhook before polling")
-        await bot.set_my_settings(
-            supports_inline_queries=True,
-            inline_query_placeholder=source("commands.inline_placeholder"),
-            inline_feedback_share_denominator=1,
-            needs_inline_query_location=False,
-            can_read_all_group_messages=False,
-        )
-        me = await bot.get_me()
         renderer = None if split else await stack.enter_async_context(aclosing(rendering.Renderer()))
-        app = Runtime(bot, pool, base, renderer=renderer, webhook=mode == "webhook")
-        app.username = me.username
+        runtimes = []
+        for index, bot in enumerate(bots):
+            emoji_delivery.install(bot)
+            if mode == "polling" and (await bot.get_webhook_info()).url:
+                raise RuntimeError("Remove existing webhook before polling")
+            await bot.set_my_settings(
+                supports_inline_queries=True,
+                inline_query_placeholder=source("commands.inline_placeholder"),
+                inline_feedback_share_denominator=1,
+                needs_inline_query_location=False,
+                can_read_all_group_messages=False,
+            )
+            me = await bot.get_me()
+            rt = Runtime(
+                bot,
+                pool,
+                base,
+                renderer=renderer,
+                webhook=mode == "webhook",
+                source_id=bot.id if index else 0,
+            )
+            rt.username = me.username
+            runtimes.append(rt)
+        app = runtimes[0]
         if split:
             await stack.enter_async_context(media_worker.start(app))
         await asyncio.to_thread(app.warm, await renderer.warm() if renderer else None)
+        routes = Mirrors(runtimes) if len(runtimes) > 1 else None
         await stack.enter_async_context(app.monitor.watch(pool, "receiver"))
-        hook = Webhook(app, base) if mode == "webhook" else None
-        http = await app.photos.server(app.health, int(os.getenv("PORT", "8080")), hook=hook)
+        hooks = [Webhook(rt, base) for rt in runtimes] if mode == "webhook" else []
+        http = await app.photos.server(
+            app.health, int(os.getenv("PORT", "8080")), hook=WebhookMux(hooks) if hooks else None
+        )
         try:
-            if hook:
-                app.replies = set()
+            for hook in hooks:
+                hook.runtime.replies = set()
                 await hook.register()
-            else:
-                app.last_contact = loop.time()
-            log.info("ready @%s games=%d transport=%s split=%s", me.username, len(ALL), mode, split)
+            if not hooks:
+                for rt in runtimes:
+                    rt.last_contact = loop.time()
+            log.info("ready bots=%d games=%d transport=%s split=%s", len(bots), len(ALL), mode, split)
             async with asyncio.TaskGroup() as group:
                 tasks = [
-                    group.create_task(hook.monitor() if hook else app.poll()),
                     group.create_task(app.turns.run(pool, app.deliver)),
                     group.create_task(app.maintain()),
-                    group.create_task(commands(bot)),
                 ]
+                for index, rt in enumerate(runtimes):
+                    tasks.append(group.create_task(hooks[index].monitor() if hooks else rt.poll()))
+                    tasks.append(group.create_task(commands(rt.bot)))
+                    if not split:
+                        tasks.append(group.create_task(rt.uploader.run(rt.bot.id)))
+                        tasks.append(group.create_task(mini_covers.maintain(rt)))
                 if not split:
-                    tasks.extend(
-                        [
-                            group.create_task(app.uploader.run(bot.id)),
-                            group.create_task(mini_covers.maintain(app)),
-                            group.create_task(broadcast.worker(pool, bot)),
-                            group.create_task(reminders.worker(pool, bot, renderer=renderer)),
-                        ]
-                    )
+                    sender = routes or app.bot
+                    tasks.append(group.create_task(broadcast.worker(pool, sender)))
+                    tasks.append(group.create_task(reminders.worker(pool, sender, renderer=renderer)))
                     tasks.extend(group.create_task(lane.run(pool, app.deliver)) for lane in app.media)
-                    tasks.extend(group.create_task(app.worker(inline_only=mode)) for mode in WORKER_MODES)
+                    tasks.extend(group.create_task(app.worker(inline_only=k)) for k in WORKER_MODES)
                 await stop.wait()
                 for task in tasks:
                     task.cancel()
         finally:
-            if hook:
+            for hook in hooks:
                 hook.ready = False
             await http.cleanup()
-            if hook and app.replies:
-                _, pending = await asyncio.wait(app.replies, timeout=6)
+            replies = [task for h in hooks for task in h.runtime.replies or ()]
+            if replies:
+                _, pending = await asyncio.wait(replies, timeout=6)
                 for task in pending:
                     task.cancel()
                 await asyncio.gather(*pending, return_exceptions=True)

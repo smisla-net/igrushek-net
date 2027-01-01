@@ -121,3 +121,18 @@ class Webhook:
             return web.json_response(answer) if answer else web.Response(status=200)
         finally:
             self.active -= 1
+
+
+class WebhookMux:
+    """Authenticate on the existing endpoint before decoding an update."""
+
+    def __init__(self, hooks):
+        self.hooks = hooks
+
+    async def receive(self, request):
+        values = request.headers.getall(HEADER, [])
+        if len(values) == 1:
+            for hook in self.hooks:
+                if secrets.compare_digest(values[0].encode(), hook.secret.encode()):
+                    return await hook.receive(request)
+        raise web.HTTPUnauthorized()

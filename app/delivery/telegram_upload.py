@@ -83,7 +83,8 @@ async def stage(client, jpeg: bytes) -> str:
 class BoardUploader:
     """Optional upload-only connection. Polling and edits stay on the Bot API."""
 
-    def __init__(self, *, max_inflight=6):
+    def __init__(self, *, max_inflight=6, source_id=0):
+        self.session_path = SESSION.with_name(f"telegram-{source_id}.json") if source_id else SESSION
         self.max_inflight = max_inflight
         self.client = None
         self.connected = asyncio.Event()
@@ -94,7 +95,7 @@ class BoardUploader:
         self.cache = OrderedDict()
 
     async def run(self, bot_id: int):
-        if not SESSION.is_file():
+        if not self.session_path.is_file():
             return
         # The session is provisioned offline. Never try an interactive login
         # or persist login state in the container or application database.
@@ -105,7 +106,7 @@ class BoardUploader:
         while True:
             client = None
             try:
-                auth = json.loads(SESSION.read_text())
+                auth = json.loads(self.session_path.read_text())
                 client = TelegramClient(
                     StringSession(auth["session"]),
                     int(auth["api_id"]),
@@ -150,7 +151,7 @@ class BoardUploader:
             # photo path can immediately fall back to its one-use URL.
             try:
                 async with asyncio.timeout(FIELD_SLOT_WAIT):
-                    if self.client is None and SESSION.is_file():
+                    if self.client is None and self.session_path.is_file():
                         await self.connected.wait()
                     while self.inflight >= self.max_inflight:
                         self.slot_freed.clear()

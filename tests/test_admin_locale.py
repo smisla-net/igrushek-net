@@ -87,7 +87,7 @@ async def test_campaign_text_and_recipient_locale(pool, lang, send, queued):
             "audience": "all",
             "body": body,
         }
-        pool.fetchval.return_value = "zh"
+        pool.fetchrow.side_effect = [pool.fetchrow.return_value, {"lang": "zh", "bot_id": 0}]
         bot = AsyncMock()
         await broadcast.deliver(pool, bot)
         assert bot.send_message.await_args.args == (2, body)

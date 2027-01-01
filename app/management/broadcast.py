@@ -12,6 +12,7 @@ from aiogram.exceptions import (
 from aiogram.types import LinkPreviewOptions
 
 from app import db
+from app.delivery.mirrors import recipient
 from app.locales import msg, using
 from app.management import audience
 from app.model import Invalid
@@ -95,8 +96,8 @@ async def deliver(pool, bot):
         return None
     uid = row["uid"]
     code = row["campaign"]
-    lang = await pool.fetchval(
-        f"""SELECT coalesce(u.preference,u.telegram_lang)
+    address = await pool.fetchrow(
+        f"""SELECT bot_id, coalesce(u.preference,u.telegram_lang) AS lang
         FROM bot_users u JOIN profiles p USING(uid)
         WHERE {ELIGIBLE} AND u.uid=$2 AND EXISTS(
         SELECT 1 FROM campaigns WHERE id=$3 AND status='queued')""",
@@ -106,6 +107,8 @@ async def deliver(pool, bot):
     )
     status = "skipped"
     delay = 0
+    bot = recipient(bot, address["bot_id"]) if address else None
+    lang = address["lang"] if bot else None
     if lang and audience.admin(row["author"]):
         with using(lang):
             keyboard = ui.markup([[ui.btn(msg("admin.unsubscribe"), "news:stop")]])
@@ -124,8 +127,9 @@ async def deliver(pool, bot):
             status = "ready" if row["attempts"] < 5 else "failed"
         except TelegramForbiddenError:
             await pool.execute(
-                "UPDATE profiles SET can_message=false,news=false,turn_alerts=false,weekly=false,challenges=false,card_notice=NULL WHERE uid=$1",
+                "UPDATE profiles SET can_message=false,news=false,turn_alerts=false,weekly=false,challenges=false,card_notice=NULL WHERE uid=$1 AND bot_id=$2",
                 uid,
+                address["bot_id"],
             )
             status = "failed"
         except TelegramNetworkError, TimeoutError:

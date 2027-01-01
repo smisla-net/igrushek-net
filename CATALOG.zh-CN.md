@@ -4,11 +4,11 @@
 
 [玩法指南](docs/playing.zh-CN.md) · [棋盘游戏](#boards) · [对战游戏](#duels) · [合作游戏](#coop) · [文字游戏](#words)
 
-在聊天中输入 `@krestikinolikigamebot`，按名称或代码搜索。点击深色的**选择分类**卡片即可在聊天中发送筛选按钮。点击下表中的游戏名称可查看规则和操作示例。
+在聊天中输入 `@igrushek_net_bot`，按名称或代码搜索。点击深色的**选择分类**卡片即可在聊天中发送筛选按钮。点击下表中的游戏名称可查看规则和操作示例。
 
-点击**人机对战**，选择分类或**全部游戏**，再从 Telegram 搜索结果中选择游戏。共 34 款游戏支持练习。在「收藏夹」中也可输入 `@krestikinolikigamebot bot fleet`。
+点击**人机对战**，选择分类或**全部游戏**，再从 Telegram 搜索结果中选择游戏。共 34 款游戏支持练习。在「收藏夹」中也可输入 `@igrushek_net_bot bot fleet`。
 
-输入 `@krestikinolikigamebot practice` 和好友热身。点击**↻ 重新开始**重置棋盘，或点击**搜索游戏**更换游戏。热身不计入战绩。
+输入 `@igrushek_net_bot practice` 和好友热身。点击**↻ 重新开始**重置棋盘，或点击**搜索游戏**更换游戏。热身不计入战绩。
 
 <a id="boards"></a>
 

@@ -79,7 +79,7 @@ async def show(rt: Runtime, key, *, snapshot, queued_s):
            FROM profiles p LEFT JOIN bot_users u USING(uid) WHERE p.uid=$1""",
             uid,
         )
-    if not p or not p["can_message"]:
+    if not p or not p["can_message"] or p.get("bot_id", 0) != rt.source_id:
         return
     if p["blocked"] and not audience.admin(uid):
         return
@@ -134,7 +134,9 @@ async def panel_page(rt: Runtime, uid, p):
             page = await admin.screen(rt.pool, p)
             sensitive = True
         else:
-            page = await asyncio.to_thread(ui.menu, dict(p, page="home"), rt.username)
+            page = await asyncio.to_thread(
+                ui.menu, dict(p, page="home"), rt.primary_username or rt.username
+            )
     hand = None
     if p["page"].startswith("hand."):
         m = p.get("position") or await db.game_by_id(rt.pool, p["page"][5:])
@@ -179,7 +181,9 @@ async def panel_page(rt: Runtime, uid, p):
 
         page = await profile(rt.pool, uid, p["page"])
     if page is None:
-        page = await asyncio.to_thread(ui.menu, dict(p, is_admin=audience.admin(uid)), rt.username)
+        page = await asyncio.to_thread(
+            ui.menu, dict(p, is_admin=audience.admin(uid)), rt.primary_username or rt.username
+        )
 
     if (
         not sensitive
@@ -289,10 +293,11 @@ async def _render_panel(rt: Runtime, uid, p):
         # A user may have returned to the menu during image rendering.
         if sensitive and not await rt.pool.fetchval(
             """SELECT true FROM profiles WHERE uid=$1 AND page=$2 AND can_message
-               AND card_notice IS NOT DISTINCT FROM $3""",
+               AND card_notice IS NOT DISTINCT FROM $3 AND bot_id=$4""",
             uid,
             p["page"],
             p["card_notice"],
+            rt.source_id,
         ):
             return
         rt.turns.check_write()
@@ -316,12 +321,13 @@ async def _render_panel(rt: Runtime, uid, p):
         accepted = time.monotonic()
         await rt.pool.execute(
             """UPDATE profiles SET screen=$2, screen_protected=$3, screen_rich=$5,
-               card_notice=CASE WHEN card_notice=$4 THEN NULL ELSE card_notice END WHERE uid=$1""",
+               card_notice=CASE WHEN card_notice=$4 THEN NULL ELSE card_notice END WHERE uid=$1 AND bot_id=$6""",
             uid,
             result.message_id,
             sensitive,
             p["card_notice"],
             rich,
+            rt.source_id,
         )
         if rotate and p["screen"] and p["screen"] != result.message_id:
             # The replacement is delivered and persisted. Don't hold the

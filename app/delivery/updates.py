@@ -13,6 +13,7 @@ from aiogram.exceptions import (
     TelegramConflictError,
 )
 
+from app import db
 from app.clock import MSK
 from app.delivery.turn_queue import DIRECT_BOARDS
 from app.locales import msg, using
@@ -64,8 +65,9 @@ async def event(rt: Runtime, u, *, webhook=False):
         if membership.chat.type == "private" and membership.new_chat_member.status == "kicked":
             async with rt.order[membership.chat.id % len(rt.order)]:
                 await rt.pool.execute(
-                    "UPDATE profiles SET can_message=false,news=false,turn_alerts=false,weekly=false,challenges=false,card_notice=NULL WHERE uid=$1",
+                    "UPDATE profiles SET can_message=false,news=false,turn_alerts=false,weekly=false,challenges=false,card_notice=NULL WHERE uid=$1 AND bot_id=$2",
                     membership.chat.id,
+                    rt.source_id,
                 )
         return
     event = u.callback_query or u.chosen_inline_result or u.message or u.inline_query
@@ -223,12 +225,35 @@ async def mutate(conn, u):
     cb, message, chosen = u.callback_query, u.message, u.chosen_inline_result
     text, alert = "", False
     fresh = await conn.fetchval(
-        "INSERT INTO receipts(id) VALUES($1) ON CONFLICT DO NOTHING RETURNING id", u.update_id
+        "INSERT INTO receipts(id,bot_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",
+        u.update_id,
+        db.source_bot.get(),
     )
     if fresh is None:
         return
     try:
         async with conn.transaction():
+            # A private interaction selects the return address. Never reuse
+            # Telegram screen ids or unfinished admin input across accounts.
+            private = (
+                cb
+                and cb.message
+                and cb.message.chat.type == "private"
+                and cb.message.chat.id == cb.from_user.id
+            )
+            if (message and not message.via_bot) or (private and cb.data != "news:stop"):
+                user = (message or cb).from_user
+                switched = await conn.fetchval(
+                    """UPDATE profiles SET bot_id=$2, screen=NULL, screen_protected=false,
+                       screen_rich=false, card_notice=NULL, page='home', trail='{}',
+                       settings_locale=NULL, layout_preview=NULL
+                       WHERE uid=$1 AND bot_id<>$2 RETURNING true""",
+                    user.id,
+                    db.source_bot.get(),
+                )
+                if switched and cb:
+                    await service.navigate(conn, user, "home")
+                    return "", False
             if cb:
                 text, alert = await service.callback(conn, cb)
             elif chosen:

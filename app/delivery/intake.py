@@ -68,16 +68,17 @@ class MoveIntake:
             visitors = await audience.visit_many(conn, users, [service.player_name(u) for u in users])
             rows = await conn.fetch(
                 """WITH accepted AS (
-                    INSERT INTO receipts(id) SELECT unnest($1::bigint[]) ORDER BY 1
+                    INSERT INTO receipts(id,bot_id) SELECT unnest($1::bigint[]), $3::bigint ORDER BY 1
                     ON CONFLICT DO NOTHING RETURNING id
                 )
                 SELECT m.* FROM matches m
                 JOIN unnest($1::bigint[], $2::text[]) AS req(event,mid) ON req.mid=m.id
                 JOIN accepted a ON a.id=req.event
-                WHERE m.updated>=now()-interval '72 hours' AND m.inline_id IS NOT NULL
+                WHERE m.updated>=now()-interval '72 hours' AND m.inline_id IS NOT NULL AND m.bot_id=$3
                 ORDER BY m.id FOR UPDATE OF m""",
                 ids,
                 mids,
+                db.source_bot.get(),
             )
             # Never put two parties sharing a player in the same transaction.
             # Fall back with all receipts rolled back.

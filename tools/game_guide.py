@@ -49,7 +49,7 @@ def pages(lang):
                     f"## {game.icon} {title}",
                     locales.rules(game),
                     f"> **{example}** · " + locales.example(key).replace("\n", "\n> "),
-                    f"`@krestikinolikigamebot {key}` · [{source}](../{module}) · [↑ {back}](../{catalog.name})",
+                    f"`@igrushek_net_bot {key}` · [{source}](../{module}) · [↑ {back}](../{catalog.name})",
                 ]
             )
     if seen != GAMES.keys():

@@ -113,7 +113,7 @@ async def prime(rt, art, notify=None):
 
 
 async def maintain(rt, notify=None):
-    if not SESSION.is_file():
+    if not (rt.uploader.session_path if getattr(rt, "source_id", 0) else SESSION).is_file():
         return
     art = await asyncio.to_thread(strips)
     delay = RETRY_DELAY
