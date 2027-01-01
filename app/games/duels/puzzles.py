@@ -110,6 +110,15 @@ def describe_attempt(exact: int, moved: int) -> str:
     )
 
 
+def public_attempts(s: State):
+    """All completed guesses with their two counts, in play order. No codes or draft."""
+    for index in range(len(s["guesses"][0])):
+        for seat, guesses in enumerate(s["guesses"]):
+            if index < len(guesses):
+                number = guesses[index]
+                yield seat, number, *_feedback(s["codes"][1 - seat], number)
+
+
 def _cipher_view(s: State) -> View:
     done = "result" in s
     p = s["turn"]
@@ -161,14 +170,11 @@ def _cipher_view(s: State) -> View:
         if s["draft"]:
             rows[1].append((source("duels.all.delete"), "undo"))
 
-    # A row is a public guess, its exact matches and its misplaced matches.
-    grid = []
-    for i in range(len(s["guesses"][0])):
-        for player in (0, 1):
-            if i < len(s["guesses"][player]):
-                number = s["guesses"][player][i]
-                exact, elsewhere = _feedback(s["codes"][1 - player], number)
-                grid.append([SEAT[player], *number, "│", f"🟩{exact}", f"🟦{elsewhere}"])
+    # Classic boards keep their original height. Mini uses the full public log.
+    grid = [
+        [SEAT[seat], *number, "│", f"🟩{exact}", f"🟦{elsewhere}"]
+        for seat, number, exact, elsewhere in public_attempts(s)
+    ]
     if not done:
         grid.append([SEAT[p], *s["draft"].ljust(3), "│", "·", "·"])
     return View(status, rows, grid[-6:], [source("duels.cipher.exact_misplaced_2")])

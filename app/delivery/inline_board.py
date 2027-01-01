@@ -17,10 +17,11 @@ from aiogram.exceptions import (
 from aiogram.types import InputMediaPhoto
 
 from app import db
-from app.delivery.turn_queue import WritePaused
+from app.delivery import mini_covers
+from app.delivery.turn_queue import EditUnconfirmed, WritePaused
 from app.graphics import brand, rendering
 from app.locales import msg, using
-from app.play import rooms
+from app.play import mini, mini_photo, rooms
 
 if TYPE_CHECKING:
     from .telegram import Runtime
@@ -79,6 +80,22 @@ async def show(rt: Runtime, key, *, force_media, busy, frame, defer, snapshot, q
         rt.last_frame.pop(m["inline_id"], None)
     started = time.monotonic()
     with using(m.get("locale", "ru")):
+        if mini.enabled(m):
+            if len(m["users"]) != 2:
+                return
+            field = mini_photo.wants_image(m)
+            if field and rt.outbound:
+                # Only the media process owns the Telegram upload session.
+                # Pass the lease on without first publishing an empty board.
+                return True
+            shown = await _mini_board(rt, m, frame=frame)
+            if shown is None:
+                return
+            elapsed = queued_s + time.monotonic() - started
+            rt.monitor.timing("controls", elapsed)
+            if shown:
+                rt.monitor.timing("photo", elapsed)
+            return
         if defer:
             if await rt.quick_controls(m, waiting=True, due_at=started - queued_s):
                 return True
@@ -109,6 +126,103 @@ async def show(rt: Runtime, key, *, force_media, busy, frame, defer, snapshot, q
                 ready - started,
                 sent - ready,
             )
+
+
+async def _mini_board(rt: Runtime, m, *, frame=None):
+    """Return whether a live field was published, or None for a stale frame."""
+    field = mini_photo.wants_image(m)
+    pilot = m["game"] in mini_photo.GAMES
+    rich = pilot or m["state"]["_mini"] == "rich"
+    slide = None
+    if field:
+        # Only public fields may be staged. Rich inline edits require an
+        # existing file ID and let the same message switch back to plain keys.
+        started = time.monotonic()
+        with rendering.capture(rt.renderer):
+            page = await asyncio.to_thread(mini.render, m, rt.username)
+        primary = rt.fields.draw(m["id"], page.image, rt.renderer)
+        if page.slide:
+            jpeg, second = await asyncio.gather(
+                primary, rt.fields.draw(m["id"] + ":2", page.slide, rt.renderer)
+            )
+        else:
+            jpeg = await primary
+        ready = time.monotonic()
+        rt.monitor.timing("render", ready - started)
+        if page.slide:
+            fid, slide = await asyncio.gather(
+                rt.uploader.prepare(jpeg, field=True), rt.uploader.prepare(second, field=True)
+            )
+        else:
+            fid = await rt.uploader.prepare(jpeg, field=True)
+        rt.monitor.timing("upload", time.monotonic() - ready)
+        if not fid:
+            rich = False
+            page = mini.render(m, rt.username, fallback=True)
+    else:
+        fid = None
+        page = mini.render(m, rt.username)
+    refreshed = False
+    # The edit only carries text, button data and previously staged file IDs.
+    # Bound the first round trip only. Never repeat the game action itself.
+    first_edit = (
+        m["game"] in mini_photo.GAMES
+        and frame is not None
+        and not frame.get("tries")
+        and not frame.get("repair_at")
+    )
+    while True:
+        if field and frame and not await db.frame_match(rt.pool, frame):
+            rt.monitor.events["stale"] += 1
+            return None
+        rt.turns.check_write()
+        try:
+            await rt.bot.edit_message_text(
+                inline_message_id=m["inline_id"],
+                text=None if rich else page.text,
+                rich_message=mini_covers.message(
+                    page.text,
+                    fid,
+                    field=field,
+                    slide=slide,
+                    after_header=field and m["game"] in mini_photo.BELOW_TITLE,
+                )
+                if rich
+                else None,
+                parse_mode=None if rich else "HTML",
+                reply_markup=page.keyboard,
+                request_timeout=1.5 if first_edit else 4,
+            )
+            return field and rich
+        except TelegramNetworkError, TimeoutError:
+            if first_edit:
+                raise EditUnconfirmed from None
+            raise
+        except TelegramBadRequest as exc:
+            problem = exc.message.lower()
+            if "not modified" in problem:
+                return field and rich
+            if not rich or "message to edit not found" in problem or "can't be edited" in problem:
+                raise
+            if slide:
+                # Older Rich parsers may accept an image but reject a slideshow.
+                # Keep the primary field, controls and round summary together.
+                if "file reference" in problem.replace("_", " "):
+                    rt.uploader.discard(slide)
+                slide = None
+                continue
+            if field:
+                rt.uploader.discard(fid)
+                if not refreshed and "file reference" in problem.replace("_", " "):
+                    refreshed = True
+                    fresh = await rt.uploader.prepare(jpeg, field=True)
+                    if fresh and fresh != fid:
+                        fid = fresh
+                        continue
+                fid = None
+            log.warning("Rich board rejected, using text controls game=%s", m["game"])
+            page = mini.render(m, rt.username, fallback=True)
+            rich = False
 
 
 def _page_key(m):
@@ -234,6 +348,7 @@ def warm_board(rt: Runtime, m):
     now = time.monotonic()
     if (
         not inline
+        or mini.enabled(m)
         or not rt.on_turn_ready
         or now < max(rt.pressure_until, rt.next_warm, rt.turns.blocked)
         or not rt.renderer

@@ -1,12 +1,12 @@
 """Telegram menu, results and public or private in-game card rendering."""
 
 from functools import lru_cache
-from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from app.graphics.brand import (
     ACCENT,
+    ART,
     DARK,
     ICONS,
     INK,
@@ -36,7 +36,7 @@ from app.graphics.brand import (
 )
 from app.graphics.field_art import SIGNALS, paint_cell
 from app.graphics.rendering import artwork
-from app.locales import msg, t
+from app.locales import coordinates, msg, t
 from app.locales.resources import source
 from app.model import View
 
@@ -184,16 +184,23 @@ def _halftone():
     return im
 
 
+@lru_cache(1)
+def layout_cover():
+    """All languages use the same centre-safe illustration. The caption carries the labels."""
+    return (ART / "mini" / "layout.jpg").read_bytes()
+
+
+MODE_THUMBS = ("daily", "series", "party", "categories")
+
+
 @artwork
 @lru_cache(80)
 def thumb(key):
-    if key in {"series", "party"}:
-        im = Image.new("RGB", (256, 256), PAPER if key == "series" else ACCENT)
-        centre(im, illustration("flight" if key == "series" else "spin", 234, 222), 128, 128)
-        return jpeg(im)
+    if key in MODE_THUMBS:
+        return (ART / "modes" / f"{key}.jpg").read_bytes()
     if key not in ICONS:
         raise KeyError(key)
-    return (Path(__file__).parents[1] / "art" / "covers" / f"{key}.jpg").read_bytes()
+    return (ART / "covers" / f"{key}.jpg").read_bytes()
 
 
 @artwork
@@ -293,7 +300,7 @@ def _signature(im, y, credit):
     text(im, credit, W // 2, y, 28, LIGHT["dim"], 446, "m", face="Bold")
 
 
-def _cipher(im, grid, y, complete):
+def _cipher(im, grid, y, complete, *, draft_only=False):
     """Public guesses only. A draft has its own area, separate from the two counts."""
     d = ImageDraw.Draw(im)
     if not complete:
@@ -313,6 +320,8 @@ def _cipher(im, grid, y, complete):
         hint = {3: msg("ui.enter_3_digits"), 2: msg("ui.2_digits_left"), 1: msg("ui.1_digit_left")}[n]
         text(im, hint, 737, y + 57, 32, INK, 235, "m", face="Bold")
         y += 138
+        if draft_only:
+            return
     if not grid and complete:
         text(im, msg("ui.no_guesses_made"), W // 2, y + 54, 38, LIGHT["dim"], SPAN, "m", face="Bold")
         return
@@ -393,17 +402,16 @@ def _grid(im, view, k, cols, top, *, pipes=False):
     d = ImageDraw.Draw(im)
     x0 = (W - cols * k) // 2 + (20 if view.coords else 0)
     if view.coords:
-        chess = view.coords == "chess"
-        alphabet = "abcdefgh" if chess else "АБВГДЕЖЗ"
+        alphabet = coordinates.alphabet(view.coords)
         for i, c in enumerate(alphabet[:cols]):
             im.paste(_axis(c), (round(x0 + (i + 0.5) * k) - 21, top - 47))
         for i in range(len(view.grid)):
-            number = len(view.grid) - i if chess else i + 1
+            number = coordinates.rank(view.coords, i, len(view.grid))
             im.paste(_axis(str(number)), (x0 - 49, round(top + (i + 0.5) * k) - 21))
     for row, values in enumerate(view.grid):
         for col, token in enumerate(values):
             if not pipes and token in ("", "·", "•", "1", "2", "3", "4", "5", "6", "7", "8"):
-                tile = _plain_cell(token, k, (row + col) % 2, view.coords == "chess")
+                tile = _plain_cell(token, k, (row + col) % 2, view.coords in ("chess", "chess_flip"))
                 im.paste(tile, (x0 + col * k, top + row * k))
                 continue
             paint_cell(
@@ -414,7 +422,7 @@ def _grid(im, view, k, cols, top, *, pipes=False):
                 top + row * k,
                 k,
                 (row + col) % 2,
-                view.coords == "chess",
+                view.coords in ("chess", "chess_flip"),
                 pipes=pipes,
             )
 
@@ -507,13 +515,13 @@ def _compact_grid(height, margin, leading, title_art, players, view, lines, k, c
     im.paste(_small_footer(msg("play.studio")), (0, round((height - margin - 45) / 3)))
     top = margin + leading
     x0 = (W - cols * k) // 2 + (20 if view.coords else 0)
-    chess = view.coords == "chess"
+    chess = view.coords in ("chess", "chess_flip")
     if view.coords:
-        alphabet = "abcdefgh" if chess else "АБВГДЕЖЗ"
+        alphabet = coordinates.alphabet(view.coords)
         for i, c in enumerate(alphabet[:cols]):
             im.paste(_small_axis(c), (round((x0 + (i + 0.5) * k) / 3) - 7, round((top - 47) / 3)))
         for i in range(len(view.grid)):
-            number = len(view.grid) - i if chess else i + 1
+            number = coordinates.rank(view.coords, i, len(view.grid))
             im.paste(
                 _small_axis(str(number)), (round((x0 - 49) / 3), round((top + (i + 0.5) * k) / 3) - 7)
             )

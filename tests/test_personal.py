@@ -3,15 +3,15 @@
 import asyncio
 from copy import deepcopy
 from types import SimpleNamespace as NS
-from unittest.mock import create_autospec
+from unittest.mock import AsyncMock, create_autospec
 
 import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
 from aiogram.methods import SendPhoto
 
-from app import db
-from app.catalog import ALL
+from app import db, locales
+from app.catalog import ALL, GAMES
 from app.delivery.telegram import Runtime
 from app.model import Invalid
 from app.play import personal, service, ui
@@ -41,6 +41,9 @@ def test_personal_screen_is_recipient_bound_and_covers_both_seats(game):
         assert private.cache_key is None and private.image.startswith(b"\xff\xd8")
         assert "Ты  " + identity in private.text
         assert len(private.text.encode("utf-16-le")) <= 2048
+        ready = "turn" not in m["state"] or m["state"]["turn"] == m["users"].index(uid)
+        assert (locales.msg("ui.card_play") in private.text) == ready
+        assert (locales.msg("ui.card_wait") in private.text) != ready
         popup = personal.popup(m, uid)
         assert identity in popup
         assert not set("—①②").intersection(popup + private.text)
@@ -51,10 +54,30 @@ def test_personal_screen_is_recipient_bound_and_covers_both_seats(game):
         personal.popup(m, C.id)
 
 
+@pytest.mark.parametrize("lang", ("ru", "en", "zh"))
+@pytest.mark.parametrize("first", (0, 1))
+def test_secret_choice_waits_for_the_other_seat_only(lang, first):
+    m = example(GAMES["bullets"])
+    m["state"]["_mini"] = "rich"
+    GAMES["bullets"].play(m["state"], first, "load")
+    with locales.using(lang):
+        waiting = personal.screen(m, m["users"][first]).text
+        active = personal.screen(m, m["users"][1 - first]).text
+        assert locales.msg("ui.card_wait") in waiting
+        assert locales.msg("ui.card_play") not in waiting
+        assert locales.msg("ui.card_play") in active
+        assert locales.msg("ui.card_wait") not in active
+        GAMES["bullets"].play(m["state"], 1 - first, "guard")
+        for uid in m["users"]:
+            assert locales.msg("ui.card_play") in personal.screen(m, uid).text
+
+
 @pytest.fixture
 def app(sql):
     bot = create_autospec(Bot, instance=True, spec_set=True)
     bot.send_photo.side_effect = lambda **kwargs: NS(message_id=100 + kwargs["chat_id"], photo=[])
+    bot.send_rich_message.side_effect = lambda **kwargs: NS(message_id=200 + kwargs["chat_id"])
+    bot.edit_message_text.return_value = True
     bot.edit_message_media.return_value = True
     runtime = Runtime(bot, sql, "https://example.invalid")
     runtime.username = "DemoBot"
@@ -114,19 +137,30 @@ async def navigate(pool, user, data):
         )
 
 
-async def test_both_get_a_protected_new_card_then_edits_and_no_secret_goes_inline(app):
+@pytest.mark.parametrize("classic", [False, True])
+async def test_both_get_a_protected_new_card_then_edits_and_no_secret_goes_inline(app, classic):
     await opened(app.pool, A, B)
+    if not classic:
+        app.uploader.prepare = AsyncMock(return_value="card")
+    await app.pool.execute("UPDATE profiles SET classic_boards=$2 WHERE uid=$1", A.id, classic)
     m = await join(app.pool)
     assert await drain(app) == {"m:" + m["id"], "p:11", "p:12"}
-    shared = app.bot.edit_message_media.await_args.kwargs
+    if classic:
+        shared = app.bot.edit_message_media.await_args.kwargs
+        link = next(b.url for r in shared["reply_markup"].inline_keyboard for b in r if b.url)
+        assert link == "https://t.me/DemoBot?start=match_" + m["id"]
+        body = shared["media"].caption
+        public = ui.match_screen(m, compact=True).image
+        assert app.photos.size == len(public) < len(ui.match_screen(m).image)
+        assert [data for _, data in app.photos._data.values()] == [public]
+    else:
+        shared = app.bot.edit_message_text.await_args.kwargs
+        body = shared["rich_message"].html
+        assert "https://t.me/DemoBot?start=match_" + m["id"] in body
+        assert app.photos.size == 0
     assert shared["inline_message_id"] == "board"
-    link = next(b.url for r in shared["reply_markup"].inline_keyboard for b in r if b.url)
-    assert link == "https://t.me/DemoBot?start=match_" + m["id"]
-    assert "412" not in shared["media"].caption and "563" not in shared["media"].caption
+    assert "412" not in body and "563" not in body
     assert app.bot.send_photo.await_count == 2 and app.bot.delete_message.await_count == 2
-    public = ui.match_screen(m, compact=True).image
-    assert app.photos.size == len(public) < len(ui.match_screen(m).image)
-    assert [data for _, data in app.photos._data.values()] == [public]
     for call in app.bot.send_photo.await_args_list:
         args = call.kwargs
         own, other = ("412", "563") if args["chat_id"] == 11 else ("563", "412")
@@ -141,7 +175,8 @@ async def test_both_get_a_protected_new_card_then_edits_and_no_secret_goes_inlin
     await act(app.pool, m, A, "1")
     await drain(app)
     assert app.bot.send_photo.await_count == 2
-    assert {c.kwargs.get("chat_id") for c in app.bot.edit_message_media.await_args_list} == {11, 12, None}
+    media_chats = {c.kwargs.get("chat_id") for c in app.bot.edit_message_media.await_args_list}
+    assert media_chats == ({11, 12, None} if classic else {11, 12})
     await navigate(app.pool, A, "p:home")
     await drain(app)
     await act(app.pool, m, A, "2")
@@ -156,15 +191,17 @@ async def test_link_checks_membership_and_late_start_and_never_delivers_to_spect
         async with app.pool.acquire() as conn, conn.transaction():
             await service.private_message(conn, NS(from_user=user, text="/start match_" + m["id"]))
         await drain(app)
-        sent = app.bot.send_photo.await_args.kwargs
+        sent = (app.bot.send_rich_message if user == C else app.bot.send_photo).await_args.kwargs
         assert sent["chat_id"] == user.id
         if user == C:
-            assert "недоступна" in sent["caption"] and "563" not in sent["caption"]
+            assert "недоступна" in sent["rich_message"].html and "563" not in sent["rich_message"].html
             with pytest.raises(Invalid):
                 await navigate(app.pool, C, "hr:" + m["id"])
         else:
             assert "Твой код 563" in sent["caption"] and sent["protect_content"]
-            assert "Код 123" in (await navigate(app.pool, B, "hr:" + m["id"]))[0]
+            rules, visible = await navigate(app.pool, B, "hr:" + m["id"])
+            assert visible and rules == service.match_rules(m) and "7 попыток" in rules
+            assert "412" not in rules and "563" not in rules
     assert "Твой код 412" in (await act(app.pool, m, A, "!who"))[0]
     with pytest.raises(Invalid):
         await act(app.pool, m, C, "!who")
@@ -179,8 +216,7 @@ async def test_mute_manual_open_switch_rematch_and_finish(app):
     await navigate(app.pool, A, "p:cards")
     await drain(app)
     assert (
-        "hand." + m["id"]
-        in app.bot.edit_message_media.await_args.kwargs["reply_markup"].model_dump_json()
+        "hand." + m["id"] in app.bot.edit_message_text.await_args.kwargs["reply_markup"].model_dump_json()
     )
     await navigate(app.pool, A, "p:hand." + m["id"])
     await drain(app)
@@ -256,7 +292,8 @@ async def test_disabled_before_first_delivery_and_expired_match_clear_sensitive_
     await app.pool.execute("UPDATE matches SET updated=now()-interval '73 hours' WHERE id=$1", m["id"])
     await db.cleanup(app.pool)
     assert await drain(app) == {"p:12"}
-    closed = app.bot.edit_message_media.await_args.kwargs["media"].caption
+    closed = app.bot.send_rich_message.await_args.kwargs["rich_message"].html
+    assert app.bot.delete_message.await_args.args[0] == B.id
     assert "недоступна" in closed and "563" not in closed
     assert app.bot.send_photo.await_count == 1
 
@@ -295,7 +332,11 @@ async def test_card_picker_distinguishes_turn_and_progress_without_fetching_answ
         assert labels[first["id"]].startswith("🟢") == (player == B)
         assert labels[second["id"]].startswith("🟢") == (player == A)
         assert labels[simultaneous["id"]].startswith("🟢") == (player == B)
-        assert labels[first["id"]].endswith("· 1")
+        number = labels[first["id"]].split()[-1]
+        line = next(line for line in screen.text.splitlines() if line.startswith(number + ". "))
+        assert line.endswith("· 1")
+        assert len(screen.keyboard.inline_keyboard) <= 4
+        assert screen.keyboard.inline_keyboard[0][0].switch_inline_query_current_chat == "#партии "
 
 
 async def test_multiple_fast_taps_defer_only_passive_updates_and_flush_on_final(app):

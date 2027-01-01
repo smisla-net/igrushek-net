@@ -33,7 +33,7 @@ def check(card):
     assert len(keys) <= 80 and all(0 < len(row) <= 8 for row in card.keyboard.inline_keyboard)
     assert all(len((b.callback_data or "").encode()) <= 64 for b in keys)
     data = {b.callback_data for b in keys if b.callback_data}
-    assert "p:home" in data
+    assert "p:back" in data
     styled = studio_emoji.keyboard(card.keyboard)
     assert [(b.callback_data, b.switch_inline_query) for b in keys] == [
         (b.callback_data, b.switch_inline_query) for row in styled.inline_keyboard for b in row
@@ -50,23 +50,16 @@ async def test_club_menu(lang):
         menu = await club.screen(None, {"page": "club"}, "bot")
         data = check(menu)
         assert data == {
-            "p:" + route
-            for route in (
-                "home",
-                "awards",
-                "collection",
-                "rivals",
-                "series",
-                "party",
-                "quick",
-                "alerts",
-                "week",
-                "daily",
-                "suggestions",
-            )
+            "p:daily",
+            "p:suggestions",
+            "p:arena",
+            "p:account",
+            "p:cards",
+            "p:back",
         }
+        assert [len(row) for row in menu.keyboard.inline_keyboard] == [1, 2, 2, 1]
         daily = await club.screen(None, {"page": "daily"}, "bot")
-        assert "p:club" in check(daily)
+        assert "p:back" in check(daily) and "<blockquote>" in daily.rich
 
 
 @pytest.mark.parametrize("lang", loc.LANGUAGES)
@@ -82,7 +75,8 @@ def test_rotation_and_mobile_previews(lang):
             card = club._daily(day)
             data = check(card)
             assert loc.title(g) in card.text
-            assert loc.example(g.key) in card.text
+            axis = loc.coordinates.new_axis(g.key, lang)
+            assert loc.coordinates.notation(loc.example(g.key), axis) in card.text
             assert f"p:game.{g.key}/daily" in data
             assert (f"p:train.{g.key}" in data) == (g.key in TRAIN)
             assert card.keyboard.inline_keyboard[0][0].switch_inline_query == g.key
@@ -120,7 +114,7 @@ async def test_empty_rivals_and_new_player(sql, lang):
     with loc.using(lang):
         profile = {"uid": VIEWER, "page": "rivals", "fav": []}
         card = await club.screen(sql, profile, "bot")
-        assert check(card) == {"p:club", "p:home"}
+        assert check(card) == {"p:back"}
         assert card.keyboard.inline_keyboard[0][0].switch_inline_query == ""
         profile["page"] = "suggestions"
         picks = await club.screen(sql, profile, "bot")
@@ -167,11 +161,16 @@ async def test_rival_invitations_are_bound_to_both_people(sql):
     with loc.using("en"):
         card = await club.screen(sql, profile, "bot")
         keys = check(card)
-        assert "p:rivals.1" in keys
+        assert (
+            "p:rivals.1" not in keys
+            and card.keyboard.inline_keyboard[0][0].switch_inline_query_current_chat == "#rivals "
+        )
         assert "A &amp; &lt;B&gt;" in card.text and "A & <B>" not in card.text
         assert "You won 0  ·  Lost 1  ·  Draws 1" in card.text and "Co-op wins 1/2" in card.text
         assert str(RIVAL) not in card.text + str(card.keyboard)
-        first, chat = card.keyboard.inline_keyboard[0]
+        assert len(card.keyboard.inline_keyboard) == 4
+        first, chat = [row[0] for row in card.keyboard.inline_keyboard[1:3]]
+        assert first.text.endswith("1") and chat.text.endswith("1")
         token = first.callback_data.removeprefix("p:challenge.")
         assert re.fullmatch("[a-f0-9]{16}", token)
         assert chat.switch_inline_query == f"vs {token} "
@@ -182,7 +181,7 @@ async def test_rival_invitations_are_bound_to_both_people(sql):
             assert await club.opponent(sql, VIEWER, wrong) is None
         page = await club.screen(sql, dict(profile, page="rivals.1"), "bot")
         keys2 = check(page)
-        assert first.callback_data not in keys2 and "p:rivals.0" in keys2
+        assert first.callback_data not in keys2 and "p:back" in keys2
         stale = await club.screen(sql, dict(profile, page="rivals.999"), "bot")
         assert check(stale) == keys
         await sql.execute("UPDATE bot_users SET blocked=true WHERE uid=$1", RIVAL)
@@ -200,7 +199,7 @@ async def test_reserved_challenge_through_real_inline_handlers(sql):
     await record(sql, RIVAL, 1, "ttt", 0)
     profile = {"uid": VIEWER, "page": "rivals"}
     rivals = await club.screen(sql, profile, "bot")
-    query = rivals.keyboard.inline_keyboard[0][1].switch_inline_query + "ttt"
+    query = rivals.keyboard.inline_keyboard[2][0].switch_inline_query + "ttt"
     owner = SimpleNamespace(id=VIEWER, first_name="A")
     other = SimpleNamespace(id=OTHER, first_name="B")
     rival = SimpleNamespace(id=RIVAL, first_name="C")

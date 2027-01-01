@@ -15,18 +15,34 @@
 
 在 Telegram 聊天里就能和好友开一局。棋盘和比分会在同一条消息中更新，双方都不用提前打开机器人。
 
-[玩法指南](docs/playing.zh-CN.md)
+[玩法指南](docs/playing.zh-CN.md) · [游戏界面](docs/playing.zh-CN.md#游戏界面)
 
-> **[600 名模拟玩家 · 每秒 100 步](#performance)**<br>
-> 在一分钟的压力测试中，95% 的按钮更新在 **246 毫秒**内完成。
+[项目主页](https://smisla.net/zh/projects/igrushek/) · [45 款游戏的规则和示例](docs/games.zh-CN.md) · [全部测量数据](docs/benchmarks.zh-CN.md)
+
+> **600 名模拟玩家 · 每秒 100 步**<br>
+> 在一分钟的测试中，95% 的按钮更新在 **245 毫秒**内完成。图片需要更长时间。[为什么要分别计时？](#performance)
+
+## 从三个问题读懂代码
+
+作者 · [paracosm17](https://github.com/paracosm17) · [smisla.net](https://smisla.net/) 工作室
+
+- **两张地图，一艘船。** 在[双人电台](docs/games.zh-CN.md#radio)中，一人看得到水雷，另一人看得到水流。[地图生成器](app/games/tactics/radio.py)会排除无解的地图。搜索每一步时，每个可达格子只保留最高的剩余电量。[测试程序](tests/test_full_matches.py)独立寻找路线，再通过游戏按钮完成航行。
+- **同一步被提交两次怎么办？** 如果响应丢失，Telegram 可能会重发事件。[处理程序](app/delivery/updates.py)在数据库事务提交后才确认这一步。[PostgreSQL 测试](tests/test_webhook.py)覆盖了重试、写入失败和并发操作。
+- **如何在同一个聊天里保守秘密？** [个人卡片](app/play/personal.py)显示自己的舰队或密码。[测试](tests/test_personal.py)改变对方的隐藏数据，验证自己的卡片保持不变。
+
+📖 [已经走了一步，好友为什么还看到旧棋盘？](https://smisla.net/zh/blog/igrushek-45/) · [两台电台、一艘船和一个开口交流的理由](https://smisla.net/zh/blog/two-radios/)
 
 ## 开始第一局
 
 1. 在和好友的聊天窗口里输入 `@krestikinolikigamebot fleet`。
 2. 在搜索结果中选择**海战对决**，好友点击**加入**即可开局。
-3. 轮流点击棋盘下方的圆点开火。点击**我的舰队**可以查看自己的舰船位置，只有你能看到。
+3. 点击**开火**，再选一个圆点。击中后可以继续射击。点击 **⚓ 舰队** 可查看自己的舰船位置，只有你能看到。
 
-输入机器人的用户名，再加一个空格，就能浏览全部游戏。想自己练习，可以在 Telegram 的「收藏夹」里输入 `@krestikinolikigamebot bot fleet`。其中 34 款游戏支持与机器人对战。
+在开始页面复制 `@krestikinolikigamebot` 并粘贴到聊天中。上方三个红色图标分别是今日游戏、系列赛和锦标赛。点击深色的**选择分类**卡片即可发送分类按钮。点击**全部游戏**就能单独浏览 45 款游戏及其玩法简介。
+
+🤖 在[机器人私聊](https://t.me/krestikinolikigamebot)点击**人机对战**，再选择分类或**全部游戏**。在 Telegram 搜索结果中选择 34 款游戏之一，即可开始练习。练习不计入战绩。
+
+🎛️ 打开 **设置 → 游戏界面 → 选择游戏 → 对比界面**。走一步后切换界面，即可对比同一局面。自动模式下，国际象棋最初使用 64 个按钮的棋盘，其他游戏也各有推荐界面。
 
 ## 今天玩什么
 
@@ -45,7 +61,20 @@
 
 以前，玩家有时要等棋盘图片加载完成才能继续操作。现在，[Webhook 处理模块](app/delivery/updates.py)在同一个 PostgreSQL 事务中保存玩家的操作和投递任务。[按钮](app/delivery/turn_queue.py)随即更新，[独立进程](app/delivery/media_worker.py)负责发送公共棋盘和私人卡片。
 
-### 600 名模拟玩家的压力测试
+### 发布前复测
+
+我们再次运行了两种场景。一分钟内的 6,000 次按钮更新全部在一秒内完成，而 6,000 张棋盘图片中只有 5,247 张达标。因此，图片加载时玩家就可以继续使用按钮。
+
+| p95（毫秒） | 3 秒 | 60 秒 |
+| :--- | ---: | ---: |
+| 按钮 | 283 | 245 |
+| 公共棋盘 | 4,220 | 1,630 |
+| 个人卡片 | 4,816 | 1,478 |
+
+[本次数据](docs/data/release.json) · [测试条件、局限及全部测量数据](docs/benchmarks.zh-CN.md)
+
+### 早期的 600 人压力测试
+
 
 300 组玩家分布在 5 款游戏中，每组走一步。两轮测试均将应用的 CPU 配额限制为 1.5 核，以每秒 100 步的速率持续 3 秒。测试使用真实的 Webhook、PostgreSQL 和 Pillow，由[测试客户端](tools/load_games.py)模拟 Telegram 的响应。
 
@@ -67,8 +96,8 @@ p95 表示完成 95% 的更新所需的时间。
 
 | 中位数（毫秒） | 优化前 | 优化后 |
 | :--- | ---: | ---: |
-| 首帧可见 | 3,247 | **1,930** |
-| 棋盘完整显示 | 3,459 | **2,150** |
+| 首帧可见 | 3,247 | **1,930.5** |
+| 棋盘完整显示 | 3,459 | **2,151.5** |
 
 两轮分别测量了 21 步和 18 步。首帧显示时间的中位数缩短了 **1.32 秒**。图片加载时，玩家已经可以用按钮走下一步。
 
@@ -116,6 +145,8 @@ uv run --frozen python -m app
 ```sh
 uv run --frozen ruff check
 uv run --frozen ruff format --check
+uv run --frozen python -m tools.game_guide --check
+uv run --frozen python -m tools.measurements
 uv run --frozen python -m pytest -q
 ```
 

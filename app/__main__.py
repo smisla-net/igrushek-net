@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from app import db
 from app.catalog import ALL
 from app.club import reminders
-from app.delivery import emoji_delivery, media_worker
+from app.delivery import emoji_delivery, media_worker, mini_covers
 from app.delivery.telegram import WORKER_MODES, Runtime, location
 from app.delivery.webhook import Webhook
 from app.graphics import rendering
@@ -127,6 +127,7 @@ async def main():
                     tasks.extend(
                         [
                             group.create_task(app.uploader.run(bot.id)),
+                            group.create_task(mini_covers.maintain(app)),
                             group.create_task(broadcast.worker(pool, bot)),
                             group.create_task(reminders.worker(pool, bot, renderer=renderer)),
                         ]

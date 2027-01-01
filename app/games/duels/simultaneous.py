@@ -20,10 +20,27 @@ from .common import (
 
 RNG = SystemRandom()
 
+_BEATS = {
+    "rps": ((1,), (2,), (0,)),
+    "elements": ((2, 3), (0, 4), (1, 4), (1, 2), (0, 3)),
+}
+
+
+def winning_replies(key: str, gesture: int) -> tuple[int, ...]:
+    return tuple(i for i, defeats in enumerate(_BEATS[key]) if gesture in defeats)
+
 
 def _choosing(s: State) -> list[int]:
     """Show a move only if at least one remaining voter can still make it."""
     return [p for p, move in enumerate(s["pending"]) if move is None]
+
+
+_HANDS = (
+    source("duels.rps elements.rock"),
+    source("duels.rps elements.scissors"),
+    source("duels.rps elements.paper"),
+)
+HAND_ICONS = tuple(label.split()[0] for label in _HANDS)
 
 
 def gestures(extended: bool) -> Game:
@@ -35,19 +52,14 @@ def gestures(extended: bool) -> Game:
             source("duels.rps elements.ice"),
             source("duels.rps elements.rock_2"),
         )
-        beats = ((2, 3), (0, 4), (1, 4), (1, 2), (0, 3))
         key, title, icon = "elements", source("games.duels.elements.title"), "🌿"
         summary = source("games.duels.elements.summary")
     else:
-        options = (
-            source("duels.rps elements.rock"),
-            source("duels.rps elements.scissors"),
-            source("duels.rps elements.paper"),
-        )
-        beats = ((1,), (2,), (0,))
+        options = _HANDS
         key, title, icon = "rps", source("games.duels.rps.title"), "✊"
         summary = source("games.duels.rps.summary")
 
+    beats = _BEATS[key]
     icons = [opt.split()[0] for opt in options]
     choices = [(label, str(i)) for i, label in enumerate(options)]
     legend = "\n".join(
@@ -258,6 +270,10 @@ def _auction_new() -> State:
 
 def _auction_play(s: State, p: int, action: str) -> None:
     available(s, p)
+    if not s["cash"][p] and action != "0":
+        # The other seat can still see the all-in button. Don't silently
+        # lock in a pass for someone expecting to place a positive bid.
+        raise Invalid(source("duels.auction.no_coins_left_tap_0"))
     if action == "all":
         bid = s["cash"][p]
     else:
@@ -345,6 +361,8 @@ def _tug_play(s: State, p: int, action: str) -> None:
     available(s, p)
     strength = numbered(action, range(6))
     if strength > s["energy"][p]:
+        if not s["energy"][p]:
+            raise Invalid(source("duels.tug.out_of_energy_tap_0"))
         raise Invalid(compose("duels_simultaneous.tug_play_line").format(value1=s["energy"][p]))
     if (moves := submit(s, p, strength)) is None:
         return

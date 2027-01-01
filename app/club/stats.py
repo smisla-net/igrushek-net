@@ -3,10 +3,10 @@
 import asyncio
 import re
 from dataclasses import dataclass
-from datetime import UTC
 
 from app import locales as loc
 from app.catalog import GAMES
+from app.clock import MSK
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture
 from app.locales import msg
@@ -59,23 +59,12 @@ class _Page:
             else picture.cover(self.title, self.subtitle, self.icon, self.theme)
         )
         # A page may change after every match, and can never reuse another player's upload.
-        return ui.Screen(image, self.body, ui.markup(self.rows))
+        return ui.Screen(image, self.body, ui.markup(self.rows), rich=ui.rich_body(self.body))
 
 
-def _home():
-    return ui.menu_link("home", ui.HOME)
-
-
-def _nav(rows, prefix, page, pages):
-    if pages > 1:
-        rows.append(
-            [
-                ui.menu_link(f"{prefix}.{(page - 1) % pages}", "‹"),
-                ui.btn(f"{page + 1} / {pages}", "-"),
-                ui.menu_link(f"{prefix}.{(page + 1) % pages}", "›"),
-            ]
-        )
-    rows.append([ui.menu_link("stats", msg("ui.results_2")), _home()])
+def _nav(rows, section):
+    rows.insert(0, [ui.pick(section, msg("nav.my_" + section), style="primary")])
+    rows.append([ui.back()])
 
 
 def _page(index, count, size):
@@ -154,7 +143,7 @@ def _events(records, *, with_name=True, with_game=True):
         title = [_game(event["game"])] if with_game else []
         if with_name:
             title.append(user_html(_name(event["opponent_name"])))
-        moment = event["played_at"].astimezone(UTC).strftime("%d.%m.%y %H:%M")
+        moment = event["played_at"].astimezone(MSK).strftime("%d.%m.%y %H:%M")
         lines.append(f"<b>{'  ·  '.join(title)}</b>\n{outcome}  ·  {moment}")
     return "\n\n".join(lines)
 
@@ -172,7 +161,8 @@ async def _overview(conn, uid, scores):
                     ui.menu_link("animal", msg("ui.my_animal_2")),
                     ui.menu_link("cards", msg("ui.my_games")),
                 ],
-                [ui.menu_link("cat.all.0", msg("ui.all_games")), _home()],
+                [ui.pick("catalog", msg("ui.all_games"))],
+                [ui.back()],
             ],
         )
     team = _total([row for row in scores if _team(row["game"])])
@@ -195,32 +185,31 @@ async def _overview(conn, uid, scores):
         msg("ui.practice_with_the_bot_does"),
     ]
     rows = [
-        [ui.menu_link("animal", msg("ui.my_animal_2")), ui.menu_link("cards", msg("ui.my_games"))],
-        [ui.menu_link("stats.recent.0", msg("ui.recent_games"), "primary")],
+        [ui.pick("history", msg("nav.my_history"), style="primary")],
         [
-            ui.menu_link("stats.games.0", msg("ui.by_game")),
-            ui.menu_link("stats.people.0", msg("ui.players")),
+            ui.pick("scores", msg("ui.by_game")),
+            ui.pick("pairs", msg("ui.players")),
         ],
-        [ui.menu_link("cat.all.0", msg("ui.all_games")), _home()],
+        [ui.back()],
     ]
     return _Page(msg("ui.my_results"), "", "\n\n".join(lines), rows, record=total)
 
 
 async def _history(conn, uid, index):
     count = await conn.fetchval("SELECT count(*) FROM player_history WHERE uid=$1", uid)
-    page, pages = _page(index, count, _RECENT_SIZE)
+    page, _ = _page(index, count, _RECENT_SIZE)
     events = await _recent(conn, uid, _RECENT_SIZE, page * _RECENT_SIZE)
     body = msg("ui.recent_games_2")
-    body += _events(events) + msg("ui.times_in_utc") if events else msg("ui.no_games_recorded_yet")
+    body += _events(events) + msg("ui.times_in_msk") if events else msg("ui.no_games_recorded_yet")
     rows = []
-    _nav(rows, "stats.recent", page, pages)
-    return _Page(msg("ui.recent_games_3"), msg("ui.page_of", page + 1, pages), body, rows, "🕘", "word")
+    _nav(rows, "history")
+    return _Page(msg("ui.recent_games_3"), msg("nav.msk"), body, rows, "🕘", "word")
 
 
 async def _listing(conn, uid, index, scores, people):
     if people:
         count = await conn.fetchval("SELECT count(*) FROM pair_stats WHERE uid=$1", uid)
-        page, pages = _page(index, count, _LIST_SIZE)
+        page, _ = _page(index, count, _LIST_SIZE)
         items = await conn.fetch(
             f"""
             SELECT opponent_name, played, wins, {_PAIR_TOKEN} AS token
@@ -230,29 +219,29 @@ async def _listing(conn, uid, index, scores, people):
             _LIST_SIZE,
             page * _LIST_SIZE,
         )
-        section, title, icon = "people", msg("ui.players_2"), "🤝"
+        title, icon = msg("ui.players_2"), "🤝"
         explanation = msg("ui.pick_a_player_to_see")
     else:
-        page, pages = _page(index, len(scores), _LIST_SIZE)
+        page, _ = _page(index, len(scores), _LIST_SIZE)
         items = scores[page * _LIST_SIZE : (page + 1) * _LIST_SIZE]
-        section, title, icon = "games", msg("ui.by_game_2"), "🎮"
+        title, icon = msg("ui.by_game_2"), "🎮"
         explanation = msg("ui.pick_a_game_for_results")
-    rows = []
-    for row in items:
+    entries, choices = [], []
+    for number, row in enumerate(items, 1):
         if people:
-            label = _name(row["opponent_name"])
+            label = user_html(_name(row["opponent_name"]))
             target = f"stats.pair.{row['token']}.{page}"
         else:
-            label = _game(row["game"])
+            label = user_html(_game(row["game"]))
             target = f"stats.game.{row['game']}.{page}"
-        rows.append([ui.menu_link(target, f"{label}  ·  {row['wins']} / {row['played']}")])
+        entries.append(f"{number}. <b>{label}</b>  ·  {row['wins']} / {row['played']}")
+        choices.append(ui.menu_link(target, str(number)))
+    rows = [choices] if choices else []
     body = f"{icon} <b>{title}</b>\n\n"
     hint = msg("ui.buttons_show_wins_games_sorted", explanation)
-    body += hint if items else msg("ui.no_games_recorded_yet")
-    _nav(rows, f"stats.{section}", page, pages)
-    return _Page(
-        title, msg("ui.page_of", page + 1, pages), body, rows, icon, "coop" if people else "board"
-    )
+    body += hint + "\n\n" + "\n".join(entries) if items else msg("ui.no_games_recorded_yet")
+    _nav(rows, "pairs" if people else "scores")
+    return _Page(title, msg("ui.my_results"), body, rows, icon, "coop" if people else "board")
 
 
 async def _details(conn, uid, token, index, scores, people):
@@ -272,7 +261,6 @@ async def _details(conn, uid, token, index, scores, people):
         total = Record(pair["played"], pair["wins"], pair["draws"])
         team = Record(pair["coop_played"], pair["coop_wins"])
         peer, game = pair["opponent_uid"], None
-        section, back = "people", msg("ui.players_3")
     else:
         score = next((r for r in scores if r["game"] == token), None)
         if not score:
@@ -283,7 +271,6 @@ async def _details(conn, uid, token, index, scores, people):
         total = _total([score])
         team = total if _team(token) else Record(0, 0)
         peer, game = None, token
-        section, back = "games", msg("ui.by_game_3")
         if g:
             rows.append(
                 [
@@ -298,18 +285,24 @@ async def _details(conn, uid, token, index, scores, people):
     ]
     recent = await _recent(conn, uid, 3, game=game, peer=peer)
     if recent:
-        info.append(msg("ui.recent_games_utc") + _events(recent, with_name=not people, with_game=people))
-    rows.append(
-        [
-            ui.menu_link(f"stats.{section}.{index}", back),
-            ui.menu_link("stats", msg("ui.results_3")),
-            _home(),
-        ]
-    )
+        info.append(msg("ui.recent_games_msk") + _events(recent, with_name=not people, with_game=people))
+    rows.append([ui.back()])
     return _Page(title, "", "\n\n".join(info), rows, theme=theme, record=total)
 
 
 async def _load(conn, uid, page):
+    if event_key := re.fullmatch(r"stats\.event\.([a-zA-Z0-9_-]{1,32})\.([0-9]{1,9})", page):
+        mid, version = event_key.groups()
+        event = await conn.fetchrow(
+            """SELECT * FROM player_history WHERE uid=$1 AND match_id=$2 AND version=$3""",
+            uid,
+            mid,
+            int(version),
+        )
+        if event:
+            body = _events([event]) + msg("ui.times_in_msk")
+            rows = [[ui.pick("history", msg("nav.my_history"))], [ui.back()]]
+            return _Page(msg("ui.recent_games_3"), msg("nav.msk"), body, rows, "🕘", "word")
     if match := re.fullmatch(r"stats\.recent\.([0-9]{1,7})", page):
         return await _history(conn, uid, int(match[1]))
     people = page.startswith(("stats.people.", "stats.pair."))

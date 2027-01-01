@@ -5,7 +5,7 @@ import random
 import re
 import time
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import datetime
 from hashlib import blake2s
 
 from aiogram.types import InlineQueryResultArticle, InputTextMessageContent
@@ -13,13 +13,29 @@ from aiogram.types import InlineQueryResultArticle, InputTextMessageContent
 from app import db
 from app import locales as loc
 from app.catalog import GAMES, TRAIN, next_games, search, train
+from app.clock import MSK
+from app.games.duels import wordsets
 from app.games.duels.puzzles import describe_attempt
-from app.games.tactics import fleet, mines
+from app.games.tactics import fifth, fleet, mines
+from app.games.tactics.field import address
+from app.games.tactics.personal import radar_view
 from app.locales import EXAMPLES, msg
 from app.locales.resources import read
 from app.management import admin, audience
 from app.model import Invalid
-from app.play import drafts, personal, players, rooms, ui
+from app.play import (
+    drafts,
+    layout_preview,
+    layouts,
+    mini,
+    mini_photo,
+    navigation,
+    personal,
+    picker,
+    players,
+    rooms,
+    ui,
+)
 
 HANDLE = r"[A-Za-z0-9_-]{12}"
 GAME_BUTTON = re.compile(rf"g:({HANDLE}):(\d{{1,8}}):(.{{1,25}})")
@@ -38,7 +54,7 @@ def slot(inline_id):
     return blake2s(inline_id.encode(), digest_size=9).hexdigest()[:12]
 
 
-async def navigate(conn, user, page, source_message=None):
+async def navigate(conn, user, page, source_message=None, *, picked=False):
     p = await conn.fetchrow(
         """INSERT INTO profiles(uid,name) VALUES($1,$2) ON CONFLICT(uid)
         DO UPDATE SET name=excluded.name,updated=now(),can_message=true RETURNING *""",
@@ -47,6 +63,14 @@ async def navigate(conn, user, page, source_message=None):
     )
     if source_message and source_message != p["screen"]:
         raise Invalid(msg("ui.open_the_latest_screen_with"))
+    stack = list(p["trail"]) if source_message else []
+    going_back = page == "back"
+    if going_back:
+        page = stack.pop() if stack else navigation.parent(p["page"])
+    # Auto follows Telegram on entry. Buttons inside the same settings
+    # conversation can come from a different device or language pack.
+    continuing = source_message and layouts.settings_page(p["page"])
+    settings_locale = (continuing and p["settings_locale"]) or loc.language()
     if page != "quick" and p["page"] == "quick":
         await conn.execute("DELETE FROM matchmaking WHERE uid=$1", user.id)
     if page.startswith(("room.", "entry.")):
@@ -60,8 +84,10 @@ async def navigate(conn, user, page, source_message=None):
         value = page[5:]
         if value not in (*loc.LANGUAGES, "auto"):
             raise Invalid("Unknown language")
-        await conn.execute(
-            "UPDATE bot_users SET preference=$2 WHERE uid=$1", user.id, None if value == "auto" else value
+        settings_locale = await conn.fetchval(
+            "UPDATE bot_users SET preference=$2 WHERE uid=$1 RETURNING coalesce(preference,telegram_lang)",
+            user.id,
+            None if value == "auto" else value,
         )
         page = "settings"
     if page in ("news.on", "news.off"):
@@ -69,6 +95,12 @@ async def navigate(conn, user, page, source_message=None):
             raise Invalid(msg("play.open_settings_first"))
         await conn.execute("UPDATE profiles SET news=$2 WHERE uid=$1", user.id, page == "news.on")
         page = "settings"
+    preview = None
+    if page.startswith(("layout.", *layouts.PAGES, "view.", "publishview.")):
+        if not source_message:
+            raise Invalid(msg("play.open_settings_first"))
+        with loc.using(settings_locale):
+            page, preview = await layout_preview.open_page(conn, p, page, going_back)
     if page in ("cards.on", "cards.off"):
         await conn.execute("UPDATE profiles SET auto_cards=$2 WHERE uid=$1", user.id, page == "cards.on")
         page = "cards"
@@ -99,6 +131,19 @@ async def navigate(conn, user, page, source_message=None):
         page = "collection" if key in players.RARE_ANIMALS else "animal"
     if page == "random":
         page = "game." + random.choice(list(GAMES))
+    if page.startswith("found.") or (page.startswith("game.") and "/found." in page):
+        # Search terms can be private or exceed Telegram's 64-byte callback limit.
+        # Carry only the page number on the button, resolving the query from this panel.
+        previous = p["page"]
+        if previous.startswith("game."):
+            previous = previous.partition("/")[2]
+        if previous.startswith("find."):
+            query = previous[5:]
+        elif previous.startswith("found."):
+            query = previous.split(".", 2)[-1]
+        else:
+            raise Invalid(msg("ui.open_the_latest_screen_with"))
+        page += "." + query
     if page.startswith("fav."):
         key = page.split(".")[1]
         if key not in GAMES:
@@ -109,13 +154,18 @@ async def navigate(conn, user, page, source_message=None):
         else:
             fav.insert(0, key)
         await conn.execute("UPDATE profiles SET fav=$2 WHERE uid=$1", user.id, fav)
-        page = "game." + key
+        previous = p["page"]
+        page = previous if previous.startswith(f"game.{key}/") else "game." + key
     if page.startswith("train."):
         key = page.split(".")[1]
         if key not in TRAIN:
             raise Invalid(msg("ui.invite_a_second_player_for"))
         mid = db.code()
-        state = GAMES[key].new() | {"_step": 0, "_animals": await players.assign(conn, [user.id, 0])}
+        state = new_round(GAMES[key], user.id, training=True, vocabulary=loc.language())
+        defaults = await conn.fetchval("SELECT " + layouts.RECOMMENDATIONS)
+        if layouts.resolve(p, key, defaults) == "mini":
+            state["_mini"] = "rich"
+        state["_animals"] = await players.assign(conn, [user.id, 0])
         await conn.execute(
             """INSERT INTO matches(id,game,users,names,state) VALUES($1,$2,$3,$4,$5)""",
             mid,
@@ -125,8 +175,17 @@ async def navigate(conn, user, page, source_message=None):
             state,
         )
         page = "play." + mid
-    await conn.execute("UPDATE profiles SET page=$2, card_notice=NULL WHERE uid=$1", user.id, page)
+    await conn.execute(
+        """UPDATE profiles SET page=$2,card_notice=$4,settings_locale=$3,trail=$5,layout_preview=$6 WHERE uid=$1""",
+        user.id,
+        page,
+        settings_locale if layouts.settings_page(page) else None,
+        "picker" if picked else None,
+        stack if going_back or not source_message else navigation.trail(p["page"], stack, page),
+        preview,
+    )
     await db.enqueue(conn, f"p:{user.id}")
+    return settings_locale
 
 
 async def private_message(conn, m):
@@ -134,7 +193,7 @@ async def private_message(conn, m):
     cmd = text.split(maxsplit=1)[0].split("@")[0] if text else ""
     page = {
         "/start": "home",
-        "/games": "cat.all.0",
+        "/games": "catalog",
         "/club": "club",
         "/daily": "daily",
         "/series": "series",
@@ -149,7 +208,7 @@ async def private_message(conn, m):
         "/help": "help",
         "/profile": "stats",
         "/settings": "settings",
-        "/language": "settings",
+        "/language": "language",
         "/admin": "admin.home" if audience.admin(m.from_user.id) else "home",
     }.get(cmd)
     if cmd == "/start" and (link := re.fullmatch(rf"match_({HANDLE})", text.partition(" ")[2].strip())):
@@ -191,8 +250,12 @@ def simultaneous_ok(m, seat, rev):
     )
 
 
-def new_round(game, host, practice=False, *, training=False):
-    state = game.new() | {"_host": host, "_step": 0, "_started": int(time.time()), "_practice": practice}
+def new_round(game, host, practice=False, *, training=False, vocabulary="ru"):
+    state = fifth.new(vocabulary) if game.key == "fifth" and vocabulary != "ru" else game.new()
+    wordsets.localize(state, game.key, vocabulary)
+    if axis := loc.coordinates.new_axis(game.key, vocabulary):
+        state["_axis"] = axis
+    state.update(_host=host, _step=0, _started=int(time.time()), _practice=practice)
     if game.key == "mines" and not (training or practice):
         state["allow_private"] = True
     return state
@@ -201,20 +264,38 @@ def new_round(game, host, practice=False, *, training=False):
 def match_rules(m):
     if m["game"] == "mines" and mines.is_private(m["state"]):
         return loc.translate("mines", mines.PRIVATE_RULES)
+    if mini.enabled(m) and m["game"] in mini_photo.GAMES:
+        return drafts.explain_language(m, mini.guide(m))
     if m["game"] == "nim" and "nim_limit" not in m["state"]:
         return msg("ui.remove_any_number_of_matches")
-    return players.Players.of(m).translate(loc.rules(GAMES[m["game"]]))
+    if "_lexicon" in m["state"] and (
+        loc.language() == "ru" or (m["game"] == "fifth" and m["state"]["_lexicon"] == "zh")
+    ):
+        rules = mini.guide(m)
+    else:
+        rules = players.Players.of(m).translate(loc.rules(GAMES[m["game"]]))
+    return drafts.explain_language(m, loc.coordinates.notation(rules, m["state"].get("_axis")))
 
 
 def restart_pair(m, game):
     host = m["state"].get("_host", m["users"][0])
+    layout = m["state"].get("_mini") if game.key == m["game"] else None
+    card_locales = m["state"].get("_card_locales")
+    axis = m["state"].get("_axis")
     animals = players.animal_keys(m)
     m["game"] = game.key
     m["users"].reverse()
     m["names"].reverse()
     m["replay"] = None
-    m["state"] = new_round(game, host)
+    vocabulary = m["state"].get("_lexicon", "ru") if layout else "ru"
+    m["state"] = new_round(game, host, vocabulary=vocabulary)
     m["state"]["_animals"] = animals[::-1]
+    if layout:
+        m["state"]["_mini"] = "rich" if game.key in mini_photo.GAMES else layout
+        if axis:
+            m["state"]["_axis"] = axis
+    if card_locales:
+        m["state"]["_card_locales"] = card_locales[::-1]
 
 
 async def choose_next(conn, m, seat, action):
@@ -250,6 +331,50 @@ async def choose_next(conn, m, seat, action):
     return "", False
 
 
+def inspect_board(m, seat, rev, action, pair):
+    """Read-only board details for a verified player or an isolated sample."""
+    game, state = GAMES[m["game"]], m["state"]
+    if mini.enabled(m):
+        if game.key == "fleet" and (shot := re.fullmatch(r"!shot([0-9]{1,2})", action)):
+            pos = int(shot[1])
+            if rev != m["version"] or "result" in state or pos not in state["shots"][state["turn"]]:
+                raise Invalid(msg("ui.button_expired"))
+            # Read only the public symbol on this turn's map, never a private hull.
+            view = ui.board_view(game, state, pair)
+            row, col = divmod(pos, fleet.SIZE)
+            symbol = view.grid[row][col]
+            kind = {"🔹": "miss", "💥": "hit", "☠️": "sunk"}[symbol]
+            square = address(pos, fleet.SIZE, axis=view.coords)
+            return msg("mini_tactics.shot_" + kind, square), False
+        if game.key in mini.MARK_GAMES and action in ("!piece0", "!piece1"):
+            return msg("mini.piece", pair.label(int(action[-1]))), False
+    if game.key == "mines" and (cell := re.fullmatch(r"!cell(\d{1,2})", action)):
+        pos = int(cell[1])
+        text = loc.translate("mines", mines.explain(state, pos, seat))
+        return (mini.relative_clue(text, pos) if mini.enabled(m) else text), True
+    if action.startswith("?") and game.secret and "result" not in state:
+        # A client can acknowledge a private photo without displaying it.
+        # Reuse the same seat-specific report for the native text alert.
+        brief = game.key == "radio" and action == "?brief" and mini.enabled(m)
+        hint = loc.translate(game.key, game.secret(state, seat, "?radar" if brief else action))
+        hint = pair.translate(loc.coordinates.notation(hint, state.get("_axis")))
+        if game.key == "fleet" and action == "?map":
+            return ui.PrivateMap(hint, fleet.defense(state, seat), seat, pair, state.get("_axis")), True
+        if game.key == "radio" and action == "?radar" and mini.enabled(m):
+            chart = ui.PrivateMap(
+                hint,
+                radar_view(state, seat),
+                seat,
+                pair,
+                state.get("_axis"),
+                game="radio",
+                turn=state["turn"],
+            )
+            return chart, True
+        return drafts.explain_language(m, hint), True
+    return None
+
+
 async def move(conn, m, user, rev, action, *, pending=None):
     if "_lobby" in m["state"] or "_closed" in m["state"]:
         raise rooms.closed()
@@ -260,18 +385,34 @@ async def move(conn, m, user, rev, action, *, pending=None):
             raise Invalid(msg("ui.button_expired"))
     if action == "!rules" and len(m["users"]) == 2:
         return match_rules(m), True
+    if action == "!example" and mini.enabled(m) and len(m["users"]) == 2:
+        section = "mini_words.mixed." if drafts.different_language(m) else "mini_examples."
+        example = drafts.explain_language(m, msg(section + m["game"]))
+        return msg("ui.example_move") + example, True
     if user.id not in m["users"] or len(m["users"]) != 2:
         raise Invalid(msg("ui.this_game_belongs_to_other"))
     seat = m["users"].index(user.id)
     game = GAMES[m["game"]]
     state = m["state"]
     pair = players.Players.of(m)
+    if action.startswith(("?", "!")) and (info := inspect_board(m, seat, rev, action, pair)):
+        return info
+    if mini.enabled(m):
+        if action in ("!keys", "!rich"):
+            if rev != m["version"]:
+                raise Invalid(msg("ui.button_expired"))
+            state["_mini"] = action[1:]
+            state.pop("_entry_version", None)
+            await db.persist(conn, m, pending=pending)
+            if game.key in mini_photo.GAMES:
+                return msg("mini.photo.controls" if action == "!keys" else "mini.photo.show"), False
+            return msg("mini.to_keys" if action == "!keys" else "mini.to_rich"), False
+        if action.startswith(("!pick.", "!offer.", "!accept.")):
+            raise Invalid(msg("ui.button_expired"))
     if action == "!who":
         return personal.popup(m, user.id), True
     if action == "!tip" and "result" not in state:
         return personal.tip(m, user.id), True
-    if game.key == "mines" and (cell := re.fullmatch(r"!cell(\d{1,2})", action)):
-        return loc.translate("mines", mines.explain(state, int(cell[1]), seat)), True
     if action == "!score" and "result" in state:
         score = await conn.fetchrow(
             "SELECT played,wins,draws FROM scores WHERE uid=$1 AND game=$2", user.id, game.key
@@ -298,7 +439,18 @@ async def move(conn, m, user, rev, action, *, pending=None):
         new_game = choices[(choices.index(game) + offset) % len(choices)]
         animals = players.animal_keys(m)
         m["game"] = new_game.key
-        m["state"] = new_round(new_game, m["users"][0], True)
+        # Reset keeps the current view. An old next/previous button starts a different game.
+        layout = state.get("_mini")
+        if offset:
+            owner = await layouts.preferences(conn, state.get("_host", m["users"][0]))
+            layout = "rich" if layouts.resolve(owner, new_game.key, owner["defaults"]) == "mini" else None
+        m["state"] = new_round(
+            new_game, m["users"][0], True, vocabulary=m.get("locale", "ru") if layout else "ru"
+        )
+        if layout:
+            m["state"]["_mini"] = layout
+        if "_card_locales" in state:
+            m["state"]["_card_locales"] = state["_card_locales"]
         m["state"]["_animals"] = animals
         m["replay"] = None
         await db.persist(conn, m)
@@ -306,11 +458,6 @@ async def move(conn, m, user, rev, action, *, pending=None):
     if action == "!sync":
         await db.notify(conn, m)
         return msg("ui.refreshing_the_board"), False
-    if action.startswith("?") and game.secret and "result" not in state:
-        hint = pair.translate(loc.translate(game.key, game.secret(state, seat, action)))
-        if game.key == "fleet" and action == "?map":
-            return ui.PrivateMap(hint, fleet.defense(state, seat), seat, pair), True
-        return hint, True
     if (
         action not in ("!give", "!again")
         and "result" not in state
@@ -318,12 +465,12 @@ async def move(conn, m, user, rev, action, *, pending=None):
     ):
         raise Invalid(pair.personal(state, seat))
     is_replay = action == "!again" and m["replay"] == 1 - seat and rev + 1 == m["version"]
-    # Telegram can deliver several digit presses before the first image edit.
-    # Accept only presses from this uninterrupted draft, never after undo or a turn change.
+    # Telegram may deliver several taps while the previous board is still
+    # visible. Never reuse the input window after undo, submit or a new turn.
     same_entry = (
-        game.key == "cipher"
-        and action in "123456"
+        game.key in ("cipher", "unique")
         and len(action) == 1
+        and action in "123456789"
         and state.get("_entry_version", m["version"]) <= rev < m["version"]
     )
     if rev != m["version"] and not simultaneous_ok(m, seat, rev) and not is_replay and not same_entry:
@@ -339,7 +486,14 @@ async def move(conn, m, user, rev, action, *, pending=None):
         if m["replay"] == seat:
             raise Invalid(msg("ui.waiting_for_the_other_player"))
         if 0 in m["users"]:
-            m["state"] = new_round(game, state.get("_host", m["users"][0]), training=True)
+            m["state"] = new_round(
+                game,
+                state.get("_host", m["users"][0]),
+                training=True,
+                vocabulary=m.get("locale", "ru") if mini.enabled(m) else "ru",
+            )
+            if "_mini" in state:
+                m["state"]["_mini"] = state["_mini"]
             m["state"]["_animals"] = await players.assign(conn, m["users"])
         elif m["replay"] is None:
             m["replay"] = seat
@@ -411,8 +565,9 @@ async def move(conn, m, user, rev, action, *, pending=None):
                 return msg("ui.prediction_saved"), False
             placed = int(action[1:]) in state["flags"]
             return (msg("ui.flag_placed") if placed else msg("ui.flag_removed")), False
-        if game.key == "cipher":
-            if action == "undo" or not state["draft"]:
+        if game.key in ("cipher", "unique"):
+            current = state["draft"] if game.key == "cipher" else state["picks"][seat]
+            if action in ("undo", "ok") or not current:
                 state.pop("_entry_version", None)
             else:
                 state.setdefault("_entry_version", m["version"])
@@ -424,6 +579,9 @@ async def move(conn, m, user, rev, action, *, pending=None):
     await db.persist(conn, m, "result" in state and not state.get("_practice"), pending=pending)
     if "result" not in state and state.get("pending", [None, None])[seat] is not None:
         return msg("ui.choice_saved_waiting_for_2", pair.label(1 - seat)), False
+    if game.key == "unique" and action not in ("ok", "!give"):
+        picked = "".join(map(str, state["picks"][seat]))
+        return f"{pair.icons[seat]}  {' '.join(picked.ljust(3, '□'))}", False
     if game.key == "cipher" and action != "!give":
         if state["draft"] or action == "undo":
             return f"{pair.icons[seat]}  {' '.join(state['draft'].ljust(3, '□'))}", False
@@ -435,6 +593,16 @@ async def move(conn, m, user, rev, action, *, pending=None):
     if (m["inline_id"] or m.get("direct")) and action != "!give":
         # Sent directly with answerCallbackQuery after commit. No media fetch
         # needed to know whether a tap succeeded or whose move comes next.
+        if game.key == "sudoku" and mini.enabled(m) and action.startswith("d"):
+            # Only committing a digit produces public feedback. Selecting or
+            # changing the square must never repeat the previous turn's score.
+            feedback = pair.translate(loc.translate(game.key, state["last"]))
+            next_up = (
+                ui.result_line(state["result"], list(pair.icons))
+                if "result" in state
+                else msg("mini.turn", pair.label(state["turn"]))
+            )
+            return f"{feedback}\n{next_up}", False
         if "result" in state:
             return ui.result_line(state["result"], list(pair.icons)), False
         if game.key == "twenty" and action == "hit" and len(state["hands"][seat]) > 2:
@@ -459,20 +627,25 @@ async def invite(conn, inline_id, data, user, room=None):
     if key not in GAMES and key not in ("series", "party"):
         raise Invalid(msg("ui.game_unavailable"))
     offer = await conn.fetchrow(
-        """SELECT * FROM offers WHERE code=$1 AND $2=ANY(games)
-                   AND created>now()-interval '72 hours'""",
+        f"""SELECT o.*, p.classic_boards, p.layout_mode, p.layout_games,
+                  {layouts.RECOMMENDATIONS} AS defaults, u.blocked AS owner_blocked,
+                  coalesce(u.preference,u.telegram_lang,o.locale) AS owner_locale
+           FROM offers o LEFT JOIN profiles p ON p.uid=o.owner
+           LEFT JOIN bot_users u ON u.uid=o.owner
+           WHERE o.code=$1 AND $2=ANY(o.games) AND o.created>now()-interval '72 hours'""",
         code,
         key,
     )
     if not offer:
         raise Invalid(msg("ui.invitation_expired_send_a_new"))
     owner = offer["owner"]
-    if await conn.fetchval("SELECT blocked FROM bot_users WHERE uid=$1", owner) and not audience.admin(
-        owner
-    ):
+    if offer["owner_blocked"] and not audience.admin(owner):
         raise Invalid(msg("ui.this_invitation_is_invalid"))
     training = "@trainer" in offer["games"]
     practice = "@practice" in offer["games"]
+    # Read the owner's preference at selection, not query time. Telegram caches inline
+    # results, so an old search should still respect a change in Settings.
+    compact = key in mini.GAMES and layouts.resolve(offer, key, offer["defaults"]) == "mini"
     if training and (user.id != owner or key not in TRAIN):
         raise Invalid(msg("ui.only_the_host_can_play"))
     if room is None and user.id != owner:
@@ -490,7 +663,12 @@ async def invite(conn, inline_id, data, user, room=None):
         [owner],
         [offer["name"]],
         inline_id,
-        {"offer": code, "training": training, "_practice": practice},
+        {
+            "offer": code,
+            "training": training,
+            "_practice": practice,
+            **({"_mini": "rich"} if compact else {}),
+        },
         offer["locale"],
     )
     m = await db.game_by_id(conn, mid, True)
@@ -498,8 +676,11 @@ async def invite(conn, inline_id, data, user, room=None):
         raise Invalid(msg("ui.this_invitation_is_invalid"))
     if len(m["users"]) == 1 and m["state"].get("offer") != code:
         raise Invalid(msg("ui.invitation_code_changed"))
+    # A concurrent join, a later settings change or a pre-upgrade invitation must
+    # never switch the existing Telegram message between a photo and rich text.
+    compact = mini.enabled(m)
     if room is None:
-        if len(m["users"]) == 1:
+        if len(m["users"]) == 1 and not compact:
             await db.notify(conn, m)
         return "", False
     if len(m["users"]) != 1:
@@ -509,7 +690,14 @@ async def invite(conn, inline_id, data, user, room=None):
     m["users"].append(0 if training else user.id)
     m["names"].append(msg("ui.bot") if training else player_name(user))
     m["room"] = room
-    m["state"] = new_round(GAMES[key], owner, practice, training=training)
+    m["state"] = new_round(
+        GAMES[key], owner, practice, training=training, vocabulary=offer["locale"] if compact else "ru"
+    )
+    if compact:
+        m["state"]["_mini"] = "rich"
+    # An automatic card follows its player, even if their next tap comes
+    # from a different client. The public board keeps the invitation language.
+    m["state"]["_card_locales"] = [offer["owner_locale"], loc.language()]
     m["state"]["_animals"] = await players.assign(conn, m["users"])
     await db.persist(conn, m, announce=True)
     return players.Players.of(m).personal(m["state"], 0 if training else 1), False
@@ -520,10 +708,20 @@ async def callback(conn, c):
     data = c.data or ""
     if data == "-":
         return "", False
-    if data.startswith("ex:") and data[3:] in EXAMPLES:
-        return msg("ui.example_move") + loc.example(data[3:]), True
-    if data.startswith("r:") and data[2:] in GAMES:
-        return players.public_rules(loc.rules(GAMES[data[2:]])), True
+    if data.startswith("pick:"):
+        if await picker.choose(conn, u, data):
+            return msg("club.opened_in_the_bot_menu"), False
+        return msg("ui.button_expired"), True
+    if data.startswith(("ex:", "r:")):
+        # Shared examples use the board's columns, even on a guest's other-language client.
+        action, _, target = data.partition(":")
+        key = target.removesuffix(".latin")
+        axis = "latin" if key != target else None
+        if action == "ex" and key in EXAMPLES:
+            return msg("ui.example_move") + loc.coordinates.notation(loc.example(key), axis), True
+        if action == "r" and key in GAMES:
+            rules = players.public_rules(loc.rules(GAMES[key]))
+            return loc.coordinates.notation(rules, axis), True
     if data.startswith("j:") and re.fullmatch(rf"j:{HANDLE}:[a-z0-9]{{1,12}}", data):
         return await invite(conn, c.inline_message_id, data, u, c.chat_instance)
     private = c.message and c.message.chat.type == "private" and c.message.chat.id == u.id
@@ -553,16 +751,43 @@ async def callback(conn, c):
         if not personal.member(room, u.id):
             raise Invalid(msg("ui.game_unavailable_2"))
         return match_rules(room), True
+    if private and data.startswith("d:"):
+        return await layout_preview.tap(conn, u, c.message.message_id, data)
     if private and data.startswith("p:"):
         page = data[2:]
+        if page == "layout.games":
+            screen = await conn.fetchrow(
+                "SELECT settings_locale FROM profiles WHERE uid=$1 AND screen=$2 AND page='layout'",
+                u.id,
+                c.message.message_id,
+            )
+            if not screen:
+                raise Invalid(msg("play.open_settings_first"))
+            with loc.using(screen["settings_locale"] or loc.language()):
+                return mini.supported_games(), True
         if not re.fullmatch(
-            rf"(?:(?:hand|resume)\.{HANDLE}|cards(?:\.(?:on|off|[0-9]{{1,4}}))?)|"
+            rf"(?:(?:hand|resume)\.{HANDLE}|cards(?:\.(?:on|off|[0-9]{{1,4}}))?|layout(?:\.(?:auto|mini|classic))?)|"
+            r"(?:look|demo|recommend)\.[a-z0-9]{1,12}|(?:view|confirmview|publishview)\.[a-z0-9]{1,12}\.[a-z]{1,12}|"
             rf"(?:club|daily|awards|collection|week(?:\.prev)?|suggestions|rivals(?:\.\d{{1,4}})?|challenge\.{rooms.TOKEN}|room\.{HANDLE}|series|party|quick|alerts)|"
-            r"(?:home|settings|lang\.(?:ru|en|zh|auto)|news\.(?:on|off)|random|animal(?:\.[a-z]+)?|stats(?:\.[a-z0-9.]{1,40})?|help|fav|(?:fav|train)\.[a-z0-9]+|cat\.[a-z]+\.[0-9]{1,3}|game\.[a-z0-9]+(?:/(?:daily|suggestions|fav|cat\.[a-z]+\.[0-9]{1,3}))?)",
+            r"(?:home|back|catalog|sections|arena|account|settings|language|found\.[0-9]{1,3}|lang\.(?:ru|en|zh|auto)|news\.(?:on|off)|random|animal(?:\.[a-z]+)?|stats(?:\.[a-z0-9.]{1,40})?|help|fav|(?:fav|train)\.[a-z0-9]+|cat\.[a-z]+\.[0-9]{1,3}|game\.[a-z0-9]+(?:/(?:daily|week(?:\.prev)?|suggestions|fav|found\.[0-9]{1,3}|cat\.[a-z]+\.[0-9]{1,3}))?)",
             page,
         ):
             raise Invalid(msg("ui.open_games_with_games"))
-        await navigate(conn, u, page, c.message.message_id)
+        settings_locale = await navigate(conn, u, page, c.message.message_id)
+        if page in ("news.on", "news.off"):
+            with loc.using(settings_locale):
+                return msg("nav.news") + " · " + msg(
+                    "admin.on" if page == "news.on" else "admin.off"
+                ), False
+        if page.startswith("publishview."):
+            with loc.using(settings_locale):
+                return msg("mini.settings.office_done"), False
+        if page.startswith("view."):
+            with loc.using(settings_locale):
+                return msg("mini.settings.applied", loc.title(GAMES[page.split(".")[1]])), False
+        if page in ("layout.auto", "layout.mini", "layout.classic"):
+            with loc.using(settings_locale):
+                return msg("mini.settings.saved", msg("mini.settings." + page.split(".")[1])), False
         if page in ("cards.on", "cards.off"):
             return (
                 msg("ui.automatic_cards_on_2") if page == "cards.on" else msg("ui.automatic_cards_off")
@@ -625,7 +850,9 @@ async def text_result(conn, u, match, commit=False):
     if "result" in m["state"] or not drafts.enabled(g.view(m["state"])):
         raise Invalid(msg("ui.you_cannot_type_right_now"))
     word = (match[3] or "").strip().lower()
-    if not re.fullmatch("[а-яё]{1,22}", word):
+    if len(word) < wordsets.minimum(m["state"]) or not wordsets.valid(m["state"], word):
+        if lang := m["state"].get("_lexicon"):
+            raise Invalid(msg("mini_words.enter_" + lang))
         raise Invalid(msg("ui.type_one_russian_word_after"))
     drafts.validate_word(g, m["state"], word)
     if commit:
@@ -646,8 +873,14 @@ async def text_result(conn, u, match, commit=False):
 
 
 async def chosen(conn, c):
+    if c.result_id.startswith("pick:"):
+        return await picker.choose(conn, c.from_user, c.result_id)
     if c.result_id.startswith("j:") and c.inline_message_id:
-        await invite(conn, c.inline_message_id, c.result_id, c.from_user)
+        # A daily shortcut and a catalogue game share the same join button,
+        # but Telegram requires distinct result IDs in a single answer.
+        key = ui.join_id(c.result_id)
+        if re.fullmatch(rf"j:{HANDLE}:[a-z0-9]{{1,12}}", key):
+            await invite(conn, c.inline_message_id, key, c.from_user)
     elif c.result_id.startswith("t:"):
         m = ANSWER.fullmatch(c.query.strip())
         if m and c.result_id == f"t:{m[1]}:{int(m[2])}":
@@ -668,6 +901,9 @@ async def inline(pool, q, thumbs):
     from app.club import discovery
 
     phrase = q.query.strip()
+    key, query = picker.section(phrase)
+    if key:
+        return await picker.results(pool, q, thumbs, key, query)
     u = q.from_user
     if phrase.lower().startswith(_MOVE_PREFIXES):
         match = ANSWER.fullmatch(phrase)
@@ -681,6 +917,11 @@ async def inline(pool, q, thumbs):
     phrase = " ".join(re.sub(r"[\u200b-\u200f\ufeff`]", "", phrase).lower().split())
     if phrase in _SEARCH["all"]:
         phrase = ""
+    games_only = phrase.partition(" ")[0] in {
+        "#" + loc.lookup(lang, "nav.filter_all") for lang in loc.LANGUAGES
+    }
+    if games_only:
+        phrase = phrase.partition(" ")[2].strip()
     opponent = None
     if targeted := re.fullmatch(rf"vs ({rooms.TOKEN})(?:\s+(.+))?", phrase):
         async with pool.acquire() as conn:
@@ -688,31 +929,32 @@ async def inline(pool, q, thumbs):
         if not opponent:
             return [note(str(rooms.closed()))]
         phrase = targeted[2] or ""
-    mode = special(phrase)
-    catalog = not phrase and not opponent
+    mode = None if games_only else special(phrase)
+    catalog = not games_only and not phrase and not opponent
     if opponent and mode == "party":
         return [note(str(rooms.closed()))]
-    daily = discovery.daily(datetime.now(UTC).date()) if catalog or mode == "daily" else None
+    daily = discovery.daily(datetime.now(MSK).date()) if catalog or mode == "daily" else None
     if mode == "daily":
         phrase = daily.key
     prefix, _, query = phrase.partition(" ")
-    practice = prefix in _SEARCH["practice"]
-    training = prefix in _SEARCH["training"]
-    if practice or training:
+    practice = not games_only and prefix in _SEARCH["practice"]
+    training = not games_only and prefix in _SEARCH["training"]
+    # Old shared links may include a display prefix. Only Settings selects a layout.
+    if practice or training or prefix in _SEARCH["mini"]:
         phrase = query.strip()
     if opponent and (training or practice):
         return [note(str(rooms.closed()))]
     modes = ["series", "party"] if catalog else [mode] if mode in ("series", "party") else []
     games = [] if mode in modes else [g for g in search(phrase) if not training or g.key in TRAIN]
-    if daily:
-        games = [daily] + [g for g in games if g.key != daily.key]
-    games = games[: 50 - len(modes)]
+    # Reserve a daily shortcut and a category picker in the unfiltered list.
+    games = games[: 50 - len(modes) - (2 if catalog else 0)]
     if not games and not modes:
         return [note(msg("ui.game_not_found"), msg("ui.type_a_game_name_or"))]
     code = db.code()
     name = player_name(u)
-    await pool.execute(
-        "INSERT INTO offers(code,owner,name,games,locale,opponent) VALUES ($1,$2,$3,$4,$5,$6)",
+    headers = bool(games)
+    statement = "INSERT INTO offers(code,owner,name,games,locale,opponent) VALUES ($1,$2,$3,$4,$5,$6)"
+    args = (
         code,
         u.id,
         name,
@@ -722,9 +964,39 @@ async def inline(pool, q, thumbs):
         loc.language(),
         opponent,
     )
-    results = ui.offers(games, name, code, thumbs, training, practice)
+    if headers:
+        # Use the same DB round trip. Joining still honours the host's latest setting.
+        prefs = await pool.fetchrow(
+            statement
+            + f""" RETURNING (
+                SELECT jsonb_build_object('classic_boards',classic_boards, 'layout_mode',layout_mode,
+                    'layout_games',layout_games) FROM profiles WHERE uid=$2
+            ) AS profile, {layouts.RECOMMENDATIONS} AS defaults""",
+            *args,
+        )
+        headers = {
+            g.key
+            for g in games
+            if layouts.resolve(prefs["profile"] or {}, g.key, prefs["defaults"]) == "mini"
+        }
+    else:
+        await pool.execute(statement, *args)
+    results = ui.offers(games, name, code, thumbs, training, practice, headers=headers)
+    specials = [rooms.inline_offer(k, name, code, thumbs.get(k)) for k in modes]
     if daily:
-        label = msg("play.game_of_the_day")
-        results[0] = results[0].model_copy(update={"title": f"📅 {label} · {results[0].title}"})
-    results[1:1] = [rooms.inline_offer(k, name, code, thumbs.get(k)) for k in modes]
-    return results
+        # The day stays tied to the game originally offered, even after midnight.
+        game = results[games.index(daily)]
+        spotlight = game.model_copy(
+            update={
+                "id": game.id + ":daily" if catalog else game.id,
+                "title": msg("play.game_of_the_day"),
+                "description": f"{loc.title(daily)} · {loc.summary(daily)}",
+                "thumbnail_url": thumbs.get("daily"),
+                "thumbnail_width": 256 if "daily" in thumbs else None,
+                "thumbnail_height": 256 if "daily" in thumbs else None,
+            }
+        )
+        if not catalog:
+            return [spotlight]
+        return [spotlight, *specials, ui.category_offer(thumbs), *results]
+    return [*specials, *results]

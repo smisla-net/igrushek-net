@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from random import SystemRandom
 
+from app.locales.coordinates import alphabet
 from app.locales.resources import source
 from app.model import Invalid, Rows, State
 
@@ -29,9 +30,9 @@ def private(player: int, action: str, expected: str) -> None:
         raise Invalid(source("tactics.common.this_hint_is_unavailable"))
 
 
-def address(pos: int, size: int) -> str:
+def address(pos: int, size: int, *, axis: str | None = None) -> str:
     row, col = divmod(pos, size)
-    return "АБВГДЕЖЗ"[col] + str(row + 1)
+    return alphabet(axis)[col] + str(row + 1)
 
 
 def steps(pos: int, size: int) -> dict[str, int]:

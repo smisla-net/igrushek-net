@@ -35,7 +35,10 @@ async def test_dashboard_and_metrics(pool, lang, active, latency, buttons, denie
         pool.fetch.return_value = [{"game": "fleet", "n": 2, "total": 2}]
         home = await admin.screen(pool, {"uid": 100, "page": "admin.home"})
         assert active in home.text and title(GAMES["fleet"]) in home.text
-        button = home.keyboard.inline_keyboard[0][0]
+        assert home.keyboard.inline_keyboard[0][0].switch_inline_query_current_chat
+        button = next(
+            b for row in home.keyboard.inline_keyboard for b in row if b.callback_data == "a:latency"
+        )
         assert latency in button.text and button.callback_data == "a:latency"
 
         pool.fetchrow.return_value = (1, 2.5)

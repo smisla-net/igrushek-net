@@ -6,9 +6,30 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS animal text;
 -- Only a private conversation creates a profile. New inline users never get
 -- an unsolicited delivery. A notice is a pending screen rotation, never a secret.
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS auto_cards boolean NOT NULL DEFAULT true;
+-- The inviter chooses a shared view for new duels. Existing matches keep their snapshot.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS classic_boards boolean NOT NULL DEFAULT false;
+-- NULL preserves the old explicit Classic opt-in. All other legacy accounts
+-- and accounts without a private profile start with per-game recommendations.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS layout_mode text;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS layout_games jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS layout_preview jsonb;
+CREATE TABLE IF NOT EXISTS game_layout_defaults (
+    game text PRIMARY KEY, mode text NOT NULL, updated timestamptz NOT NULL DEFAULT now()
+);
+-- Keep an open settings screen stable when another Telegram client reports a different locale.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS settings_locale text CHECK (settings_locale IN ('ru','en','zh'));
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS card_notice text;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS screen_protected boolean NOT NULL DEFAULT false;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS can_message boolean NOT NULL DEFAULT true;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS screen_rich boolean NOT NULL DEFAULT false;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS trail text[] NOT NULL DEFAULT '{}';
+-- Private inline choices carry only a one-use handle, never a name, a Telegram ID or a query.
+CREATE TABLE IF NOT EXISTS panel_picks (
+    code text PRIMARY KEY, owner bigint NOT NULL REFERENCES profiles(uid) ON DELETE CASCADE,
+    screen bigint NOT NULL, revision timestamptz NOT NULL, targets text[] NOT NULL,
+    created timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS panel_picks_age ON panel_picks(created);
 CREATE TABLE IF NOT EXISTS offers (
     code text PRIMARY KEY, owner bigint NOT NULL, name text NOT NULL,
     games text[] NOT NULL, created timestamptz NOT NULL DEFAULT now()

@@ -122,6 +122,8 @@ def play(s: State, player: int, action: str) -> None:
     s.pop("flag_used", None)
     boom = pos in mines
     s["scores"][player] += -2 if boom else 1
+    # Public receipt, independent of coordinate labels and private forecasts.
+    s["last_open"] = {"seat": player, "pos": pos, "safe": 0 if boom else len(opened) - before}
     result = source("tactics.mines.mine_2") if boom else source("tactics.mines.safe_1_for_the_move")
     if len(opened) - before > 1:
         result = compose("tactics_mines.play_line").format(value1=len(opened) - before)

@@ -107,6 +107,39 @@ async def test_one_timeout_does_not_slow_other_matches(runtime, monkeypatch):
     assert stage.await_count == 4
 
 
+async def test_cover_deadline_is_independent_of_boards_and_respects_flood_wait(runtime, monkeypatch):
+    from telethon import errors
+
+    uploader = runtime.uploader
+    uploader.client = object()
+    stage = AsyncMock(
+        side_effect=[
+            TimeoutError(),
+            TimeoutError(),
+            "live",
+            errors.FloodWaitError(request=None, capture=9),
+        ]
+    )
+    monkeypatch.setattr(telegram_upload, "stage", stage)
+    timeout = asyncio.timeout
+    limits = []
+
+    def measure(seconds):
+        limits.append(seconds)
+        return timeout(seconds)
+
+    monkeypatch.setattr(telegram_upload, "asyncio", NS(timeout=measure))
+    assert await uploader.prepare(b"first", cover=True) is None
+    assert await uploader.prepare(b"second", cover=True) is None
+    assert not uploader.paused_until and uploader.last_timeout is None
+    assert await uploader.prepare(b"turn") == "live"
+    assert limits == [3.0, 3.0, 0.5]
+    assert await uploader.prepare(b"limited", cover=True) is None
+    assert uploader.paused_until > 0
+    assert await uploader.prepare(b"too early") is None
+    assert stage.await_count == 4 and not uploader.inflight
+
+
 async def test_late_turn_during_stall_never_sends_outdated_url(runtime, monkeypatch):
     runtime.uploader.client = object()
     monkeypatch.setattr(telegram_upload, "stage", AsyncMock(side_effect=TimeoutError()))
@@ -242,7 +275,7 @@ async def test_backlogged_slow_board_still_exposes_controls(runtime):
 
 
 async def test_menu_rotation_retries_and_identical_jpeg_file_ids(runtime, monkeypatch):
-    p = {"page": "home", "updated": 1, "screen": 101, "lang": "ru"}
+    p = {"page": "home", "updated": 1, "screen": 101, "lang": "ru", "card_notice": None}
     style = runtime.banners.choose(10, p)
     assert runtime.banners.choose(10, p) == style
     assert runtime.banners.choose(10, dict(p, updated=2)) != style

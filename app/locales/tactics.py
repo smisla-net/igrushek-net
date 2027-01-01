@@ -23,8 +23,8 @@ _FIELDS = {
     "p": "[①②]",
     "q": "[①②]",
     "token": "[🔵🟠]",
-    "letter": "[А-ЯЁ]",
-    "word": "[А-ЯЁ]{5}",
+    "letter": r"[А-ЯЁA-Z\u4e00-\u9fff]",
+    "word": r"[А-ЯЁA-Z\u4e00-\u9fff]{5}",
     "boat": "[АБВ]",
 }
 _FERRY_LABELS = dict(zip("АБВ", "ABC", strict=True))

@@ -139,6 +139,14 @@ def view(state: State) -> View:
     )
 
 
+def shot_chart(state: State, shooter: int) -> list[list[str]]:
+    """A finished player's shots. Even after surrender never disclose an intact hull."""
+    require_seat(shooter)
+    if "result" not in state:
+        raise ValueError("Only a completed game has a second public chart")
+    return grid(["" if cell == "·" else cell for cell in _radar(state, shooter)], SIZE)
+
+
 def defense(state: State, player: int) -> View:
     """Private projection for one seat. Never send through the shared media endpoint."""
     require_seat(player)
@@ -169,20 +177,18 @@ def secret(state: State, player: int, action: str) -> str:
     private(player, action, "?map" if action == "?map" else "?fleet")
     shots = set(state["shots"][1 - player])
     own = state["ships"][player]
-    cells = ["🔹" if pos in shots else "🟦" for pos in SQUARES]
-    ships = []
+    # The protected map has a true coordinate grid. Alerts have no fixed-width
+    # font, so each hull and every miss gets its own unambiguous square names.
+    occupied = {pos for ship in own for pos in ship}
+    lines = [source("tactics.fleet.s_shots_at_you").format(p=SEAT[1 - player])]
     for ship in own:
-        for pos in ship:
-            cells[pos] = "💥" if pos in shots else "⬜"
-        ships.append(" ".join(address(pos, SIZE) + ("×" if pos in shots else "") for pos in ship))
-    return "\n".join(
-        [
-            compose("tactics_fleet.secret_line").format(value1=SEAT[1 - player]),
-            *[f"{n}  {''.join(row)}" for n, row in enumerate(grid(cells, SIZE), 1)],
-            source("tactics.fleet.ship_hit_miss"),
-            " / ".join(ships),
-        ]
-    )
+        coordinates = " ".join(address(pos, SIZE) + ("×" if pos in shots else "") for pos in ship)
+        lines.append(f"⚓ {coordinates}")
+    misses = sorted(shots - occupied)
+    lines.append(source("tactics.fleet.ship_hit_miss").format(n=len(shots & occupied), m=len(misses)))
+    for start in range(0, len(misses), SIZE):
+        lines.append("🔹 " + " ".join(address(pos, SIZE) for pos in misses[start : start + SIZE]))
+    return "\n".join(lines)
 
 
 GAME = Game(

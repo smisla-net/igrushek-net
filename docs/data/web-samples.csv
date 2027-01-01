@@ -1,0 +1,17 @@
+series,metric,ms
+ttt_a,move,3372
+ttt_a,move,2911
+ttt_a,move,1941
+ttt_a,move,2930
+ttt_a,move,1923
+ttt_b,move,2806
+ttt_b,move,1763
+ttt_b,move,2346
+ttt_b,move,1719
+ttt_b,move,1791
+inline,first,3800
+inline,repeat,2340
+more,first,4480
+more,filter_removed,1390
+catalog,api,208
+catalog,api,225

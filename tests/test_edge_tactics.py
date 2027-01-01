@@ -27,8 +27,12 @@ def _from_radar(s):
     mine_chart = radio.secret(s, 0, "?radar")
     current_chart = radio.secret(s, 1, "?radar")
     mines_at = {i for i in range(36) if field.address(i, 6) in mine_chart}
-    rows = current_chart.splitlines()[2:8]
-    arrows = [mark for row in rows for mark in row.split()[1:]]
+    rows = current_chart.splitlines()[1:7]
+    arrows = []
+    for n, row in enumerate(rows, 1):
+        number, cells = row.split()
+        assert number == str(n) and cells[::2] == "АБВГДЕ"
+        arrows.extend(cells[1::2])
     assert len(mines_at) == 7 and len(arrows) == 36
     assert arrows[5] == "⚓"
     deltas = {"↑": -6, "↓": 6, "→": 1, "←": -1, "⚓": 0}

@@ -269,6 +269,7 @@ async def cleanup(conn):
         OR finished<now()-interval '30 days'""")
     await conn.execute("DELETE FROM moderation WHERE ts<now()-interval '180 days'")
     await conn.execute("DELETE FROM receipts WHERE ts<now()-interval '48 hours'")
+    await conn.execute("DELETE FROM panel_picks WHERE created<now()-interval '10 minutes'")
     await conn.execute("DELETE FROM offers WHERE created<now()-interval '72 hours'")
     await conn.execute("""WITH expired AS (
           DELETE FROM matches WHERE updated<now()-interval '72 hours' RETURNING users,members,id
@@ -314,7 +315,7 @@ async def notify(conn, match, *, announce=False):
     page = "hand." + match["id"]
     if announce:
         await conn.execute(
-            """UPDATE profiles SET page=$2,card_notice=$3
+            """UPDATE profiles SET page=$2,trail='{}',card_notice=$3,layout_preview=NULL
                WHERE uid IN (SELECT uid FROM profiles WHERE uid=ANY($1::bigint[])
                  AND auto_cards AND can_message AND page NOT LIKE 'admin.%' ORDER BY uid FOR UPDATE)""",
             users,
@@ -348,7 +349,7 @@ async def defer_card(conn, item, seconds):
 
 async def active_games(conn, uid, offset, limit):
     return await conn.fetch(
-        """SELECT id,game,users,names,inline_id,direct,
+        """SELECT id,game,users,names,inline_id,direct,updated,
                   state->'_lobby'->>'kind' AS lobby,state->'_contest' AS contest,coalesce(state->>'_step','0') AS steps,
                   CASE WHEN NOT $1=ANY(users) OR state ? 'result' OR state ? '_lobby' THEN false WHEN state ? 'turn' THEN users[(state->>'turn')::int + 1] = $1
                        ELSE (state->'pending'->>(array_position(users,$1::bigint)-1)) IS NULL

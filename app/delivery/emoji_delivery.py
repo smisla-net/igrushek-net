@@ -16,8 +16,9 @@ from aiogram.methods import (
     EditMessageText,
     SendMessage,
     SendPhoto,
+    SendRichMessage,
 )
-from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, Message
+from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, InputRichMessageContent, Message
 from aiohttp import FormData
 
 from app import studio_emoji
@@ -59,9 +60,14 @@ class GameSession(AiohttpSession):
         return super().build_form_data(bot, method)
 
 
+def literal_text(value):
+    """Protect glyphs in user names and aligned cells before HTML escaping."""
+    return studio_emoji.protect(value) if _installed.get() else value
+
+
 def user_html(value):
     """Keep player names, campaign drafts and similar text literal inside HTML."""
-    return escape(studio_emoji.protect(value) if _installed.get() else value)
+    return escape(literal_text(value))
 
 
 def _change(method, rich):
@@ -70,15 +76,18 @@ def _change(method, rich):
     if isinstance(method, AnswerInlineQuery):
         results = []
         for item in method.results:
-            if not item.id.startswith("j:"):
+            if not item.id.startswith("j:") and item.id != "categories":
                 results.append(item)
                 continue
             content = item.input_message_content
+            if isinstance(content, InputRichMessageContent):
+                message = content.rich_message
+                update = {"rich_message": message.model_copy(update={"html": markup(message.html)})}
+            else:
+                update = {"message_text": markup(content.message_text)}
             new = item.model_copy(
                 update={
-                    "input_message_content": content.model_copy(
-                        update={"message_text": markup(content.message_text)}
-                    ),
+                    "input_message_content": content.model_copy(update=update),
                     "reply_markup": studio_emoji.keyboard(item.reply_markup)
                     if rich
                     else item.reply_markup,
@@ -96,7 +105,17 @@ def _change(method, rich):
         and method.parse_mode == "HTML"
     ):
         changes["caption"] = markup(method.caption)
-    elif isinstance(method, (EditMessageText, SendMessage)) and method.parse_mode == "HTML":
+    elif (
+        isinstance(method, (EditMessageText, SendRichMessage))
+        and method.rich_message
+        and method.rich_message.html
+    ):
+        changes["rich_message"] = method.rich_message.model_copy(
+            update={"html": markup(method.rich_message.html)}
+        )
+    elif (
+        isinstance(method, (EditMessageText, SendMessage)) and method.parse_mode == "HTML" and method.text
+    ):
         changes["text"] = markup(method.text)
     if rich and isinstance(method.reply_markup, InlineKeyboardMarkup):
         changes["reply_markup"] = studio_emoji.keyboard(method.reply_markup)
@@ -151,6 +170,7 @@ class StudioDelivery:
                 EditMessageText,
                 SendMessage,
                 SendPhoto,
+                SendRichMessage,
             ),
         ):
             return await make_request(bot, method)
@@ -185,7 +205,7 @@ class StudioDelivery:
             # A successful send may silently lose custom entities. Edit the same
             # message, never repeat sendPhoto/sendMessage or upload private media again.
             self.fallback(scope)
-            if isinstance(plain, SendMessage):
+            if isinstance(plain, (SendMessage, SendRichMessage, EditMessageText)):
                 restore = EditMessageReplyMarkup(
                     chat_id=method.chat_id, message_id=result.message_id, reply_markup=plain.reply_markup
                 )

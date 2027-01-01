@@ -1,8 +1,9 @@
 """A two-person letter hunt. Guesses reveal new letters without their positions."""
 
-from itertools import combinations
+from itertools import combinations, permutations
 
 from app.games.duels.common import available, numbered, simultaneous, submit
+from app.games.duels.wordsets import BANK
 from app.locales.resources import compose, read, source
 from app.model import Game, State, View
 
@@ -14,11 +15,15 @@ _THEMES = read("ru", "tactics")["fifth"]
 THEMES = {_THEMES[key]: words for key, words in _WORDS["themes"].items()}
 PROBES = set(_WORDS["word_bank"])
 PROBES.update(word for group in THEMES.values() for word in group)
+EN_THEMES = {_THEMES[key]: words.split() for key, words in BANK["fifth"].items()}
+EN_PROBES = set(BANK["probes"].split()) | set().union(*EN_THEMES.values())
+ZH_THEMES = {_THEMES[key]: [row[0] for row in cards] for key, cards in BANK["phrases"].items()}
+_HAN = frozenset("".join(word for words in ZH_THEMES.values() for word in words))
 
 
-def _ballots(target: str, final: list[str]) -> list[list[str]]:
+def _ballots(target: str, final: list[str], probes: set[str] = PROBES) -> list[list[str]]:
     # Reserve a path to all five letters. Three pairs cover the whole answer.
-    pool = PROBES.difference(final)
+    pool = probes.difference(final)
     pairs = {}
     for word in pool:
         overlap = frozenset(target).intersection(word)
@@ -38,15 +43,48 @@ def _ballots(target: str, final: list[str]) -> list[list[str]]:
     return [*choices, final]
 
 
-def new() -> State:
-    theme = RNG.choice(list(THEMES))
-    final = RNG.sample(THEMES[theme], 3)
+def _character_groups(target: str, final: list[str]) -> list[list[str]]:
+    """Test unordered character groups, then choose an actual five-character phrase.
+
+    Like the word decks, each ballot contains one double, one single and one
+    miss. The three doubles together include all five characters.
+    """
+    letters = RNG.sample(target, 5)
+    other = sorted(_HAN.difference(target))
+    used = set(final)
+    ballots = []
+    for pair in (letters[:2], letters[2:4], [letters[4], letters[0]]):
+        row = []
+        for shared in (pair, [RNG.choice(letters)], []):
+            group = shared + RNG.sample(other, 5 - len(shared))
+            RNG.shuffle(group)
+            candidate = "".join(group)
+            # At most 11 reserved strings versus 120 distinct permutations.
+            if candidate in used:
+                candidate = next(w for w in map("".join, permutations(group)) if w not in used)
+            row.append(candidate)
+            used.add(candidate)
+        RNG.shuffle(row)
+        ballots.append(row)
+    return [*ballots, final]
+
+
+def new(language: str = "ru") -> State:
+    themes = {"en": EN_THEMES, "zh": ZH_THEMES}.get(language, THEMES)
+    theme = RNG.choice(list(themes))
+    final = RNG.sample(themes[theme], 3)
     target = RNG.choice(final)
+    ballots = (
+        _character_groups(target, final)
+        if language == "zh"
+        else _ballots(target, final, EN_PROBES if language == "en" else PROBES)
+    )
     return {
         **simultaneous(),
+        **({"_lexicon": language} if language in ("en", "zh") else {}),
         "theme": theme,
         "target": target,
-        "ballots": _ballots(target, final),
+        "ballots": ballots,
         "hints": RNG.sample(target, 2),
         "found": "",
         "log": [],

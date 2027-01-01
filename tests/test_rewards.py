@@ -1,4 +1,4 @@
-"""Persistent player milestones and UTC summaries, including pre-history profiles."""
+"""Persistent player milestones and Moscow summaries, including pre-history profiles."""
 
 import asyncio
 import re
@@ -10,12 +10,13 @@ import pytest
 from PIL import Image
 
 from app import db
+from app.clock import MSK
 from app.club import rewards
 from app.locales import using
 from app.model import Invalid
 from app.play import players, service
 
-MONDAY = datetime(2026, 12, 28, tzinfo=UTC)
+MONDAY = datetime(2026, 12, 28, tzinfo=MSK)
 
 
 async def played(sql, index, result, game="ttt", peer=12, *, uid=11, when=None, mid="board"):
@@ -193,7 +194,7 @@ async def test_guest_training_and_unranked_are_excluded(sql):
     assert (await rewards._counts(sql, 11))["played"] == 1
 
 
-async def test_monday_utc_boundaries_and_user_isolation(sql):
+async def test_monday_msk_boundaries_and_user_isolation(sql):
     assert rewards.week_start(date(2027, 1, 3)) == MONDAY.date()
     assert rewards.week_start(date(2027, 1, 4)) == date(2027, 1, 4)
     await played(sql, 1, 1, when=MONDAY - timedelta(microseconds=1))
@@ -210,7 +211,8 @@ async def test_monday_utc_boundaries_and_user_isolation(sql):
             and "Draws <b>1</b>" in page.text
             and "Losses <b>0</b>" in page.text
         )
-        assert "p:game.ttt" in actions(page)
+        back = "week" if rewards.week_start() == MONDAY.date() else "week.prev"
+        assert f"p:game.ttt/{back}" in actions(page)
         assert "No ranked games" in (await rewards.week_screen(sql, 55, MONDAY.date())).text
     with pytest.raises(ValueError):
         await rewards.week_screen(sql, 11, date(2027, 1, 3))

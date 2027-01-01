@@ -54,20 +54,20 @@ def no_graphics(monkeypatch):
 
 
 def test_game_details_open_from_catalog_and_back(no_graphics):
-    listing = ui.menu({"page": "cat.all.0", "fav": []}, "TestGameBot")
-    target = listing.keyboard.inline_keyboard[0][0].callback_data.removeprefix("p:")
-    card = ui.menu({"page": target, "fav": []}, "TestGameBot")
-    key = target.partition("/")[0].removeprefix("game.")
-    assert GAMES[key].title in card.text
-    assert any(b.callback_data == "p:cat.all.0" for row in card.keyboard.inline_keyboard for b in row)
+    listing = ui.menu({"page": "catalog", "fav": []}, "TestGameBot")
+    assert listing.keyboard.inline_keyboard[0][0].switch_inline_query_current_chat == "#каталог "
+    card = ui.menu({"page": "game.fleet", "fav": []}, "TestGameBot")
+    assert GAMES["fleet"].title in card.text
+    assert card.keyboard.inline_keyboard[-1][0].callback_data == "p:back"
 
 
-def test_favourites_second_page(no_graphics):
-    fav = list(GAMES)[: ui.PER_PAGE + 1]
-    first = ui.menu({"page": "fav", "fav": fav}, "TestGameBot")
-    page = first.keyboard.inline_keyboard[-2][-1].callback_data.removeprefix("p:")
-    last = ui.menu({"page": page, "fav": fav}, "TestGameBot")
-    assert GAMES[fav[-1]].title in last.keyboard.inline_keyboard[0][0].text
+def test_favourites_are_searchable(no_graphics):
+    fav = list(GAMES)[:6]
+    menu = ui.menu({"page": "fav", "fav": fav}, "TestGameBot")
+    keyboard = menu.keyboard.inline_keyboard
+    assert keyboard[0][0].switch_inline_query_current_chat == "#любимые "
+    assert keyboard[1][0].callback_data == f"p:game.{fav[0]}"
+    assert keyboard[-1][0].callback_data == "p:back"
 
 
 def test_all_games_can_end_early_with_only_replay_actions(no_graphics):
@@ -342,7 +342,7 @@ async def test_secret_typing_by_both_users_after_stale_update(sql):
         for user in (ALICE, BOB):
             hint, alert = await event(sql, move(m, "~" + ch, user))
             assert not alert and hint.endswith(ch.upper())
-    assert (await event(sql, move(m, "~show", BOB))) == ("Ваше слово · ЁЖИК", True)
+    assert (await event(sql, move(m, "~show", BOB))) == ("Черновик · ЁЖИК", True)
     after = await db.game_by_id(sql, m["id"])
     assert ui.match_screen(after) == original
     await event(sql, move(m, "~ok"))

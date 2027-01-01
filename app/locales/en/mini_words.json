@@ -1,0 +1,45 @@
+{
+  "guide": {
+    "wave": "Each of you enters one word in secret. “Film” and “corn” might suggest “popcorn”. Different answers become the next pair. Match in 4 rounds without repeating words.",
+    "keys": "Each player has a private clue and a letter. Compare notes in chat and take turns guessing a word. Each miss reveals a letter. You have 4 tries. Answer fast for a bonus.",
+    "clues": "Solve 3 of 5 words together. Take turns. Each wrong answer reveals another clue. The third miss reveals the answer.",
+    "letters": "Tap a letter to check it immediately. Each match scores 1. You get two chances to guess the whole word for the remaining letters plus 1. Take turns."
+  },
+  "clear": "Clear",
+  "draft": "My word",
+  "confirm": "✓ Submit",
+  "type": "⌨️ Type a word · +1 message",
+  "link": "What one word connects the two?",
+  "again": "Find a new word that connects your answers.",
+  "past": "🕓 Pairs",
+  "round": "🎯 Solved <b>{}/3</b> · word {}/5 · {} letters",
+  "guess": "Guesses left · {}",
+  "miss": "Miss · {}",
+  "share": "Compare keys to find the word together.",
+  "key": "🔑 My key",
+  "spell": "Guess the {}-letter word.",
+  "back": "↩ One letter",
+  "pick": "Tap a letter. Score <b>+1</b> per match.",
+  "solve": "Guess the word · {}",
+  "empty": "Pick a character first.",
+  "enter_en": "Enter an English word of 2–20 letters.",
+  "enter_zh": "Enter up to 20 Chinese characters without spaces.",
+  "alphabet": "Quick entry leaves a move notice in the chat. Sending the text directly reveals your answer. When you tap letters, only you see the draft.",
+  "deck": {
+    "en": "🔤 English answers",
+    "zh": "🀄 Chinese answers",
+    "ru": "🔤 Russian answers"
+  },
+  "fifth_han": "Share your clues. Test three groups of characters and uncover at least three different ones. In the final, both players must choose the correct five-character phrase.",
+  "by_letter": "🔤 Tap letters · no messages",
+  "wait": "Wait for ✎ after each letter. Check My word, then tap Submit.",
+  "choose": "Tap ⌨️, type your answer after the code and pick it from the list. <b>Don’t press Send.</b>",
+  "mixed": {
+    "wave": "If one answer is about food and the other is about movies, think of a cinema snack for the next round.",
+    "keys": "One key suggests where to find something, the other gives its shape. Compare the letters with the number of spaces.",
+    "clues": "Two words fit a clue? Count their letters and try the one of the right length. A miss reveals another clue.",
+    "letters": "One gap left? Reveal that letter for 1 point or guess the whole word for 2 if you have a guess left.",
+    "fifth": "Two of the five symbols match. You know they belong in the answer, but not where. Try to reveal a third on your next pick."
+  },
+  "reset": "Clear"
+}

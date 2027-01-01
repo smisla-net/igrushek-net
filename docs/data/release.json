@@ -1,0 +1,173 @@
+[
+  {
+    "players": 600,
+    "interval_ms": 10.0,
+    "applied": 300,
+    "offered_per_second": 100.0,
+    "long_game": false,
+    "webhook": true,
+    "within_second": 300,
+    "photo_frames": 300,
+    "private_frames": 600,
+    "photo_within_second": 4,
+    "private_within_second": 68,
+    "buttons_ms": {
+      "50": 193,
+      "95": 283,
+      "99": 306,
+      "100": 317
+    },
+    "photo_all_ms": {
+      "50": 2375,
+      "95": 4220,
+      "99": 4318,
+      "100": 4347
+    },
+    "private_all_ms": {
+      "50": 2700,
+      "95": 4816,
+      "99": 4841,
+      "100": 4859
+    },
+    "memory_peak_mib": 622,
+    "elapsed_s": 7.81,
+    "observations": {
+      "hook": 300,
+      "controls": 300,
+      "hand": 600,
+      "photo": 300,
+      "render": 300,
+      "upload": 300,
+      "hand_api": 600,
+      "hand_prepare": 600
+    },
+    "accepted_ms": {
+      "50": 114,
+      "95": 181,
+      "99": 206,
+      "100": 221
+    },
+    "cpu": {
+      "cores_used": 1.35,
+      "throttled_s": 1.09,
+      "waiting_s": 1.87
+    },
+    "private_bytes": 8209199,
+    "stage_bytes": 3977723,
+    "calls": {
+      "inline_answer": 300,
+      "caption": 300,
+      "private": 600,
+      "stage": 300,
+      "direct": 300
+    },
+    "peak": 586,
+    "turn_peak": 23,
+    "renders": 782,
+    "processes": 2,
+    "split": true,
+    "rss_mib": 196,
+    "batched": 280,
+    "deferred": 300,
+    "main_cores": 0.201,
+    "moves_s": 38.41,
+    "photos_ms": {
+      "50": 2375,
+      "95": 4220,
+      "99": 4318,
+      "100": 4347
+    },
+    "private_ms": {
+      "50": 2700,
+      "95": 4816,
+      "99": 4841,
+      "100": 4859
+    }
+  },
+  {
+    "players": 600,
+    "interval_ms": 10.0,
+    "applied": 6000,
+    "offered_per_second": 100.0,
+    "long_game": true,
+    "webhook": true,
+    "within_second": 6000,
+    "photo_frames": 6000,
+    "private_frames": 12000,
+    "photo_within_second": 5247,
+    "private_within_second": 11016,
+    "buttons_ms": {
+      "50": 184,
+      "95": 245,
+      "99": 376,
+      "100": 524
+    },
+    "photo_all_ms": {
+      "50": 660,
+      "95": 1630,
+      "99": 2346,
+      "100": 2445
+    },
+    "private_all_ms": {
+      "50": 579,
+      "95": 1478,
+      "99": 2256,
+      "100": 2349
+    },
+    "memory_peak_mib": 671,
+    "elapsed_s": 62.15,
+    "observations": {
+      "hand": 12000,
+      "photo": 6000,
+      "render": 6000,
+      "upload": 6000,
+      "hand_api": 12000,
+      "hand_prepare": 12000,
+      "hook": 6000,
+      "controls": 6000
+    },
+    "accepted_ms": {
+      "50": 107,
+      "95": 158,
+      "99": 258,
+      "100": 415
+    },
+    "cpu": {
+      "cores_used": 1.48,
+      "throttled_s": 42.52,
+      "waiting_s": 11.7
+    },
+    "private_bytes": 210272033,
+    "stage_bytes": 105078875,
+    "calls": {
+      "inline_answer": 6000,
+      "caption": 6000,
+      "stage": 5997,
+      "private": 12000,
+      "direct": 5997,
+      "url": 3
+    },
+    "peak": 658,
+    "turn_peak": 35,
+    "renders": 6004,
+    "processes": 2,
+    "split": true,
+    "rss_mib": 237,
+    "batched": 5625,
+    "deferred": 6000,
+    "main_cores": 0.449,
+    "moves_s": 96.54,
+    "photos_ms": {
+      "50": 2240,
+      "95": 2410,
+      "99": 2432,
+      "100": 2445
+    },
+    "private_ms": {
+      "50": 2160,
+      "95": 2308,
+      "99": 2336,
+      "100": 2349
+    }
+  }
+]

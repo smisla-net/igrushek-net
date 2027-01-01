@@ -3,11 +3,12 @@
 import re
 
 from app import db
+from app.clock import MSK
 from app.delivery import latency
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture
 from app.locales import LANGUAGES, msg, title
-from app.management import audience, broadcast
+from app.management import audience, broadcast, directory
 from app.model import Invalid
 from app.play import ui
 
@@ -18,9 +19,15 @@ def button(title, action, style=None):
     return ui.btn(title, "a:" + action, style)
 
 
-async def show(conn, uid, page):
+async def show(conn, uid, page, *, picked=False):
     await conn.execute(
-        "UPDATE profiles SET page=$2,card_notice=NULL,updated=now() WHERE uid=$1", uid, "admin." + page
+        """UPDATE profiles SET page=$2,card_notice=$3,updated=now(),
+               trail=CASE WHEN $2='admin.home' THEN ARRAY['home']
+                          WHEN page LIKE 'admin.find%' AND $2 LIKE 'admin.person.%' THEN ARRAY['admin.find']
+                          ELSE trail END WHERE uid=$1""",
+        uid,
+        "admin." + page,
+        "picker" if picked else None,
     )
     await db.enqueue(conn, f"p:{uid}")
 
@@ -61,11 +68,22 @@ async def handle(conn, cb, action):
     if not current or (action != "home" and not current.startswith("admin.")):
         raise Invalid(msg("admin.reopen"))
     if (
-        action in {"home", "new", "find", "reports", "latency", "hour"}
+        action in {"home", "new", "find", "reports", "latency", "hour", "staff"}
         or action.startswith("write.")
         and action[6:] in SEGMENTS
     ):
         page = action
+    elif action == "person" and current.startswith("admin.check."):
+        page = "person." + current.rsplit(".", 1)[1]
+    elif action == "staff_start" and current == "admin.staff":
+        from app.play import rooms
+
+        await conn.execute(
+            "UPDATE profiles SET page='quick',trail=ARRAY['settings','admin.home','admin.staff'],updated=now() WHERE uid=$1",
+            uid,
+        )
+        await rooms.quick(conn, cb.from_user, "ttt", staff=True)
+        return "", False
     elif match := re.fullmatch(r"send\.([\w-]{12})\.(0|60|1440)", action):
         if current != "admin.preview." + match[1]:
             raise Invalid(msg("admin.review_first"))
@@ -146,10 +164,13 @@ async def screen(pool, p):
         raise Invalid(msg("admin.access_denied"))
     _, part, *args = p["page"].split(".")
     segments = {"all": msg("admin.all_subscribers"), **LANGUAGES}
-    back = [button(msg("admin.back"), "home"), ui.menu_link("home", msg("admin.menu"))]
+    back = [button(msg("nav.back"), "home")]
     name = msg("admin.dashboard")
     sub = msg("admin.brand")
-    if part in ("latency", "hour"):
+    if part == "staff":
+        text = msg("admin.staff_details")
+        rows = [[button(msg("admin.staff_start"), "staff_start", "primary")], back]
+    elif part in ("latency", "hour"):
         name = msg("admin.latency")
         minutes = 15 if part == "latency" else 60
         sub = msg("admin.recent_minutes", minutes=minutes)
@@ -165,14 +186,18 @@ async def screen(pool, p):
     elif part == "new":
         name = msg("admin.broadcast")
         text = msg("admin.choose_audience")
-        rows = [[button(label, "write." + key)] for key, label in segments.items()] + [back]
+        rows = [
+            [button(segments["all"], "write.all")],
+            [button(label, "write." + key) for key, label in LANGUAGES.items()],
+            back,
+        ]
     elif part == "write":
         name = msg("admin.new_text")
         sub = segments[args[0]]
         text = msg("admin.compose", audience=sub)
         if len(args) > 1:
             text += "\n\n" + msg("admin.too_long")
-        rows = [[button(msg("admin.change_audience"), "new")], back]
+        rows = [[button(msg("nav.back"), "new")]]
     elif part == "preview":
         name = msg("admin.preview")
         draft = await pool.fetchrow(
@@ -206,7 +231,7 @@ async def screen(pool, p):
                     button(msg("admin.cancel"), "stop." + args[0]),
                 ]
             )
-        rows.append(back)
+        rows.append([button(msg("nav.back"), "write." + draft["audience"])] if draft else back)
     elif part == "reports":
         name = msg("admin.broadcasts")
         reports = await pool.fetch(
@@ -226,7 +251,7 @@ async def screen(pool, p):
                 "admin.report_row",
                 index=i,
                 status=status,
-                scheduled=r["send_at"],
+                scheduled=r["send_at"].astimezone(MSK),
                 excerpt=user_html(r["excerpt"]),
                 sent=r["sent"],
                 total=r["total"],
@@ -243,25 +268,26 @@ async def screen(pool, p):
         text = msg("admin.find_player")
         if args:
             text += "\n\n" + msg("admin.not_found")
-        rows = [back]
+        rows = [[ui.pick("players", msg("admin.players"), style="primary")], back]
     elif part in ("person", "check"):
         name = msg("admin.player")
         subject = int(args[-1])
-        info = await pool.fetchrow(
-            """SELECT u.*,coalesce(preference,telegram_lang) AS lang,p.news,
-            (SELECT coalesce(sum(played),0) FROM scores WHERE uid=u.uid) AS played
-            FROM bot_users u LEFT JOIN profiles p USING(uid) WHERE u.uid=$1""",
-            subject,
-        )
-        text = msg(
-            "admin.player_details",
-            player=user_html(info["name"]),
-            uid=subject,
-            lang=LANGUAGES[info["lang"]],
-            played=info["played"],
-            last_seen=info["last_seen"],
-            news=msg("admin.on") if info["news"] else msg("admin.off"),
-            access=msg("admin.blocked") if info["blocked"] else msg("admin.allowed"),
+        info = await pool.fetchrow(directory.PLAYER + " WHERE u.uid=$1", subject)
+        if not info:
+            return ui.Screen(picture.cover(name, sub), msg("admin.not_found"), ui.markup([back]))
+        text = (
+            msg(
+                "admin.player_details",
+                player=user_html(info["name"]),
+                uid=subject,
+                lang=LANGUAGES[info["lang"]],
+                played=info["played"],
+                last_seen=info["last_seen"].astimezone(MSK),
+                news=msg("admin.on") if info["news"] else msg("admin.off"),
+                access=msg("admin.blocked") if info["blocked"] else msg("admin.allowed"),
+            )
+            + "\n\n"
+            + directory.details(info)
         )
         rows = []
         if not audience.admin(subject):
@@ -272,16 +298,28 @@ async def screen(pool, p):
                 text += "\n\n" + msg("admin.confirm_action")
                 label = msg("admin.confirm", action=label)
             rows.append([button(label, f"{op}.{int(block)}.{subject}", "danger" if block else "success")])
-        rows.extend([[button(msg("admin.other_player"), "find")], back])
+        if part == "check":
+            rows.append([button(msg("nav.back"), "person")])
+        else:
+            rows.append([ui.pick("players", msg("admin.players"))])
+            rows.append(
+                [
+                    button(
+                        msg("nav.back"),
+                        "find" if p.get("trail") and p["trail"][-1] == "admin.find" else "home",
+                    )
+                ]
+            )
     else:
         text = await overview(pool)
         rows = [
-            [button(msg("admin.show_latency"), "latency")],
+            [ui.pick("players", msg("admin.players"), style="primary")],
+            [button(msg("admin.find_by_id"), "find"), button(msg("admin.show_latency"), "latency")],
             [
                 button(msg("admin.start_broadcast"), "new", "primary"),
                 button(msg("admin.show_reports"), "reports"),
             ],
-            [button(msg("admin.find_by_id"), "find"), button(msg("admin.refresh"), "home")],
-            [ui.menu_link("home", msg("admin.menu"))],
+            [button(msg("admin.staff"), "staff"), button(msg("admin.refresh"), "home")],
+            [ui.menu_link("settings", msg("nav.back"))],
         ]
     return ui.Screen(picture.cover(name, sub), text, ui.markup(rows))

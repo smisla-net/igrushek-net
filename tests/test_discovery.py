@@ -73,7 +73,7 @@ def test_aliases_icons_and_categories():
 async def test_public_covers_survive_restart_and_avoid_game_storage():
     runtime = Runtime(None, None, BASE)
     runtime.warm()
-    assert len(set(runtime.icons.values())) == len(GAMES) + 2
+    assert len(set(runtime.icons.values())) == len(GAMES) + 4
     assert runtime.photos.size == 0
     offers = ui.offers(search(""), "Алекс", "abcdefghijkl", runtime.icons)
     assert all(r.thumbnail_url and r.thumbnail_width == r.thumbnail_height == 256 for r in offers)

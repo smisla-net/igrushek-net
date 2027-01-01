@@ -1,12 +1,12 @@
 """Association, clue and letter rounds with individually confirmed answers."""
 
-import re
 from secrets import SystemRandom
 from time import time
 
 from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
+from . import wordsets
 from .common import (
     SEAT,
     available,
@@ -27,11 +27,11 @@ def _key(word: str) -> str:
     return word.lower().replace("ё", "е")
 
 
-def _read(action: str) -> str:
+def _read(state: State, action: str) -> str:
     if not action.startswith("text:"):
         reject()
     word = action[5:].strip()
-    if not re.fullmatch("[А-Яа-яЁё]{2,20}", word):
+    if len(word) < wordsets.minimum(state) or not wordsets.valid(state, word.lower()):
         raise Invalid(source("duels.wave keys letters clues.enter_one_word_of_2"))
     return word.lower()
 
@@ -49,7 +49,7 @@ def _wave_new() -> State:
 
 def _wave_play(s: State, p: int, action: str) -> None:
     available(s, p)
-    word = _read(action)
+    word = _read(s, action)
     if _key(word) in {_key(w) for w in [*s["used"], *s["pair"]]}:
         raise Invalid(source("duels.wave.that_word_has_already_appeared"))
     if (words := submit(s, p, word)) is None:
@@ -128,11 +128,13 @@ def _clues_new() -> State:
 
 def _clues_play(s: State, p: int, action: str) -> None:
     check(s, p)
-    guess = _read(action)
+    guess = _read(s, action)
     answer = s["cards"][len(s["cleared"])][0]
     if _key(guess) in s["misses"]:
         raise Invalid(source("duels.clues.already_tried_enter_a_different"))
-    got_it = _key(guess) == _key(answer)
+    accepted = wordsets.clue_answers(answer, s.get("_lexicon", "ru"))
+    solved = next((word for word in accepted if _key(word) == _key(guess)), None)
+    got_it = solved is not None
     s["turn"] = 1 - p
     if not got_it and s["revealed"] < 3:
         s["misses"].append(_key(guess))
@@ -140,7 +142,8 @@ def _clues_play(s: State, p: int, action: str) -> None:
         s["last"] = compose("duels_words.clues_play_line").format(guess=guess)
         return
     s["last"] = compose("duels_words.clues_play_line_2").format(
-        value1=compose("duels_words.right") if got_it else compose("duels_words.wrong"), answer=answer
+        value1=compose("duels_words.right") if got_it else compose("duels_words.wrong"),
+        answer=solved or answer,
     )
     s["cleared"].append(got_it)
     s["misses"] = []
@@ -190,9 +193,6 @@ CLUE_GAME = Game(
 )
 
 
-_LETTERS = "абвгдежзийклмнопрстуфхцчшщъыьэюя"
-
-
 def _letters_new() -> State:
     topic = RNG.choice(list(TOPICS))
     return {
@@ -212,7 +212,7 @@ def _letters_play(s: State, p: int, action: str) -> None:
     if action.startswith("text:"):
         if not s["guesses"][p]:
             raise Invalid(source("duels.letters.no_whole_word_guesses_left"))
-        guess = _read(action)
+        guess = _read(s, action)
         if len(guess) != len(target):
             raise Invalid(compose("duels_words.letters_play_line").format(value1=_length(target)))
         s["guesses"][p] -= 1
@@ -226,7 +226,8 @@ def _letters_play(s: State, p: int, action: str) -> None:
             return
         s["last"] = compose("duels_words.letters_play_line_3").format(value1=SEAT[p], guess=guess)
     elif action.startswith("l"):
-        letter = _LETTERS[numbered(action[1:], range(len(_LETTERS)))]
+        alphabet = wordsets.pad(s)
+        letter = alphabet[numbered(action[1:], range(len(alphabet)))]
         if letter in s["tried"]:
             raise Invalid(source("duels.letters.letter_already_tried_pick_another"))
         s["tried"] += letter
@@ -256,9 +257,10 @@ def _letters_view(s: State) -> View:
         p = s["turn"]
         buttons = [
             (letter.upper(), f"l{i}") if letter not in s["tried"] else ("·", "-")
-            for i, letter in enumerate(_LETTERS)
+            for i, letter in enumerate(wordsets.pad(s))
         ]
-        rows.extend(buttons[i : i + 8] for i in range(0, 32, 8))
+        width = (len(buttons) + 3) // 4
+        rows.extend(buttons[i : i + width] for i in range(0, len(buttons), width))
         if s["guesses"][p]:
             rows.append(
                 [(compose("duels_words.letters_view_line").format(value1=s["guesses"][p]), "input")]
@@ -324,7 +326,7 @@ def _keys_private(s: State, p: int, action: str) -> str:
 
 def _keys_play(s: State, p: int, action: str) -> None:
     check(s, p)
-    guess = _read(action)
+    guess = _read(s, action)
     target = s["word"]
     if len(guess) != len(target):
         raise Invalid(compose("duels_words.keys_play_line").format(value1=len(target)))

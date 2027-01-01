@@ -8,9 +8,11 @@ from typing import TYPE_CHECKING
 
 from aiogram.exceptions import (
     TelegramAPIError,
+    TelegramBadRequest,
 )
 from aiogram.types import BufferedInputFile, EphemeralMessageParameters
 
+from app.delivery import mini_covers
 from app.graphics import rendering
 from app.locales import msg
 from app.play import ui
@@ -21,6 +23,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("bot")
 
 MAX_REPLIES = 320
+HEADER_RETRY_TTL = 15
 
 
 async def answer(rt: Runtime, cb, text="", alert=False):
@@ -38,13 +41,13 @@ async def _answer(rt: Runtime, cb, text, alert):
             data = await rendering.resolve(data, rt.renderer)
             await rt.bot.send_photo(
                 chat_id=None,
-                photo=BufferedInputFile(data, filename="fleet.jpg"),
-                caption=msg("ui.only_you_your_fleet"),
+                photo=BufferedInputFile(data, filename=f"{text.game}.jpg"),
+                caption=text.caption,
                 protect_content=True,
                 ephemeral_message_parameters=EphemeralMessageParameters(callback_query_id=cb.id),
                 request_timeout=6,
             )
-            text, alert = "", False
+            text, alert = text.map_hint, False
         except TelegramAPIError:
             text, alert = text.fallback, True
     if len(text.encode("utf-16-le")) > 390:
@@ -84,9 +87,38 @@ async def tap_reply(rt: Runtime, cb, text, alert, webhook):
 
 async def send_results(rt: Runtime, query_id, results, ttl, started):
     ready = time.monotonic()
-    await rt.bot.answer_inline_query(
-        query_id, results, cache_time=ttl, is_personal=True, request_timeout=6
-    )
+    invitations = mini_covers.invitations(results, rt.mini_covers)
+    options = {"next_offset": results.next_offset} if hasattr(results, "next_offset") else {}
+    # Keep the normal catalogue TTL on a text-only installation. While headers
+    # are still uploading, do not pin an incomplete list for ten minutes.
+    if (
+        ttl
+        and (rt.mini_covers or rt.outbound or rt.uploader.connected.is_set())
+        and any(
+            isinstance(getattr(row, "input_message_content", None), ui.MiniInvitation)
+            for row in invitations
+        )
+    ):
+        ttl = min(ttl, HEADER_RETRY_TTL)
+    try:
+        await rt.bot.answer_inline_query(
+            query_id, invitations, cache_time=ttl, is_personal=True, request_timeout=6, **options
+        )
+    except TelegramBadRequest as exc:
+        problem = exc.message.lower().replace("_", " ")
+        if invitations is results or "query is too old" in problem or "query id invalid" in problem:
+            raise
+        if "file reference" in problem or "file id" in problem:
+            mini_covers.reject_invitations(rt, invitations)
+        # Retry this search once with the very same invitation IDs and buttons.
+        await rt.bot.answer_inline_query(
+            query_id,
+            results,
+            cache_time=min(ttl, HEADER_RETRY_TTL),
+            is_personal=True,
+            request_timeout=6,
+            **options,
+        )
     if ttl:
         log.info(
             "catalog results=%d prepare=%.3fs api=%.3fs",

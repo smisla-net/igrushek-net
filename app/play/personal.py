@@ -13,7 +13,7 @@ from app.games.tactics import personal as tactics
 from app.graphics import picture
 from app.locales import msg
 from app.model import Invalid, View
-from app.play import ui
+from app.play import drafts, live, mini_boards, mini_duels, mini_photo, ui
 from app.play.players import Players
 
 MODULES = (arcade, boards, duels, tactics)
@@ -42,12 +42,34 @@ def _details(m, uid):
     seat = m["users"].index(uid)
     game = GAMES[m["game"]]
     state = m["state"]
-    hint = (
-        ""
-        if "result" in state
-        else pair.translate(loc.translate(game.key, HINTS[game.key](game, state, seat)))
-    )
-    return game, pair, seat, hint
+    hint = ""
+    if "result" not in state:
+        if state.get("_mini") and game.key == "echo" and len(state["order"][seat]) == 3:
+            hint = mini_boards.echo_tip(state, seat)
+        elif (
+            state.get("_mini")
+            and game.key in ("rps", "elements")
+            and state["history"]
+            and state["pending"][seat] is None
+        ):
+            hint = mini_duels.gesture_tip(game, state, seat)
+        else:
+            hint = loc.translate(game.key, HINTS[game.key](game, state, seat))
+            if state.get("_mini") and game.key == "chess":
+                hint = hint.partition("\n")[0] + "\n" + mini_photo.chess_hint(state, seat)
+            elif state.get("_mini") and game.key in mini_boards.DRAUGHTS and seat == state["turn"]:
+                # Keep the personal piece count and objective. The second line
+                # should refer to the same targets as the shared board.
+                view = ui.board_view(game, state, pair)
+                hint = hint.partition("\n")[0] + "\n" + mini_boards.checker_prompt(view, state)
+            elif state.get("_mini") and game.key == "pairs" and state["open"]:
+                # Preserve the score and the player's task. Replace just the
+                # bare numbers with the same visible faces as on the board.
+                score, _, task = hint.split("\n", 2)
+                cards = mini_duels.face_up(ui.board_view(game, state, pair), state["open"])
+                hint = f"{score}\n{cards}\n{task}"
+        hint = pair.translate(loc.coordinates.notation(hint, state.get("_axis")))
+    return game, pair, seat, drafts.explain_language(m, hint)
 
 
 def tip(m, uid):
@@ -104,9 +126,7 @@ def _image(game, state, pair, seat, final=None):
             "", grid=[list(state["codes"][seat])], lines=[msg("ui.must_guess_this", pair.icons[1 - seat])]
         )
     else:
-        view = game.view(state)
-        if game.key in ("chess", "draughts", "giveaway", "pool"):
-            view.coords = "chess"
+        view = live.orient(game.view(state), state)
     names = list(pair.names)
     names[seat] = msg("ui.you_2")
     return picture.board(
@@ -114,7 +134,9 @@ def _image(game, state, pair, seat, final=None):
         game.category,
         game.icon,
         names,
-        view if final is not None else pair.decorate(loc.local_view(game.key, view)),
+        view
+        if final is not None
+        else pair.decorate(loc.local_view(game.key, view, axis=state.get("_axis"))),
         state.get("_step", 0),
         result=state.get("result"),
         cipher=final is not None and game.key == "cipher",
@@ -146,19 +168,24 @@ def screen(m, uid, *, public_field=False):
         body += f"<b>{outcome}</b>\n\n{(user_html if '_retired' in state else escape)(ui.paragraphs(final.status))}".rstrip()
     else:
         if "turn" in state:
-            turn = msg("ui.your_turn") if state["turn"] == seat else pair.headline(state)
-        elif state["pending"][seat] is not None:
-            turn = msg("ui.choice_saved")
+            ready = state["turn"] == seat
+            turn = msg("ui.your_turn") if ready else pair.headline(state)
         else:
-            turn = msg("ui.make_your_choice")
-        body += msg("ui.make_your_move_in_the", user_html(turn), escape(ui.paragraphs(hint)))
+            ready = state["pending"][seat] is None
+            turn = (
+                msg("ui.make_your_choice")
+                if ready
+                else msg("ui.choice_saved_waiting_for", pair.label(1 - seat))
+            )
+        footer = msg("ui.card_play" if ready else "ui.card_wait")
+        body += f"<b>{user_html(turn)}</b>\n\n{escape(ui.paragraphs(hint))}\n\n<i>{footer}</i>"
         rows.append(
             [
                 ui.btn(msg("ui.rules"), "hr:" + m["id"]),
                 ui.menu_link("hand." + m["id"], msg("ui.refresh_2")),
             ]
         )
-    rows.append([ui.menu_link("cards", msg("ui.my_games")), ui.menu_link("home", ui.HOME)])
+    rows.append([ui.back()])
     image = (
         ui.board_image(m, game, pair, ui.board_view(game, state, pair))
         if public_field
@@ -170,8 +197,8 @@ def screen(m, uid, *, public_field=False):
 def listing(profile, games, index=0):
     uid = profile["uid"]
     on = profile["auto_cards"]
-    rows = []
-    for m in games[:PAGE_SIZE]:
+    lines, choices, rows = [], [], []
+    for number, m in enumerate(games[:PAGE_SIZE], 1):
         if m.get("direct") and (m["lobby"] or m["contest"]):
             from app.club import contests
             from app.play import rooms
@@ -186,7 +213,8 @@ def listing(profile, games, index=0):
                 if c["closed"]:
                     label += msg("play.next")
             icon = "🟢 " if m["your_move"] else "🏆 "
-            rows.append([ui.menu_link("room." + m["id"], icon + label)])
+            lines.append(f"{number}. {icon}{escape(label)}")
+            choices.append(ui.menu_link("room." + m["id"], f"{icon}{number}"))
             continue
         game = GAMES[m["game"]]
         other = m["names"][1 - m["users"].index(uid)]
@@ -195,31 +223,18 @@ def listing(profile, games, index=0):
         if m.get("direct"):
             dest, label = "room.", other
         status = "🟢 " if m["your_move"] else ""
-        rows.append(
-            [
-                ui.menu_link(
-                    dest + m["id"], f"{status}{game.icon} {loc.title(game)} · {label} · {m['steps']}"
-                )
-            ]
+        lines.append(
+            f"{number}. {status}{game.icon} <b>{escape(loc.title(game))}</b> · {user_html(label)} · {m['steps']}"
         )
-    nav = []
-    if index:
-        nav.append(ui.menu_link(f"cards.{index - 1}", msg("ui.back")))
-    if len(games) > PAGE_SIZE:
-        nav.append(ui.menu_link(f"cards.{index + 1}", msg("ui.next")))
-    if nav:
-        rows.append(nav)
-    if not games:
+        choices.append(ui.menu_link(dest + m["id"], f"{status or game.icon + ' '}{number}"))
+    if choices:
+        rows.append(choices)
+    elif not index:
         rows.append([ui.choose(caption=msg("ui.invite_a_friend"))])
-    rows.append(
-        [
-            ui.menu_link(
-                "cards.off" if on else "cards.on",
-                msg("ui.turn_off_automatic_cards") if on else msg("ui.turn_on_automatic_cards"),
-            )
-        ]
-    )
-    rows.append([ui.menu_link("home", ui.HOME)])
+    if choices:
+        rows.insert(0, [ui.pick("cards", msg("nav.my_games"), style="primary")])
+    rows.append([ui.toggle(msg("nav.auto_cards"), on, "p:cards.off" if on else "p:cards.on")])
+    rows.append([ui.back()])
     if profile["page"] == "unavailable" or profile["page"].startswith("hand."):
         prompt = msg("ui.this_game_is_unavailable_only")
     elif any(m.get("direct") and (m["lobby"] or m["contest"]) for m in games[:PAGE_SIZE]):
@@ -228,10 +243,14 @@ def listing(profile, games, index=0):
         prompt = msg("ui.choose_a_game_your_turn")
     else:
         prompt = msg("ui.no_active_games_yet")
+    if lines:
+        prompt += "\n\n" + "\n\n".join(lines)
     note = msg("ui.new_games_open_automatically_on") if on else msg("ui.automatic_cards_are_off_open")
     sub = msg("ui.automatic_cards_on") if on else msg("ui.automatic_cards_off")
+    body = msg("ui.my_games_3", prompt, note)
     return ui.Screen(
         picture.cover(msg("ui.my_games_2"), sub),
-        msg("ui.my_games_3", prompt, note),
+        body,
         ui.markup(rows),
+        rich=ui.rich_body(body),
     )

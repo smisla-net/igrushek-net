@@ -31,7 +31,7 @@ uv run --frozen python -m pytest -q
 - `ui.json`、`play.json` 和 `pets.json` 存放菜单及个人卡片文案。`club.json`、`commands.json` 和 `admin.json` 存放俱乐部、命令和管理面板文案。面板使用管理员个人设置中的语言。
 - `boards.json`、`duels.json`、`tactics.json`、`facts.json` 和 `clues.json` 存放对局消息与提示。
 
-[共享数据](../app/locales/shared/)包含搜索词、牌组、词库和组句片段。游戏引擎先用俄语组句，机器人再将玩家可见的内容与翻译模板匹配。修改 `composition.json` 时请同时检查对应模板。无论界面语言如何，双方使用的俄语字母和谜底都保持一致。
+[共享数据](../app/locales/shared/)包含搜索词、牌组、词库和组句片段。游戏引擎先用俄语组句，机器人再将玩家可见的内容与翻译模板匹配。修改 `composition.json` 时请同时检查对应模板。标准模式中的 `wave`、`keys`、`clues`、`letters` 和 `fifth` 按邀请语言为双方选用同一词库。再战时保留 `_lexicon`。没有该字段时沿用原俄语词库。更改个人卡片的语言不会改变题目。
 
 ```sh
 uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_locale.py
@@ -40,6 +40,30 @@ uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_local
 <a id="delivery"></a>
 
 ## 画面投递与负载测试
+
+[标准界面](playing.zh-CN.md#游戏界面)用一次 [editMessageText](https://core.telegram.org/bots/api#editmessagetext) 调用更新棋盘和按钮。[渲染模块](../app/play/mini.py)生成 [Rich HTML](https://core.telegram.org/bots/api#rich-html-style)。启用 MTProto 后，[上传模块](../app/delivery/mini_covers.py)会预加载 135 张横幅。45 款游戏各有 3 种语言的标题横幅。启动时，机器人每次预加载两张横幅，间隔至少一秒。棋盘更新单独处理。后续更新按 `strip:<game>:<lang>` 复用 `file_id`。
+
+窄横幅用于邀请消息。对局中的 960 × 336 [状态图](../app/play/mini_photo.py) 显示双方玩家、当前回合或准备状态及游戏的公开信息。例如，海战对决会显示射击次数和剩余舰船数。轮到第二位玩家时，国际象棋和跳棋的[棋盘视图](../app/play/live.py)会与按钮一起旋转。游戏引擎和走棋记录保留原坐标。
+
+在 8 款有实时棋盘的游戏中，[绘图模块](../app/graphics/mini_art.py)使用当前对局的公开信息绘制概览。海战对决结束时，双方的射击记录图以[轮播图](https://core.telegram.org/bots/api#inputrichblockslideshow)展示。如果 Telegram 拒绝轮播图，机器人会改用一张图重试。图片不可用时仍可用按钮操作。如果 Telegram 也拒绝富文本格式，机器人会保留回合版本号，改用普通文本和键盘。
+
+连接 Telegram 后，后台进程最多同时上传两张插画，每张限时 3 秒。首次失败后等待 2 秒，只重试缺失的文件。连续失败时逐步延长等待时间。若 Telegram 拒绝了已缓存的文件 ID，进程会立即重新上传对应插画。经典模式每步的上传时限仍为 500 毫秒。
+
+空查询依次返回今日游戏、系列赛、锦标赛、分类入口和 45 款不重复的游戏。[按钮](../app/play/ui.py)通过 `switch_inline_query_current_chat` 传递分类标签。[搜索](../app/catalog.py)返回的游戏与私聊中的相应分类一致。完整响应占用[最多 50 项](https://core.telegram.org/bots/api#answerinlinequery)中的 49 项。运行 `node tools/inline_modes.cjs --check` 校验四个[图标](../app/art/modes/)，依赖项见[脚本](../tools/inline_modes.cjs)。
+
+[layouts.py](../app/play/layouts.py) 优先使用 `profiles.layout_games` 中的单款游戏设置，其次使用账号默认值 `layout_mode`。默认采用自动模式，从 `game_layout_defaults` 读取推荐界面。国际象棋最初推荐经典界面，其余游戏推荐标准界面。如果尚未设置 `layout_mode`，则保留之前的 `classic_boards=true` 选择。
+
+创建邀请时，机器人会重新读取邀请者的设置。缓存的搜索结果和旧版 `mini` 前缀都不会覆盖设置。已开始的对局会保留原界面。经典对局没有 `_mini` 字段。新开的人机对战和热身赛也会使用玩家的偏好。
+
+[设置中的体验功能](../app/play/layout_preview.py) 在 `profiles.layout_preview` 中保存独立局面。按钮与用户、消息、体验编号和版本绑定。体验不会创建正式对局或记录成绩。管理员可打开 **设置 → 游戏界面 → 选择游戏 → 为所有人设置自动推荐**，选择界面并确认更改。
+
+在 [mini.py](../app/play/mini.py) 中为每款游戏注册一个界面。[Page](../app/play/mini_page.py) 用同一套操作生成内嵌棋盘和按钮键盘。玩家无需展开说明就能看到轮到谁、目标和结果。个人信息仅在私下回复中显示。用[标准模式测试](../tests/test_mini.py)和[完整对局测试](../tests/test_full_matches.py)检查三种语言下的两种界面。
+
+自动选择语言时，`profiles.settings_locale` 会记录打开设置时的语言。切换设备后，当前菜单的语言保持不变。再次发送 `/settings` 时，机器人会重新读取客户端语言。三种语言共用一张[界面对比图](../app/art/mini/layout.jpg)。两种界面的示意图都位于图片中间一半的区域，在窄屏上使用 Telegram Web 也能完整看到。
+
+公共棋盘使用邀请消息的语言。两种界面下，对局开始时，机器人会将双方的个人卡片语言保存到 `_card_locales`。再战时双方交换位置，各自的卡片语言保持不变。手动设置的语言始终优先。
+
+`tg-button` 中的辅助操作使用 `m.` 前缀。实测中，Telegram 将按钮数据里的 `!` 原样返回为字符串 `&#33;`。[更新处理模块](../app/delivery/updates.py)会在处理行动前识别这两种形式。新增按钮时，请核对发出的 `callback_data` 和 Telegram 返回的值，并用双方账号分别点击验证。
 
 在 webhook 模式下，主进程接收玩家操作并更新按钮，另一个进程发送共享棋盘与私人卡片。图片尚未加载完成时，玩家就能进行下一步操作。待处理任务保存在 PostgreSQL 中，重启后可以继续执行。
 
@@ -55,6 +79,10 @@ BENCH_IMAGE=game-bot:local tools/load_games.sh hook10/0/1 hookcatalog/250/1
 ## 后台与美术资源
 
 管理员只能在私聊中使用 `/admin`。将管理员的 Telegram 数字 ID 用英文逗号分隔，填入 `BOT_ADMIN_IDS`。访问配置请保存在 Git 仓库之外。[后台模块](../app/management/)负责管理界面。[美术说明（俄语）](../app/art/README.md)列出了素材来源和版式检查方法。
+
+在**玩家**中可按姓名、ID、语言、日期、战绩或设置查找。可在标签后输入 `新闻 开`、`blocked=true` 或多个关键词。后台显示时间、每日更新和每周起点均采用莫斯科时间。两名管理员可以在**测试匹配**中进入独立的井字棋队列。
+
+[私聊搜索](../app/play/picker.py)仅限与机器人本身的私聊。结果仅对本人可见，不缓存。`panel_picks` 保存一次性的页面目标，仅对发起搜索的用户及对应的界面版本有效，有效期为十分钟，不包含搜索文本。`profiles.trail` 最多保留 12 步返回路径。界面使用 Rich Message，必要时回退为带说明的图片。
 
 <a id="data"></a>
 

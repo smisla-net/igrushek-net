@@ -3,11 +3,12 @@
 import asyncio
 from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from html import escape
 
 from app import locales as loc
 from app.catalog import ALL, GAMES
+from app.clock import MSK
 from app.club.stats import Record
 from app.graphics import reward_art
 from app.locales import msg
@@ -142,19 +143,7 @@ async def new_unlocks(conn, uid, mid, version):
 
 
 def _back():
-    return [
-        ui.menu_link("club", msg("club.club")),
-        ui.menu_link("home", ui.HOME),
-    ]
-
-
-def _animal(profile):
-    page = ui.menu(profile, "")
-    page.keyboard.inline_keyboard.insert(
-        -1,
-        [ui.menu_link("collection", msg("club.rare_animals"), "primary")],
-    )
-    return page
+    return [ui.back()]
 
 
 def _awards(counts):
@@ -202,7 +191,7 @@ def _collection(profile, counts):
             buttons.append(
                 ui.menu_link(
                     "animal." + goal.pet,
-                    ("✓ " if selected else "") + label,
+                    ("✓ " if selected else "") + icon,
                     "success" if selected else None,
                 )
             )
@@ -215,17 +204,17 @@ def _collection(profile, counts):
         + "\n\n"
         + prompt
     )
-    rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
+    rows = [buttons] if buttons else []
     rows.extend(
         [
             [
                 ui.menu_link(
                     "awards",
-                    msg("club.goals_and_progress"),
+                    msg("club.badges"),
                     "primary" if not buttons else None,
-                )
+                ),
+                ui.menu_link("animal", msg("ui.my_animal_2")),
             ],
-            [ui.menu_link("animal", msg("club.common_animals"))],
             _back(),
         ]
     )
@@ -233,7 +222,7 @@ def _collection(profile, counts):
 
 
 def week_start(today=None):
-    today = today or datetime.now(UTC).date()
+    today = today or datetime.now(MSK).date()
     return today - timedelta(days=today.weekday())
 
 
@@ -241,9 +230,9 @@ async def week_screen(pool, uid, start: date):
     """Render an explicit Monday-to-Sunday period, independent of worker timezone."""
     if start.weekday() != 0:
         raise ValueError("Expected a Monday")
-    begin = datetime.combine(start, time.min, UTC)
+    begin = datetime.combine(start, time.min, MSK)
     entries = await pool.fetch(
-        """SELECT game, (played_at AT TIME ZONE 'UTC')::date - $2::date AS day,
+        """SELECT game, (played_at AT TIME ZONE 'Europe/Moscow')::date - $2::date AS day,
                   count(*) AS played, count(*) FILTER(WHERE outcome='win') AS wins,
                   count(*) FILTER(WHERE outcome='draw') AS draws
            FROM player_history
@@ -278,7 +267,7 @@ def _week(start, entries):
         wins += row["wins"]
         draws += row["draws"]
     stats = Record(sum(days), wins, draws)
-    body = f"📅 <b>{title}</b>\n{date_span}  ·  UTC\n\n"
+    body = f"📅 <b>{title}</b>\n\n{date_span}  ·  {msg('nav.msk')}\n\n"
     rows = []
     if stats.played:
         body += (
@@ -295,7 +284,8 @@ def _week(start, entries):
         if game := GAMES.get(key):
             body += "\n\n" + msg("club.most_played")
             body += f"  ·  {game.icon} <b>{escape(loc.title(game))}</b>  × {count}"
-            rows.append([ui.menu_link("game." + key, f"{game.icon} {loc.title(game)}", "primary")])
+            back = "week" if current else "week.prev"
+            rows.append([ui.menu_link(f"game.{key}/{back}", f"{game.icon} {loc.title(game)}", "primary")])
     else:
         body += msg("club.no_ranked_games_finished_during")
         rows.append([ui.choose(caption=source("ui.invite_a_friend"))])
@@ -307,10 +297,6 @@ def _week(start, entries):
                 else ui.menu_link("week", msg("club.this_week")),
                 ui.menu_link("alerts", msg("club.alerts")),
             ],
-            [
-                ui.menu_link("awards", msg("club.achievements_2")),
-                ui.menu_link("stats", msg("ui.results")),
-            ],
             _back(),
         ]
     )
@@ -320,7 +306,7 @@ def _week(start, entries):
 async def screen(pool, profile):
     page = profile["page"]
     if page == "animal":
-        return await asyncio.to_thread(_animal, profile)
+        return await asyncio.to_thread(ui.menu, profile, "")
     uid = profile["uid"]
     if page in ("week", "week.prev"):
         return await week_screen(pool, uid, week_start() - timedelta(weeks=int(page == "week.prev")))

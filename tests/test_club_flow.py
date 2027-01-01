@@ -146,7 +146,9 @@ async def test_direct_bracket_end_to_end(sql, kind, count):
             break
         listed = await db.active_games(sql, count, 0, 10)
         panel = personal.listing(dict(await profile(sql, count), page="cards"), listed)
-        label = panel.keyboard.inline_keyboard[0][0].text
+        assert panel.keyboard.inline_keyboard[0][0].switch_inline_query_current_chat == "#партии "
+        assert panel.keyboard.inline_keyboard[1][0].callback_data == f"p:room.{code}"
+        label = panel.text
         assert "Дальше" in label
         if kind == "series":
             assert f"{played} : 0" in label
@@ -259,6 +261,8 @@ async def test_navigation(sql, lang):
                 await callback(sql, 1, button.callback_data)
                 p = await profile(sql, 1)
                 card = reminders.screen(p) if p["page"] == "alerts" else await rooms.panel(sql, p, "bot")
+                if card is None:
+                    card = personal.listing(p, []) if p["page"] == "cards" else ui.menu(p, "bot")
                 assert card.image and len(card.text.encode("utf-16-le")) <= 2048
                 await callback(sql, 1, "p:club")
         assert (await service.inline(sql, NS(query="daily", from_user=who(1)), {}))[0].id.startswith("j:")

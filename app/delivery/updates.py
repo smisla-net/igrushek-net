@@ -5,7 +5,7 @@ import logging
 import time
 from collections import OrderedDict
 from contextlib import suppress
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from aiogram.exceptions import (
@@ -13,11 +13,12 @@ from aiogram.exceptions import (
     TelegramConflictError,
 )
 
+from app.clock import MSK
 from app.delivery.turn_queue import DIRECT_BOARDS
 from app.locales import msg, using
 from app.management import audience
 from app.model import Invalid
-from app.play import service
+from app.play import mini, service
 
 from . import replies
 
@@ -129,8 +130,20 @@ async def _poll(rt: Runtime):
             delay = min(25, delay * 2)
 
 
+def _selection(message):
+    markup = message.reply_markup
+    if not markup or len(markup.inline_keyboard) != 1 or len(markup.inline_keyboard[0]) != 1:
+        return None
+    data = markup.inline_keyboard[0][0].callback_data
+    return data if data and service.picker.CHOICE.fullmatch(data) else None
+
+
 async def act(rt: Runtime, u, *, webhook=False):
     cb = u.callback_query
+    if cb and (data := mini.callback_data(cb.data)) != cb.data:
+        # Normalize before scheduling so reads, sync and rule alerts keep their normal routes.
+        cb = cb.model_copy(update={"data": data})
+        u = u.model_copy(update={"callback_query": cb})
     message = u.message
     chosen = u.chosen_inline_result
     if message and (
@@ -138,6 +151,7 @@ async def act(rt: Runtime, u, *, webhook=False):
         or message.from_user is None
         or message.from_user.id != message.chat.id
         or message.via_bot
+        and (message.via_bot.id != rt.bot.id or not _selection(message))
         or not message.text
     ):
         return
@@ -192,7 +206,7 @@ async def act(rt: Runtime, u, *, webhook=False):
 async def process(rt: Runtime, u):
     if u.inline_query:
         started = time.monotonic()
-        now = datetime.now(UTC)
+        now = datetime.now(MSK)
         results = await service.inline(rt.pool, u.inline_query, rt.icons)
         # A catalogue entry is personal and reusable across separate inline message IDs.
         midnight = 86400 - now.hour * 3600 - now.minute * 60 - now.second
@@ -219,6 +233,8 @@ async def mutate(conn, u):
                 text, alert = await service.callback(conn, cb)
             elif chosen:
                 await service.chosen(conn, chosen)
+            elif message and message.via_bot:
+                await service.picker.choose(conn, message.from_user, _selection(message))
             elif message:
                 await service.private_message(conn, message)
     except Invalid as e:

@@ -11,7 +11,7 @@ from .resources import cards, dialogue, phrases
 
 COPY = cards("duels")
 MESSAGES = dialogue("duels")
-CLUES = phrases("clues")
+CLUES = phrases("clues") | phrases("mini_phrases")
 
 _FIELDS = {"@": r"(\d+)", "#": "([①②])", "~": "(.+?)", "*": "(.+?)"}
 _CARD = re.compile("[ВДКТ](?=[♠♥♣♦])")

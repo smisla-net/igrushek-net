@@ -150,6 +150,15 @@ def test_help_credit_and_locale_sensitive_artwork():
     for lang in LANGS:
         with locales.using(lang):
             screen = ui.menu({"page": "help", "fav": []}, "x" * 32)
+            for key in (
+                "ui.who_am_i",
+                "mini.tip",
+                "mini.help",
+                "mini.keys",
+                "mini.rich",
+                "mini_words.type",
+            ):
+                assert locales.msg(key) in screen.text
             credit = locales.msg("play.studio")
             assert f'<a href="https://smisla.net/">{credit}</a>' in screen.text
             assert len(screen.text.encode("utf-16-le")) <= 2048

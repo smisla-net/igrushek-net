@@ -31,9 +31,9 @@ variant: ContextVar[int] = ContextVar("banner_variant", default=0)
 _SYMBOLS = re.compile(r"([^\x20-\xff\u0400-\u045f\u2010-\u2030]+)")
 
 
-def jpeg(im):
+def jpeg(im, *, optimize=False):
     dest = BytesIO()
-    im.save(dest, format="JPEG", quality=87, subsampling=1)
+    im.save(dest, format="JPEG", quality=87, subsampling=1, optimize=optimize)
     return dest.getvalue()
 
 

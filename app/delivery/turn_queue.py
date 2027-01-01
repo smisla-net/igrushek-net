@@ -24,6 +24,10 @@ class WritePaused(Exception):
     """Another request received a retry_after while this job was preparing."""
 
 
+class EditUnconfirmed(TimeoutError):
+    """The first edit of a leased Mini board lost its Telegram response."""
+
+
 class TurnQueue:
     def __init__(self, max_active=MAX_ACTIVE, *, webhook=False):
         self.webhook = webhook

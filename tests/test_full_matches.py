@@ -5,17 +5,18 @@ The solver may inspect a deal, but can only commit actions advertised on the cur
 """
 
 import random
+import re
 import sys
 from collections import deque
 from types import SimpleNamespace as NS
 
 import pytest
 
-from app import db
+from app import db, locales
 from app.catalog import GAMES
 from app.games.tactics import radio
 from app.model import Invalid
-from app.play import personal, service, ui
+from app.play import mini, mini_photo, personal, service, ui
 
 PLAYERS = (NS(id=401, first_name="Анна"), NS(id=402, first_name="Лев"))
 SPECTATOR = NS(id=403, first_name="Женя")
@@ -57,6 +58,7 @@ def safe_route(state):
 
 
 async def tap(pool, user, data):
+    data = mini.callback_data(data)
     cb = NS(from_user=user, data=data, inline_message_id=CARD, chat_instance=ROOM, message=None)
     async with pool.acquire() as conn, conn.transaction():
         return await service.callback(conn, cb)
@@ -99,7 +101,38 @@ def buttons(match):
             if data and data.startswith("g:"):
                 assert data.startswith(prefix) and len(data.encode()) <= 64
                 actions[data.removeprefix(prefix)] = data
-    return actions
+    if not mini.enabled(match):
+        return actions
+    # Compare every position with the ordinary keyboard, including hidden
+    # hands, the Cyrillic draft controls, promoted pieces and forced jumps.
+    moves = {a for a in actions if not a.startswith("!")}
+    if match["game"] == "radio" and "?radar" in moves:
+        moves.add("?brief")
+    for lang in ("en", "zh", "ru"):
+        with locales.using(lang):
+            for fallback in (True, False):
+                page = mini.render(match, "example_bot", fallback=fallback)
+                rows = page.keyboard.inline_keyboard
+                assert all(1 <= len(row) <= 8 for row in rows)
+                assert sum(map(len, rows)) <= 100
+                embedded = re.findall(r' data="([^"]+)"', page.text)
+                assert not fallback or not embedded
+                wire = embedded + [b.callback_data for row in rows for b in row if b.callback_data]
+                playable = {}
+                for item in wire:
+                    assert len(item.encode()) <= 64
+                    data = mini.callback_data(item)
+                    if data.startswith("g:"):
+                        assert data.startswith(prefix)
+                        playable[data.removeprefix(prefix)] = item
+                assert moves == {a for a in playable if not a.startswith("!")}
+                if "result" in match["state"]:
+                    assert {"!again", "!score", "!rules"} <= playable.keys()
+                else:
+                    assert {"!tip", "!who", "!rules", "!example", "!sync", "!give"} <= playable.keys()
+    # Press the exact new Rich HTML payload, in the same deterministic order
+    # as the old solver, and send it through the webhook's normalizer.
+    return {action: playable[action] for action in actions if action in playable}
 
 
 def word_action(key, state, seat):
@@ -164,7 +197,25 @@ def choose(key, state, seat, buttons):
 @pytest.mark.parametrize("key", GAMES)
 async def test_full_match(sql, key, monkeypatch):
     seed_deal(key, monkeypatch)
+    # Chess defaults to the full keyboard. Exercise the opt-in photo view here.
+    if key == "chess":
+        await sql.execute(
+            "INSERT INTO profiles(uid,name,layout_mode) VALUES($1,'A','mini')", PLAYERS[0].id
+        )
     match = await start(sql, key)
+    assert mini.enabled(match)
+    if key in mini_photo.GAMES:
+        preview = mini.render(match, "example_bot")
+        assert preview.image and "<table" not in preview.text
+        (open_pad,) = (
+            button.callback_data
+            for row in preview.keyboard.inline_keyboard
+            for button in row
+            if (button.callback_data or "").endswith(":!keys")
+        )
+        await tap(sql, PLAYERS[0], open_pad)
+        match = await db.game_by_id(sql, match["id"])
+        assert match["state"]["_mini"] == "keys"
     route = safe_route(match["state"]) if key == "radio" else None
     counts = [0, 0]
     for _ in range(350):

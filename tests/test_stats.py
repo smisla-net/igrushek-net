@@ -65,8 +65,10 @@ def check(card):
         image.verify()
     assert len(card.text.encode("utf-16-le")) <= 2048
     assert card.text.count("<b>") == card.text.count("</b>")
+    assert len(card.keyboard.inline_keyboard) <= 4
     assert all(0 < len(row) <= 8 for row in card.keyboard.inline_keyboard)
-    assert any(b.callback_data == "p:home" for b in labels(card))
+    assert [b.callback_data for b in card.keyboard.inline_keyboard[-1]] == ["p:back"]
+    assert not any(b.text in ("‹", "›") for b in labels(card))
     for b in labels(card):
         if b.callback_data:
             assert len(b.callback_data.encode()) <= 64
@@ -95,7 +97,7 @@ async def test_empty_training_and_unknown_pages(sql):
         assert "Саша" not in card.text
         if page == "stats":
             assert "первую партию" in card.text
-            assert "cat.all.0" in links(card)
+            assert any(b.switch_inline_query_current_chat == "#каталог " for b in labels(card))
 
 
 async def test_profile_mixed_outcomes_both_seats_and_latest_name(sql):
@@ -115,11 +117,14 @@ async def test_profile_mixed_outcomes_both_seats_and_latest_name(sql):
     assert "Сейчас  2" in text and "Рекорд  3" in text
     assert "Крестики-нолики" in text and "встреч 7" in text
     assert "&lt;Андрей&gt;&amp;" in overview.text and "Саша" not in text
-    assert {"stats.recent.0", "stats.games.0", "stats.people.0"} <= set(links(overview))
+    assert {"#история ", "#результаты ", "#встречи "} <= {
+        b.switch_inline_query_current_chat for b in labels(overview)
+    }
 
     people = await stats.profile(sql, ME, "stats.people.0")
     check(people)
-    assert labels(people)[0].text == "<Андрей>&  ·  4 / 7"
+    assert labels(people)[1].text == "1"
+    assert "1. <b>&lt;Андрей&gt;&amp;</b>  ·  4 / 7" in people.text
     pair_link = links(people)[0]
     assert str(OTHER) not in pair_link
     detail = await stats.profile(sql, ME, pair_link)
@@ -127,7 +132,7 @@ async def test_profile_mixed_outcomes_both_seats_and_latest_name(sql):
     assert "общих побед 1 из 2" in detail_text
     assert "Всего партий  7" in detail_text
     assert "Сейчас  1" in detail_text and "Лена" not in detail_text
-    assert "stats.people.0" in links(detail)
+    assert "back" in links(detail)
     # Cross-account navigation, including the other seat, cannot reuse an opaque pair link.
     stranger = await stats.profile(sql, ME + 7, pair_link)
     assert "Андрей" not in check(stranger)
@@ -141,11 +146,11 @@ async def test_profile_mixed_outcomes_both_seats_and_latest_name(sql):
 
     history = await stats.profile(sql, ME, "stats.recent.0")
     timeline = check(history)
-    assert timeline.index("18:30") < timeline.index("17:30") < timeline.index("16:30")
+    assert timeline.index("21:30") < timeline.index("20:30") < timeline.index("19:30")
     assert "Общая победа" in timeline and "Общее поражение" in timeline
-    assert "stats.recent.1" in links(history)
+    assert labels(history)[0].switch_inline_query_current_chat == "#история "
     older = await stats.profile(sql, ME, "stats.recent.1")
-    assert "Ничья" in check(older) and "18:30" not in older.text
+    assert "Ничья" in check(older) and "21:30" not in older.text
 
 
 async def test_draw_resets_run_old_totals_and_replays(sql):
@@ -181,12 +186,12 @@ async def test_lists_page_navigation_and_escaped_history_budget(sql):
     for section in ("games", "people"):
         second = await stats.profile(sql, ME, f"stats.{section}.999999")
         check(second)
-        assert f"stats.{section}.0" in links(second)
+        assert labels(second)[0].switch_inline_query_current_chat in {"#результаты ", "#встречи "}
         target = links(second)[0]
         assert target.endswith(".1")
         back = await stats.profile(sql, ME, target)
         check(back)
-        assert f"stats.{section}.1" in links(back)
+        assert links(back)[-1] == "back"
     assert "&apos;" not in screens[2].text
     assert "&#x27;" in screens[2].text
 

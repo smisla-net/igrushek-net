@@ -5,18 +5,27 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+from app import locales as loc
 from app.catalog import GAMES, TRAIN
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_catalog_matches_registry():
-    text = (ROOT / "CATALOG.md").read_text(encoding="utf-8")
-    rows = re.findall(r"\*\*(.+?)\*\* \| `(\w+)` \| .+? \| (Да|Нет)$", text, re.MULTILINE)
-    assert sorted(key for _, key, _ in rows) == sorted(GAMES)
-    assert {key for _, key, training in rows if training == "Да"} == TRAIN
-    for title, key, _ in rows:
-        assert title == GAMES[key].title
+@pytest.mark.parametrize(
+    ("lang", "suffix", "yes", "no"),
+    [("ru", "", "Да", "Нет"), ("en", ".en", "Yes", "No"), ("zh", ".zh-CN", "是", "否")],
+)
+def test_catalog_matches_registry(lang, suffix, yes, no):
+    text = (ROOT / f"CATALOG{suffix}.md").read_text(encoding="utf-8")
+    rows = re.findall(r"\*\*(.+?)\*\* \| `(\w+)` \| (.+?) \| (.+)$", text, re.MULTILINE)
+    assert sorted(key for _, key, _, _ in rows) == sorted(GAMES)
+    with loc.using(lang):
+        for title, key, summary, training in rows:
+            game = GAMES[key]
+            assert (title, summary) == (loc.title(game), loc.summary(game))
+            assert training == (yes if key in TRAIN else no)
 
 
 def test_engine_imports_do_not_load_transport_or_database():

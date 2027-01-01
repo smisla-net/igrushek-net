@@ -141,7 +141,7 @@ class Players:
             if state["turn"] == seat:
                 now = msg("ui.your_turn_now")
             else:
-                now = self.headline(state) + "."
+                now = msg("ui.opponent_turn_now", self.label(state["turn"]))
         elif state["pending"][seat] is not None:
             now = msg("ui.choice_saved_waiting_for", self.label(1 - seat))
         else:

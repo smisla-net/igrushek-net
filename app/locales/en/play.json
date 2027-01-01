@@ -1,7 +1,7 @@
 {
   "game_club": "🏆 Game club",
   "daily_game": "☀️ Daily game",
-  "settings": "🌐 Settings · 语言",
+  "settings": "⚙️ Settings",
   "move": "move",
   "open_settings_first": "Open settings first.",
   "unsubscribed": "Unsubscribed",
@@ -48,7 +48,7 @@
   "any_of_six": "🎲 Any of six",
   "admin_test": "🛠 Admin test · ❌",
   "challenge": "Challenge",
-  "pick_a_game_and_share": "Pick a game and share the link. Rivals who enabled invitations also get a notice from the bot.",
+  "pick_a_game_and_share": "Choose a game number or series and share the link. Tap “In chat” to browse all games for this pair.",
   "all_games_in_chat": "💬 All games in chat",
   "rivals": "‹ Rivals",
   "just_for_two": "Just for two",

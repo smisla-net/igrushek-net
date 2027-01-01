@@ -31,7 +31,7 @@ Use the same keys in [Russian](../app/locales/ru/), [English](../app/locales/en/
 - `ui.json`, `play.json` and `pets.json` cover menus and personal cards. Club, command and admin copy lives in `club.json`, `commands.json` and `admin.json`. The admin panel follows the operator’s profile language.
 - `boards.json`, `duels.json`, `tactics.json`, `facts.json` and `clues.json` cover game messages and hints.
 
-[Shared data](../app/locales/shared/) contains search terms, decks, words and sentence fragments. The engine assembles canonical Russian lines. The bot matches each visible line to a localized template. Check the matching templates when editing `composition.json`. Puzzle answers and Russian letters stay the same for both players regardless of language.
+[Shared data](../app/locales/shared/) contains search terms, decks, words and sentence fragments. The engine assembles canonical Russian lines. The bot matches each visible line to a localized template. Check the matching templates when editing `composition.json`. In the standard layout, `wave`, `keys`, `clues`, `letters` and `fifth` share a vocabulary in the invitation language. Rematches keep `_lexicon`. Its absence selects the original Russian vocabulary. Changing the private card language leaves the puzzle intact.
 
 ```sh
 uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_locale.py
@@ -40,6 +40,30 @@ uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_local
 <a id="delivery"></a>
 
 ## Delivery and load testing
+
+In the [standard layout](playing.en.md#game-layout), one [editMessageText](https://core.telegram.org/bots/api#editmessagetext) call updates the board and controls. The [renderer](../app/play/mini.py) builds [Rich HTML](https://core.telegram.org/bots/api#rich-html-style). With MTProto enabled, the [uploader](../app/delivery/mini_covers.py) preloads 135 slim headers, one for each of the 45 games in each of the three languages. At startup the bot stages headers in pairs at least a second apart. Board updates run separately. Subsequent edits reuse a `file_id` keyed by `strip:<game>:<lang>`.
+
+Slim headers stay on invitations. During play the 960 × 336 [status panel](../app/play/mini_photo.py) shows both players, the turn or readiness and public game data. Fleet Duel shows shots and surviving ships. On the second player’s turn the [board projection](../app/play/live.py) rotates the chess or checkers board along with its buttons. The engine and move log keep the original coordinates.
+
+In eight games with live boards, the [board renderer](../app/graphics/mini_art.py) draws an overview from the public state of the match. At the end of Fleet Duel, the two shot maps form a [slideshow](https://core.telegram.org/bots/api#inputrichblockslideshow). If Telegram rejects it, the bot retries with a single map. Players can still use the buttons when images are unavailable. If Telegram also rejects rich formatting, the bot keeps the turn version and shows plain text with a keyboard.
+
+Once connected to Telegram, the worker uploads at most two illustrations at a time, allowing 3 seconds per file. It retries missing files after 2 seconds and increases the delay on repeated failures. When Telegram rejects a cached file ID, the worker refreshes that illustration immediately. Classic turns retain their 500 ms upload limit.
+
+An empty query returns the daily game, series, tournament, category picker and 45 unique games. The [buttons](../app/play/ui.py) pass a category tag in `switch_inline_query_current_chat`. [Search](../app/catalog.py) lists the same games as the corresponding private category. The full response uses 49 of [50 available slots](https://core.telegram.org/bots/api#answerinlinequery). Verify the four [icons](../app/art/modes/) with `node tools/inline_modes.cjs --check`. The [script](../tools/inline_modes.cjs) lists the dependencies.
+
+[layouts.py](../app/play/layouts.py) applies the individual game choice in `profiles.layout_games` before the account default in `layout_mode`. The default is Auto, which consults `game_layout_defaults`. The built-in recommendations are Classic for chess and Standard for the other games. If `layout_mode` is unset, an earlier `classic_boards=true` choice is preserved.
+
+The bot checks the host’s current settings when creating the invitation. Cached results and the old `mini` prefix cannot override the choice. Active games keep their layout. Classic games have no `_mini` field. New bot games and warm-ups also use the player’s preferences.
+
+The [settings preview](../app/play/layout_preview.py) uses a separate position in `profiles.layout_preview`. Buttons are bound to the owner, message, preview ID and revision. They never create matches or record results. To change a recommendation, an admin opens **Settings → Game layout → Choose a game → Configure Auto for everyone**, selects a layout and confirms.
+
+Register one layout per game in [mini.py](../app/play/mini.py). [Page](../app/play/mini_page.py) builds both the embedded board and keyboard from the same actions. Show the turn, goal and result without requiring players to open the guide. Keep private details in personal replies. Check both layouts in all three languages with the [standard layout tests](../tests/test_mini.py) and [full matches](../tests/test_full_matches.py).
+
+With automatic language selection, `profiles.settings_locale` keeps an open settings screen in the same language across devices. A new `/settings` command reads the client language again. All three languages share the [layout illustration](../app/art/mini/layout.jpg). Both examples fit in the middle half of the image, which stays visible on narrow screens in Telegram Web.
+
+The invitation sets the shared board language. In either layout, at the start of a duel, `_card_locales` stores the language of each player’s private card. On a rematch, these languages follow the players as they switch seats. A manual language choice always takes priority.
+
+Utility actions inside `tg-button` use the `m.` prefix. In a live test Telegram returned `!` as the literal string `&#33;` in the button data. The [update handler](../app/delivery/updates.py) recognizes both forms before processing the move. When adding buttons, compare the submitted `callback_data` with the Telegram response and test taps from both accounts.
 
 In webhook mode, the main process accepts moves and updates buttons while a separate process sends boards and private cards. Players can make a move before the image finishes loading. Pending PostgreSQL jobs survive restarts.
 
@@ -55,6 +79,10 @@ The first scenario warms up the handlers. The second plays one move in each game
 ## Administration and artwork
 
 Use `/admin` only in a private chat. `BOT_ADMIN_IDS` takes a comma-separated list of numeric Telegram IDs. Keep access settings outside Git. The [administration modules](../app/management/) handle the administrative interface. See the [artwork notes in Russian](../app/art/README.md) for source files and layout checks.
+
+Use **Players** to look up a name, ID, language, date, game record or setting. After the tag, try `news on`, `blocked=true` or several words. The dashboard, daily reset and week boundaries use Moscow time. Two admins can use **Test matching** to join a separate tic-tac-toe queue.
+
+[Private search](../app/play/picker.py) is limited to the conversation with the bot itself. Results are personal and uncached. `panel_picks` stores one-use routes for ten minutes, bound to the requesting user and dashboard revision. This table excludes search text. `profiles.trail` keeps up to 12 steps for Back. Panels use Rich Messages and fall back to photos with captions.
 
 <a id="data"></a>
 

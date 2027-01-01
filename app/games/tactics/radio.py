@@ -1,5 +1,6 @@
 """An asymmetric co-op puzzle. Both roles see the route, neither sees the full hazards."""
 
+from app.locales.coordinates import alphabet
 from app.locales.resources import compose, source
 from app.model import Game, Invalid, State, View
 
@@ -98,29 +99,20 @@ def secret(s: State, player: int, action: str) -> str:
     private(player, action, "?radar")
     course = course_report(s, player)
     if player == 0:
-        cells = ["🟦"] * (SIZE * SIZE)
-        for pos in s["mines"]:
-            cells[pos] = "💣"
-        cells[PORT] = "⚓"
-        cells[s["pos"]] = "🚤"
+        # Pop-up alerts have no fixed-width font. Use coordinates when the
+        # protected photo is unavailable, without trying to line up emoji.
+        heading = course or source("tactics.radio.mines_check_drift_with")
         mines = " ".join(address(pos, SIZE) for pos in sorted(s["mines"]))
-        return "\n".join(
-            [
-                course or source("tactics.radio.mines_check_drift_with"),
-                compose("tactics_radio.secret"),
-                *[f"{n}  {''.join(row)}" for n, row in enumerate(grid(cells, SIZE), 1)],
-                mines,
-            ]
-        )
+        return f"{heading}\n💣 {mines}"
     # The route solver can see every current. Give the team the same information
     # without giving the second operator any mine locations. Keep the text under
     # Telegram's alert limit, including when all four directions are available.
     arrows = ["⚓" if cell == PORT else direction(cell, dest) for cell, dest in enumerate(s["drift"])]
-    report = [
-        course or source("tactics.radio.drift_after_step"),
-        compose("tactics_radio.secret"),
-        *[f"{n}  {' '.join(row)}" for n, row in enumerate(grid(arrows, SIZE), 1)],
-    ]
+    columns = alphabet(s.get("_axis"))[:SIZE]
+    report = [course or source("tactics.radio.drift_after_step")]
+    for n, row in enumerate(grid(arrows, SIZE), 1):
+        labeled = "".join(col + arrow for col, arrow in zip(columns, row, strict=True))
+        report.append(f"{n}  {labeled}")
     if course:
         advice = (
             source("tactics.radio.tap_dock")

@@ -41,6 +41,20 @@ _STATS = {
 PIECES = {"chess", "draughts", "pool", "giveaway"}
 
 
+def orient(view: View, state) -> View:
+    """Turn only the public projection. Squares in actions and logs stay absolute."""
+    # Echo shares chess coordinates, but its 3×3 keypad has a fixed orientation.
+    if view.coords != "chess" or state.get("turn") != 1 or len(view.grid) != 8:
+        return view
+    view.coords = "chess_flip"
+    view.grid = [row[::-1] for row in reversed(view.grid)]
+    # Promotion is a menu. Draw claims and cancellation sit below the board.
+    board = view.rows[:8]
+    if len(board) == 8 and all(len(row) == 8 for row in board):
+        view.rows[:8] = [row[::-1] for row in reversed(board)]
+    return view
+
+
 def progress(key: str, view: View, icons: tuple[str, str]) -> str:
     lines, grid = view.lines, view.grid
     if key in PIECES:

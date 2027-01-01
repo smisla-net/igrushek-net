@@ -1,5 +1,6 @@
 {
   "games": {"ttt": "ui.no", "tttfour": "ui.inner", "tttfive": "ui.outer", "gomoku": "ui.disc-brown", "echo": "ui.wind", "misere": "ui.reverse", "four": "ui.disc-red", "draughts": "ui.disc-white", "giveaway": "ui.gift", "pool": "ui.pool", "reversi": "ui.disc-black", "boxes": "ui.edit", "chess": "ui.pawn-b", "pairs": "ui.cherry", "capture": "ui.castle", "mines": "ui.bomb", "sudoku": "ui.logic", "merge": "ui.add", "rps": "ui.fist", "bullets": "ui.bang", "auction": "ui.coin", "tug": "ui.flag", "cipher": "ui.pass", "elements": "ui.leaf", "nim": "ui.fire", "bluff": "ui.dice", "twenty": "ui.joker", "unique": "ui.unique", "balloon": "ui.balloon", "fleet": "ui.anchor", "courier": "ui.bike", "trail": "ui.compass", "ferry": "ui.ferry", "fake": "ui.news", "snake": "ui.snake", "wave": "ui.wave", "radio": "ui.signal", "dig": "ui.vase", "stars": "ui.stars", "fifth": "ui.caps", "slide": "ui.numbers", "pipes": "ui.tap", "keys": "ui.key", "letters": "ui.abc", "clues": "ui.idea"},
+  "digits": {"1": "5296507494233846111", "2": "5296664174640801262", "3": "5296374788334336694", "4": "5294340721887720702", "5": "5294345527956124773", "6": "5296366705205883951", "7": "5294149187821153251", "8": "5296378121228957484"},
   "icons": {
     "ui.home": ["5296247335179824914","🏠","🏠","⌂"],
     "ui.menu": ["5294191330040263309","☰","📑"],

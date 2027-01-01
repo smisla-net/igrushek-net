@@ -4,6 +4,7 @@ import asyncio
 import random
 import re
 from datetime import timedelta
+from html import escape
 from urllib.parse import urlencode
 
 from aiogram.types import InlineQueryResultArticle, InputTextMessageContent
@@ -16,7 +17,7 @@ from app.graphics import picture
 from app.locales import msg
 from app.management import audience
 from app.model import Invalid
-from app.play import players, ui
+from app.play import navigation, players, ui
 
 CODE = r"[a-zA-Z0-9_-]{12}"
 PICKS = ("ttt", "rps", "four", "cipher", "mines", "fleet")
@@ -29,7 +30,7 @@ def closed():
 
 
 def club():
-    return ui.menu_link("club", msg("play.game_club_2"))
+    return ui.back()
 
 
 def name(kind):
@@ -48,6 +49,10 @@ def blurb(kind):
     return loc.summary(GAMES[kind])
 
 
+def _pick_list():
+    return "\n".join(f"{i}. {GAMES[key].icon} {escape(name(key))}" for i, key in enumerate(PICKS, 1))
+
+
 def start_screen(kind):
     title = name(kind)
     body = f"🏆 <b>{title}</b>\n\n{blurb(kind)}\n\n" + msg("play.choose_the_invitation_from_telegrams")
@@ -55,7 +60,7 @@ def start_screen(kind):
     rows = [
         [ui.choose(kind, msg("play.play_in_chat"))],
         [ui.btn(msg("play.create_room"), "c:make." + kind)],
-        [club()],
+        [ui.back()],
     ]
     return ui.Screen(
         picture.cover(
@@ -98,9 +103,17 @@ def lobby(kind, owner, host, target=None, offer=None):
     }
 
 
-async def open_panel(conn, uid, page):
+async def open_panel(conn, uid, page, *, remember=False):
+    stack = []
+    if remember:
+        p = await conn.fetchrow("SELECT page,trail FROM profiles WHERE uid=$1 FOR UPDATE", uid)
+        if p:
+            stack = navigation.trail(p["page"], p["trail"], page)
     await conn.execute(
-        "UPDATE profiles SET page=$2,card_notice=NULL,updated=now() WHERE uid=$1", uid, page
+        "UPDATE profiles SET page=$2,trail=$3,card_notice=NULL,updated=now() WHERE uid=$1",
+        uid,
+        page,
+        stack,
     )
     await db.enqueue(conn, f"p:{uid}")
 
@@ -119,7 +132,7 @@ async def create(conn, user, kind, target=None):
         lobby(kind, user.id, host, target),
         loc.language(),
     )
-    await open_panel(conn, user.id, "room." + mid)
+    await open_panel(conn, user.id, "room." + mid, remember=True)
     if target:
         # A private challenge is delivered only to subscribed previous opponents.
         await conn.execute(
@@ -416,7 +429,7 @@ async def quick(conn, user, key, staff=False):
         state,
     )
     for player in users:
-        await open_panel(conn, player, "room." + mid)
+        await open_panel(conn, player, "room." + mid, remember=True)
 
 
 def quick_screen(waiting, staff):
@@ -432,21 +445,27 @@ def quick_screen(waiting, staff):
     else:
         sub = msg("play.one_on_one")
         body = f"⚡ <b>{title}</b>\n\n" + msg("play.choose_a_game_when_matched")
-        options = [ui.btn(GAMES[k].icon + " " + name(k), "c:find." + k) for k in PICKS]
-        rows = [[ui.btn(msg("play.any_of_six"), "c:find.any", "primary")]] + [
-            options[i : i + 2] for i in range(0, len(options), 2)
-        ]
-        if staff:
-            rows.append(
-                [
-                    ui.btn(
-                        msg("play.admin_test"),
-                        "c:test.ttt",
-                    )
-                ]
-            )
-    rows.append([club()])
-    return ui.Screen(picture.cover(title, sub, "⚡", "duel"), body, ui.markup(rows))
+        choices = [ui.btn(f"{GAMES[k].icon} {name(k)}", "c:find." + k) for k in PICKS]
+        rows = [[ui.btn(msg("play.any_of_six"), "c:find.any", "primary")]]
+        # Keep long game titles on their own row, also on narrow clients.
+        line = []
+        for item in choices:
+            if len(item.text) > 13:
+                if line:
+                    rows.append(line)
+                    line = []
+                rows.append([item])
+            else:
+                line.append(item)
+                if len(line) == 2:
+                    rows.append(line)
+                    line = []
+        if line:
+            rows.append(line)
+    rows.append([ui.back()])
+    return ui.Screen(
+        picture.cover(title, sub, "⚡", "duel"), body, ui.markup(rows), rich=ui.rich_body(body)
+    )
 
 
 async def challenge(pool, uid, token):
@@ -460,21 +479,15 @@ async def challenge(pool, uid, token):
     body = f"🤝 <b>{title}</b>  ·  {user_html(label or msg('ui.player'))}\n\n" + msg(
         "play.pick_a_game_and_share"
     )
-    opts = [ui.btn(GAMES[k].icon + " " + name(k), f"c:vs.{token}.{k}") for k in PICKS]
-    rows = [[ui.btn("🏆 " + name("series"), f"c:vs.{token}.series", "primary")]] + [
-        opts[i : i + 2] for i in range(0, len(opts), 2)
-    ]
-    rows.extend(
+    body += "\n\n" + _pick_list()
+    rows = [
         [
-            [
-                ui.choose(
-                    "vs " + token + " ",
-                    msg("play.all_games_in_chat"),
-                )
-            ],
-            [ui.menu_link("rivals", msg("play.rivals"))],
-        ]
-    )
+            ui.btn(msg("club.first_to_3"), f"c:vs.{token}.series", "primary"),
+            ui.choose(f"vs {token} ", msg("club.in_chat")),
+        ],
+        [ui.btn(str(i), f"c:vs.{token}.{k}") for i, k in enumerate(PICKS, 1)],
+        [ui.back()],
+    ]
     return ui.Screen(
         picture.cover(title, msg("play.just_for_two"), "🤝", "duel"),
         body,
@@ -487,8 +500,13 @@ async def controls(conn, cb):
     page = await verify(conn, cb)
     action = cb.data[2:]
     if page == "quick" and action == "stop":
-        await conn.execute("DELETE FROM matchmaking WHERE uid=$1", uid)
-        await db.enqueue(conn, f"p:{uid}")
+        staff = await conn.fetchval("DELETE FROM matchmaking WHERE uid=$1 RETURNING staff", uid)
+        if staff and audience.admin(uid):
+            from app.management import admin
+
+            await admin.show(conn, uid, "staff")
+        else:
+            await db.enqueue(conn, f"p:{uid}")
     elif page == "quick" and (match := re.fullmatch(r"(find|test)\.([a-z]+)", action)):
         await quick(conn, cb.from_user, match[2], match[1] == "test")
     elif page in ("series", "party") and action == "make." + page:
@@ -551,7 +569,7 @@ def render(m, username=None, viewer=None, *, controls_only=False, compact=False)
                 + "\n\n"
                 + page.text
             )
-        page.keyboard.inline_keyboard.append([club(), ui.menu_link("cards", msg("ui.my_games"))])
+        page.keyboard.inline_keyboard.append([ui.back()])
     return page
 
 
@@ -579,6 +597,8 @@ async def panel(pool, p, username):
 
     page = p["page"]
     uid = p["uid"]
+    if page in ("arena", "account"):
+        return await asyncio.to_thread(ui.menu, p, username)
     if page in ("club", "daily", "suggestions", "rivals") or page.startswith("rivals."):
         return await discovery.screen(pool, p, username)
     if page in ("awards", "week", "week.prev", "collection", "animal"):

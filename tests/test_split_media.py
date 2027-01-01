@@ -160,3 +160,24 @@ async def test_media_owner_drops_a_superseded_public_url(monkeypatch):
     await app.inline_screen(item, page, controls_sent=True)
     app.bot.edit_message_media.assert_not_called()
     assert not app.photos.size and not app.last_frame
+
+
+async def test_mini_image_ids_cross_the_worker_boundary_and_expire_independently():
+    from app.delivery import mini_covers
+
+    first, second = socket.socketpair()
+    parent, child = runtime(), runtime()
+    async with (
+        aclosing(await media_worker.Channel.open(first)) as tx,
+        aclosing(await media_worker.Channel.open(second)) as rx,
+    ):
+        parent.outbound = tx.send
+        child.uploader.prepare = AsyncMock(side_effect=["ttt-cover", "four-cover"])
+        await mini_covers.prime(child, {"ttt": b"a", "four": b"b"}, rx.send)
+        rx.send("done")
+        await asyncio.wait_for(tx.listen(parent, ready=asyncio.Event()), 1)
+        assert parent.mini_covers == child.mini_covers == {"ttt": "ttt-cover", "four": "four-cover"}
+        mini_covers.forget(parent, "ttt", "ttt-cover")
+        tx.send("stop")
+        await asyncio.wait_for(rx.listen(child), 1)
+        assert parent.mini_covers == child.mini_covers == {"four": "four-cover"}

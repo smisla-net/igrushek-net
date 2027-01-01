@@ -119,6 +119,9 @@ def test_only_non_field_actions_are_decorated_without_changing_payloads():
         _key("♟ На доске", "p:cat.board.0"),
         _key("↻ Обновить", "p:hand.qq"),
         _key("✊ 石头", "g:m:4:0"),
+        _key("Мини", "p:layout.mini"),
+        _key("Classic", "p:layout.classic"),
+        _key("支持哪些游戏？", "p:layout.games"),
     )
     expected = [
         ("Меню", "ui.home"),
@@ -136,6 +139,9 @@ def test_only_non_field_actions_are_decorated_without_changing_payloads():
         ("На доске", "ui.pawn-b"),
         ("Обновить", "ui.sync"),
         ("石头", "ui.fist"),
+        ("Мини", "ui.chat"),
+        ("Classic", "ui.keyboard"),
+        ("支持哪些游戏？", "ui.help"),
     ]
     before = source.model_dump()
     localized = keyboard(source)

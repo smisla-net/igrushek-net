@@ -3,12 +3,13 @@
 import asyncio
 import re
 from collections import Counter
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from html import escape
 from math import log2
 
 from app import locales as loc
 from app.catalog import GAMES, POPULAR, TRAIN
+from app.clock import MSK
 from app.club import stats
 from app.delivery.emoji_delivery import user_html
 from app.graphics import discovery_art as art
@@ -16,7 +17,7 @@ from app.locales import msg
 from app.model import Game
 from app.play import ui
 
-# A shared UTC rotation alternates themes. No Russian keyboard or vocabulary required.
+# A shared MSK rotation alternates themes. No Russian keyboard or vocabulary required.
 _DAILY = (
     "fleet",
     "four",
@@ -64,63 +65,49 @@ _PER_PAGE = 4
 
 
 def daily(day: date) -> Game:
-    """One pick worldwide per UTC day, stable across deploys and worker restarts."""
+    """One pick worldwide per MSK day, stable across deploys and worker restarts."""
     return GAMES[_DAILY[day.toordinal() % len(_DAILY)]]
 
 
 def _back():
-    return [ui.menu_link("club", msg("club.club")), ui.menu_link("home", ui.HOME)]
+    return [ui.back(msg("nav.to_club"))]
 
 
 def _club(day):
     game = daily(day)
     heading = msg("club.game_club")
-    intro = msg("club.challenge_a_friend_to_a")
+    intro = msg("nav.club_body")
     spotlight = msg("club.game_of_the_day")
     body = (
         f"🎮 <b>{heading}</b>\n\n{intro}\n\n"
-        f"📅 <b>{spotlight}</b>  ·  {escape(loc.title(game))}\n{escape(loc.summary(game))}"
+        f"📅 <b>{spotlight}</b>  ·  {escape(loc.title(game))}\n\n"
+        f"<blockquote>{escape(loc.summary(game))}</blockquote>"
     )
     links = [
-        [
-            ui.menu_link("daily", msg("club.todays_game"), "primary"),
-            ui.menu_link("suggestions", msg("club.for_you")),
-        ],
-        [
-            ui.menu_link("series", msg("club.first_to_3")),
-            ui.menu_link("party", msg("club.tournament")),
-        ],
-        [
-            ui.menu_link("quick", msg("club.quick_match")),
-            ui.menu_link("rivals", msg("club.rivals")),
-        ],
-        [
-            ui.menu_link("awards", msg("club.badges")),
-            ui.menu_link("collection", msg("club.collection")),
-        ],
-        [
-            ui.menu_link("week", msg("club.my_week")),
-            ui.menu_link("alerts", msg("club.alerts")),
-        ],
-        [ui.menu_link("home", ui.HOME)],
+        [ui.menu_link("daily", msg("club.todays_game"), "primary")],
+        [ui.menu_link("suggestions", msg("club.for_you")), ui.menu_link("arena", msg("nav.arena"))],
+        [ui.menu_link("cards", msg("ui.my_games")), ui.menu_link("account", msg("nav.account"))],
+        [ui.back()],
     ]
-    return ui.Screen(art.club(game), body, ui.markup(links))
+    return ui.Screen(art.club(game), body, ui.markup(links), rich=ui.rich_body(body))
 
 
 def _daily(day):
     game = daily(day)
     tag = msg("club.game_of_the_day")
+    axis = loc.coordinates.new_axis(game.key, loc.language())
+    example = loc.coordinates.notation(loc.example(game.key), axis)
     hint = msg("club.example_move")
     note = msg("club.a_new_game_every_day")
     body = (
-        f"{game.icon} <b>{escape(loc.title(game))}</b>  ·  {tag}\n\n{escape(loc.summary(game))}\n\n"
-        f"💡 <b>{hint}</b>\n{escape(loc.example(game.key))}\n\n<i>{note}</i>"
+        f"{game.icon} <b>{escape(loc.title(game))}</b>  ·  {tag}\n\n<blockquote>{escape(loc.summary(game))}</blockquote>\n\n"
+        f"💡 <b>{hint}</b>\n\n{escape(example)}\n\n<i>{note}</i>"
     )
     controls = [ui.menu_link("game." + game.key + "/daily", msg("ui.rules"))]
     if game.key in TRAIN:
         controls.append(ui.menu_link("train." + game.key, msg("ui.practice")))
     rows = [[ui.choose(game.key, msg("ui.invite_a_friend"))], controls, _back()]
-    return ui.Screen(art.daily(game, day), body, ui.markup(rows))
+    return ui.Screen(art.daily(game, day), body, ui.markup(rows), rich=ui.rich_body(body))
 
 
 # A title can share multiple mechanics. E.g. radio combines hidden information
@@ -212,14 +199,14 @@ def _suggestions(picks):
     label = msg("club.for_you_2")
     guide = msg("club.tap_a_game_to_see")
     blocks = [f"🎯 <b>{label}</b>\n\n{guide}"]
-    rows = []
+    options = []
     for i, (game, reason) in enumerate(picks, 1):
         title = loc.title(game)
         blocks.append(
-            f"<b>{i}. {escape(title)}</b>\n{escape(loc.summary(game))}\n<i>{escape(reason)}</i>"
+            f"<b>{i}. {game.icon} {escape(title)}</b>\n\n<blockquote>{escape(loc.summary(game))}\n<i>{escape(reason)}</i></blockquote>"
         )
-        rows.append([ui.menu_link("game." + game.key + "/suggestions", f"{game.icon}  {title}")])
-    rows.append(_back())
+        options.append(ui.menu_link("game." + game.key + "/suggestions", f"{game.icon} {i}"))
+    rows = [options, _back()] if options else [_back()]
     return ui.Screen(art.picks([g for g, _ in picks]), "\n\n".join(blocks), ui.markup(rows))
 
 
@@ -260,6 +247,7 @@ def _rivals(records, index):
     count = records[0]["total"] if records else 0
     title = msg("club.rivals_2")
     rows = []
+    direct, chat = [], []
     blocks = [f"👥 <b>{title}</b>"]
     if records:
         blocks.append(msg("club.tap_a_name_to_challenge"))
@@ -278,35 +266,25 @@ def _rivals(records, index):
         if r["coop_played"]:
             details.append(msg("club.co_op_wins") + f" {r['coop_wins']}/{r['coop_played']}")
         played = msg("club.games")
-        stamp = r["last_played"].astimezone(UTC).strftime("%d.%m.%y")
+        stamp = r["last_played"].astimezone(MSK).strftime("%d.%m.%y")
         blocks.append(
             f"<b>{number}. {user_html(name)}</b>  ·  {played} {r['played']}  ·  {stamp}\n"
             + "  ·  ".join(details)
         )
         token = r["token"]
-        rows.append(
-            [
-                ui.menu_link("challenge." + token, f"⚔️ {number}. {name}"),
-                ui.btn(msg("club.in_chat"), switch_inline_query=f"vs {token} "),
-            ]
-        )
-    pages = (count + _PER_PAGE - 1) // _PER_PAGE
-    if pages > 1:
-        rows.append(
-            [
-                ui.menu_link(f"rivals.{(index - 1) % pages}", "‹"),
-                ui.btn(f"{index + 1} / {pages}", "-"),
-                ui.menu_link(f"rivals.{(index + 1) % pages}", "›"),
-            ]
-        )
-    rows.append(_back())
+        direct.append(ui.menu_link("challenge." + token, f"⚔️ {number}"))
+        chat.append(ui.btn(f"💬 {number}", switch_inline_query=f"vs {token} "))
+    if records:
+        rows.extend([direct, chat])
+        rows.insert(0, [ui.pick("rivals", msg("nav.my_rivals"), style="primary")])
+    rows.append([ui.back()])
     return count, "\n\n".join(blocks), ui.markup(rows)
 
 
 async def screen(pool, profile, username) -> ui.Screen:
     """Private routes are validated by the controller. Keep PIL work off the event loop."""
     page = profile["page"]
-    day = datetime.now(UTC).date()
+    day = datetime.now(MSK).date()
     if page == "club":
         return await asyncio.to_thread(_club, day)
     if page == "daily":
@@ -322,4 +300,4 @@ async def screen(pool, profile, username) -> ui.Screen:
         return await asyncio.to_thread(_suggestions, picks)
     index = int(page.split(".")[1]) if page.startswith("rivals.") else 0
     count, text, buttons = await _page(pool, uid, index)
-    return ui.Screen(await asyncio.to_thread(art.rivals, count), text, buttons)
+    return ui.Screen(await asyncio.to_thread(art.rivals, count), text, buttons, rich=ui.rich_body(text))

@@ -54,6 +54,8 @@ class Runtime:
         self.uploader = BoardUploader(max_inflight=34 if webhook else 6)
         self.username = ""
         self.icons = {}
+        self.mini_covers = {}
+        self.mini_refresh = asyncio.Event()
         self.banners = BannerChoices()
         self.file_ids = OrderedDict()
         self.last_frame = OrderedDict()
@@ -93,7 +95,7 @@ class Runtime:
 
     def warm(self, artwork=None):
         artwork = artwork or {}
-        keys = [g.key for g in ALL] + ["series", "party"]
+        keys = [g.key for g in ALL] + list(picture.MODE_THUMBS)
         self.icons = {key: self.photos.cover(artwork.get(key) or picture.thumb(key)) for key in keys}
 
     async def health(self, req):

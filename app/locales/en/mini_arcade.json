@@ -1,0 +1,20 @@
+{
+  "guide": {
+    "slide": "Take turns sliding tiles into the gap □. A check mark means the tile is in place. You can still move it if it has an arrow. Finish with □ in the bottom right.",
+    "sudoku": "Use 1 to 4 once in each row, column and 2×2 box. Score 1 for a correct digit plus 1 for each group it completes. A mistake costs 1.",
+    "merge": "Tap two matching neighbors to score their sum. Across a row the sum stays in the second square. In a column it lands in the lower square. Tiles above drop down. Keep playing until no pairs remain.",
+    "pipes": "Connect 💧 to 🌱 through all 16 cells. Each tap turns a pipe clockwise by 90°. Blue shows the flow. The arrows show which way the endpoints face.",
+    "snake": "The head is round and the tail is square. 🟢 marks a free space, × a blocked direction. You can also move onto an apple or the tip of your tail. Eat 4 apples or trap your rival. After 40 moves, most apples wins."
+  },
+  "slide": "🎯 Make <b>123 / 456 / 78□</b> · {} moves left",
+  "slide_goal": "Tap a tile with an arrow.",
+  "digit": "Pick a number for 🔵. No repeats.",
+  "square": "Tap <b>+</b>. No repeats in a row, column or 2×2 box.",
+  "change_cell": "↩ Change square",
+  "merge": "Tap one of two matching neighbours.",
+  "neighbour": "Tap <b>›{0}</b> beside [{0}] for <b>+{1}</b>.",
+  "change_number": "↩ Change number",
+  "rotate": "Tap a pipe to rotate it ↻. Route water through every tile.",
+  "detour": "🌱 Water reached the sprout! Connect the dry tiles too.",
+  "snake": "Steer {} toward 🍎. Moves left · {}"
+}

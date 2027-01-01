@@ -43,6 +43,8 @@ def event(seq, uid, kind, value, lang="ru", mid=88):
 def app(sql, monkeypatch):
     monkeypatch.setenv("BOT_ADMIN_IDS", "100, 200,300")
     bot = AsyncMock()
+    bot.send_rich_message.return_value = NS(message_id=88)
+    bot.edit_message_text.return_value = True
     bot.send_photo.return_value = NS(message_id=88, photo=[])
     bot.edit_message_media.return_value = True
     rt = Runtime(bot, sql, "https://example.invalid")
@@ -52,19 +54,21 @@ def app(sql, monkeypatch):
 
 async def panel(app, uid):
     await app.screen(f"p:{uid}")
+    if await app.pool.fetchval("SELECT screen_rich FROM profiles WHERE uid=$1", uid):
+        return app.bot.edit_message_text.await_args.kwargs["rich_message"].html
     return app.bot.edit_message_media.await_args.kwargs["media"].caption
 
 
 async def test_auto_and_selected_language(app, sql):
     await app.act(event(1, 3, "message", "/settings", "zh-Hans"))
     await app.screen("p:3")
-    assert "设置" in app.bot.send_photo.await_args.kwargs["caption"]
+    assert "设置" in app.bot.send_rich_message.await_args.kwargs["rich_message"].html
     await app.act(event(2, 3, "callback_query", "p:lang.en", "zh"))
     assert "Settings" in await panel(app, 3)
     await app.act(event(3, 3, "callback_query", "p:news.on", "zh"))
     assert await sql.fetchval("SELECT news FROM profiles WHERE uid=3")
     await app.act(event(4, 3, "callback_query", "p:home", "zh"))
-    assert "games for two" in await panel(app, 3)
+    assert "45 games" in await panel(app, 3)
     await app.act(event(5, 3, "callback_query", "news:stop", mid=388))
     assert not await sql.fetchval("SELECT news FROM profiles WHERE uid=3")
     await app.act(event(6, 3, "callback_query", "p:news.on"))
@@ -73,25 +77,66 @@ async def test_auto_and_selected_language(app, sql):
     assert "My results" in await panel(app, 3)
 
 
-async def test_personal_language_and_pinned_board(app, sql):
+@pytest.mark.parametrize("first,other", [("ru", "en"), ("en", "zh"), ("zh", "ru")])
+async def test_layout_keeps_the_settings_language_until_a_new_command(app, sql, first, other):
+    def label(lang, key):
+        with loc.using(lang):
+            return loc.msg("mini.settings." + key)
+
+    await app.act(event(1, 3, "message", "/settings", first))
+    await app.screen("p:3")
+    await app.act(event(2, 3, "callback_query", "p:layout", other))
+    assert label(first, "title") in await panel(app, 3)
+    await app.act(event(3, 3, "callback_query", "p:layout.classic", other))
+    saved = app.bot.answer_callback_query.await_args.kwargs["text"]
+    assert label(first, "classic") in saved
+    assert label(first, "classic") in await panel(app, 3)
+    await app.act(event(4, 3, "callback_query", "p:settings", other))
+    with loc.using(first):
+        assert loc.msg("admin.settings") in await panel(app, 3)
+    await app.act(event(5, 3, "message", "/settings", other))
+    with loc.using(other):
+        assert loc.msg("admin.settings") in await panel(app, 3)
+    await app.act(event(6, 3, "callback_query", "p:lang." + first, other))
+    await app.act(event(7, 3, "callback_query", "p:layout", other))
+    assert label(first, "title") in await panel(app, 3)
+    await app.act(event(8, 3, "callback_query", "p:settings", other))
+    await app.act(event(9, 3, "callback_query", "p:lang.auto", other))
+    with loc.using(other):
+        assert loc.msg("admin.settings") in await panel(app, 3)
+    assert await sql.fetchval("SELECT preference IS NULL FROM bot_users WHERE uid=3")
+    assert await sql.fetchval("SELECT classic_boards FROM profiles WHERE uid=3")
+
+
+def inline_callback(seq, uid, data, lang):
+    cb = event(seq, uid, "callback_query", data, lang)
+    query = cb.callback_query.model_copy(update={"message": None, "inline_message_id": "inline"})
+    return cb.model_copy(update={"callback_query": query})
+
+
+@pytest.mark.parametrize("classic,photo", [(False, True), (False, False), (True, False)])
+async def test_personal_language_and_pinned_board(app, sql, classic, photo):
+    if photo:
+        app.uploader.prepare = AsyncMock(return_value="field_id")
     await app.act(event(1, 3, "inline_query", "fleet", "en-GB"))
     results = app.bot.answer_inline_query.await_args.args[1]
     assert "Join" in str(results[0].reply_markup)
     assert "&lt;A&gt;" in results[0].input_message_content.message_text
     assert await sql.fetchval("SELECT count(*) FROM profiles") == 0
-    cb = event(2, 4, "callback_query", results[0].id, "zh")
-    update = cb.model_copy(
-        update={
-            "callback_query": cb.callback_query.model_copy(
-                update={"message": None, "inline_message_id": "inline"}
-            )
-        }
-    )
-    await app.act(update)
+    if classic:
+        await sql.execute("INSERT INTO profiles(uid,name,classic_boards) VALUES(3,'A',true)")
+    await app.act(inline_callback(2, 4, results[0].id, "zh"))
     room = await db.game_by_id(sql, service.slot("inline"))
     assert room["locale"] == "en"
     await app.screen("m:" + room["id"])
-    assert "Next up" in app.bot.edit_message_media.await_args.kwargs["media"].caption
+    if classic:
+        assert "Next up" in app.bot.edit_message_media.await_args.kwargs["media"].caption
+    elif photo:
+        rich = app.bot.edit_message_text.await_args.kwargs["rich_message"]
+        assert "Up next" in rich.html and rich.media[0].media.media == "field_id"
+    else:
+        fallback = app.bot.edit_message_text.await_args.kwargs
+        assert fallback["rich_message"] is None and "Up next" in fallback["text"]
     await app.act(event(3, 4, "message", "/start match_" + room["id"], "zh"))
     await app.screen("p:4")
     assert "对手" in app.bot.send_photo.await_args.kwargs["caption"]
@@ -99,12 +144,74 @@ async def test_personal_language_and_pinned_board(app, sql):
     assert loc.language() == "ru"
 
 
+@pytest.mark.parametrize("key", [g.key for g in ALL])
+async def test_mini_cards_keep_each_players_language_across_clients(app, sql, key):
+    from app.catalog import GAMES
+
+    async def title(uid, expected, *, snapshot=None):
+        await app.screen(f"p:{uid}", snapshot=snapshot)
+        if snapshot:
+            caption = app.bot.edit_message_media.await_args.kwargs["media"].caption
+        else:
+            caption = app.bot.send_photo.await_args.kwargs["caption"]
+        with loc.using(expected):
+            assert loc.title(GAMES[key]) in caption
+
+    await sql.execute("INSERT INTO profiles(uid,name) VALUES(3,'A'),(4,'B')")
+    await app.act(event(1, 3, "inline_query", key, "en"))
+    offer = app.bot.answer_inline_query.await_args.args[1][0]
+    assert offer.id.endswith(":" + key)
+    await app.act(inline_callback(2, 4, offer.id, "zh-Hans"))
+    mid = service.slot("inline")
+
+    async def tap(seq, uid, action):
+        match = await db.game_by_id(sql, mid)
+        data = f"g:{mid}:{match['version']}:{action}"
+        await app.act(inline_callback(seq, uid, data, "ru"))
+
+    await title(3, "en")
+    await title(4, "zh")
+    # A different Telegram client reports Russian for both participants.
+    await tap(3, 3, "!who")
+    await tap(4, 4, "!who")
+    assert await sql.fetchval("SELECT count(*) FROM bot_users WHERE telegram_lang='ru'") == 2
+    await sql.execute("DELETE FROM delivery")
+    m = await db.game_by_id(sql, mid)
+    await db.notify(sql, m)
+    snapshots = {r["target"]: r for r in await db.claim_media(sql, 5, cards=True)}
+    for uid, expected in ((3, "en"), (4, "zh")):
+        await title(uid, expected, snapshot=snapshots[f"p:{uid}"])
+        with loc.using(expected):
+            assert loc.title(GAMES[key]) in await panel(app, uid)
+
+    await tap(5, 3, "!give")
+    await tap(6, 3, "!give")
+    result = (await db.game_by_id(sql, mid))["state"]["result"]
+    assert result == (4 if GAMES[key].cooperative else 1)
+    for uid, expected in ((3, "en"), (4, "zh")):
+        with loc.using(expected):
+            assert loc.title(GAMES[key]) in await panel(app, uid)
+
+    # A rematch swaps seats. Only an explicit preference overrides the original language.
+    await tap(7, 3, "!again")
+    await tap(8, 4, "!again")
+    assert (await db.game_by_id(sql, mid))["users"] == [4, 3]
+    await title(3, "en")
+    await title(4, "zh")
+    await sql.execute("UPDATE bot_users SET preference='ru' WHERE uid=3")
+    with loc.using("ru"):
+        assert loc.title(GAMES[key]) in await panel(app, 3)
+    with loc.using("zh"):
+        assert loc.title(GAMES[key]) in await panel(app, 4)
+    assert (await db.game_by_id(sql, mid))["locale"] == "en"
+
+
 async def test_admin_access_and_actions(app, sql):
     assert all(audience.admin(x) for x in (100, 200, 300))
     assert not audience.admin(1)
     await app.act(event(1, 1, "message", "/admin"))
     await app.screen("p:1")
-    assert "a:home" not in str(app.bot.send_photo.await_args.kwargs["reply_markup"])
+    assert "a:home" not in str(app.bot.send_rich_message.await_args.kwargs["reply_markup"])
     await app.act(event(2, 1, "callback_query", "a:home"))
     assert await sql.fetchval("SELECT page FROM profiles WHERE uid=1") == "home"
     await app.act(event(3, 100, "message", "/admin"))

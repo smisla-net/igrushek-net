@@ -34,11 +34,11 @@ def action(m, suffix):
 async def test_bare_username_shows_whole_catalog(sql, q):
     choices = await find(sql, q)
     keys = [x.id.split(":")[-1] for x in choices]
-    assert keys[1:3] == ["series", "party"]
+    assert keys[:4] == ["daily", "series", "party", "categories"]
     assert "Игра дня" in choices[0].title
-    assert keys[3:] == [g.key for g in search("") if g.key != keys[0]]
-    assert len(set(keys)) == len(choices) == len(GAMES) + 2 <= 50
-    assert all("Правила" in x.reply_markup.inline_keyboard[0][-1].text for x in choices[:1] + choices[3:])
+    assert keys[4:] == [g.key for g in search("")]
+    assert len({c.id for c in choices}) == len(choices) == len(GAMES) + 4 <= 50
+    assert all("Правила" in x.reply_markup.inline_keyboard[0][-1].text for x in choices[:1] + choices[4:])
 
 
 async def test_all_sample_boards_on_one_card(sql):
@@ -55,9 +55,12 @@ async def test_all_sample_boards_on_one_card(sql):
         assert pair.names == ["Alex · автор", "Alex · гость"]
         assert pair.headline(m["state"]) in screen.text
         for seat in (0, 1):
-            assert (await press(sql, seat, action(m, "!who")))[0].startswith("Вы " + pair.label(seat))
+            assert (await press(sql, seat, action(m, "!who")))[0].startswith("Ты " + pair.label(seat))
         assert (await press(sql, 1, "r:" + game.key))[0] == players.public_rules(game.rules)
-        assert (await press(sql, 1, action(m, "!rules")))[0] == pair.translate(game.rules)
+        rules, alert = await press(sql, 1, action(m, "!rules"))
+        assert alert and rules == service.match_rules(m)
+        # Longer rules use a protected ephemeral message instead of a short alert.
+        assert rules.strip() and len(rules.encode("utf-16-le")) < 2 * 4096
         assert sum(map(len, screen.keyboard.inline_keyboard)) <= 100
         await press(sql, i % 2, action(m, "!next"))
         with pytest.raises(Invalid):
@@ -77,10 +80,13 @@ async def test_practice_finish_and_reuse_personal_offer(sql):
         await press(sql, i % 2, action(await current(sql), pos))
     finished = await current(sql)
     assert finished["state"]["result"] == 0
+    assert finished["state"]["_mini"] == "rich"
     assert not await sql.fetchval("SELECT count(*) FROM scores")
     assert not await sql.fetchval("SELECT count(*) FROM match_history")
     await press(sql, 1, action(finished, "!reset"))
-    assert "result" not in (await current(sql))["state"]
+    reset = await current(sql)
+    assert "result" not in reset["state"]
+    assert reset["state"]["_mini"] == "rich"
     assert (await db.game_by_id(sql, service.slot("second")))["version"] == 1
 
 
@@ -112,7 +118,7 @@ async def test_whose_turn_when_names_match(sql):
     await press(sql, 1, offer.id)
     for seat in [0, 1]:
         match = await current(sql)
-        assert "Сейчас ваш ход." in (await press(sql, seat, action(match, "!who")))[0]
+        assert "Сейчас твой ход." in (await press(sql, seat, action(match, "!who")))[0]
         other, popup = await press(sql, 1 - seat, action(match, "!who"))
         assert popup and other.endswith(f"Сейчас ходит {players.Players.of(match).label(seat)}.")
         await press(sql, seat, action(match, ["a1", "b2"][seat]))
@@ -154,7 +160,7 @@ async def test_preferences_are_private_and_only_affect_new_games(sql):
     await profile_press(sql, 1, "train.ttt")
     page = await sql.fetchval("SELECT page FROM profiles WHERE uid=$1", USERS[1].id)
     training = await db.game_by_id(sql, page[5:])
-    assert "🐸 Ваш ход" in ui.match_screen(training).text
+    assert "🐸 Твой ход" in ui.match_screen(training).text
     await profile_press(sql, 1, "animal.random")
     assert await sql.fetchval("SELECT animal FROM profiles WHERE uid=$1", USERS[1].id) is None
 
@@ -199,7 +205,7 @@ async def test_fast_input_is_bound_to_a_single_attempt_and_preserves_secret(sql)
     text = ui.match_screen(m).text
     assert "Сейчас ходит 🦊 Alex · гость" in text and "🐻 146" in text
     assert "412" not in text and "312" not in text
-    assert "Сейчас ваш ход" in (await press(sql, 1, action(m, "!who")))[0]
+    assert "Сейчас твой ход" in (await press(sql, 1, action(m, "!who")))[0]
     assert "412" in (await press(sql, 0, action(m, "?notes")))[0]  # available off turn
     await press(sql, 1, action(m, "5"))
     with pytest.raises(Invalid):
@@ -234,6 +240,12 @@ def test_legacy_cipher_resignation_and_stable_icons(partial):
 
 
 async def test_same_message_game_change_requires_the_other_user_and_keeps_history(sql):
+    # Switching to a different photo game in the same message is a classic control.
+    await sql.execute(
+        "INSERT INTO profiles(uid,name,classic_boards,auto_cards) VALUES($1,$2,true,false)",
+        USERS[0].id,
+        USERS[0].first_name,
+    )
     (entry,) = await find(sql, "ttt")
     await press(sql, 1, entry.id)
     for i, pos in enumerate(["a1", "b1", "a2", "b2", "a3"]):

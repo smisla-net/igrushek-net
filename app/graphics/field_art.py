@@ -64,7 +64,9 @@ def paint_cell(im, d, token, x, y, k, even, chess, *, pipes=False):
             font=font(int(k * 0.87), "Symbols"),
             anchor="mm",
             fill=PRINT["paper"] if u < 6 else INK,
-            stroke_width=2,
+            # At phone width the outline must still separate a white pawn
+            # from a light square, or a black bishop from a dark square.
+            stroke_width=max(2, min(4, round(k / 27))),
             stroke_fill=PRINT["cutout"] if u >= 6 else INK,
         )
     elif token in ("⚫", "⚪"):

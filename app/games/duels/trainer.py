@@ -92,6 +92,8 @@ def _bluff(s: State, options: list[str]) -> str:
 
 def _auction(s: State, options: list[str]) -> str:
     cash = s["cash"][1]
+    if not cash:
+        return "0"
     remaining = len(s["lots"]) - s["rounds"]
     if remaining == 1:
         return "all"

@@ -1,7 +1,7 @@
 {
   "game_club": "🏆 游戏俱乐部",
   "daily_game": "☀️ 今日游戏",
-  "settings": "🌐 设置 · Language",
+  "settings": "⚙️ 设置",
   "move": "move",
   "open_settings_first": "请先打开设置。",
   "unsubscribed": "已退订",
@@ -48,7 +48,7 @@
   "any_of_six": "🎲 随机匹配",
   "admin_test": "🛠 管理员测试 · ❌",
   "challenge": "挑战",
-  "pick_a_game_and_share": "选择游戏并分享链接。若对方已开启邀请提醒，机器人也会通知对方。",
+  "pick_a_game_and_share": "选择游戏编号或系列赛，再分享链接。点击「发到聊天」可为你们两人选择任意游戏。",
   "all_games_in_chat": "💬 聊天中选择更多游戏",
   "rivals": "‹ 对手",
   "just_for_two": "仅限两人",

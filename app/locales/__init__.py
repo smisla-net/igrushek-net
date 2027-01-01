@@ -6,6 +6,7 @@ from functools import cache
 
 from app.model import View
 
+from . import coordinates
 from .resources import lookup, phrases, read
 
 EXAMPLES = {
@@ -67,19 +68,19 @@ def translate(key, text):
     return games()[key].translate(key, str(text), language())
 
 
-def local_view(key, view):
-    if language() == "ru":
+def local_view(key, view, *, axis=None):
+    if language() == "ru" and axis != "latin":
         return view
 
     def tx(s):
-        return translate(key, str(s))
+        return coordinates.notation(translate(key, str(s)), axis)
 
     return View(
         tx(view.status),
         [[(tx(label), action) for label, action in row] for row in view.rows],
         [[tx(cell) for cell in row] for row in view.grid],
         [tx(line) for line in view.lines],
-        view.coords,
+        "latin" if view.coords == "ru" and axis == "latin" else view.coords,
     )
 
 

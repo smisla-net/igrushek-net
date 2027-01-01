@@ -73,6 +73,13 @@ class Channel:
                 runtime.media[0].changed.set()
             elif kind == "commit":
                 runtime.notify_media(*args)
+            elif kind == "mini_cover" and ready is not None:
+                key, fid = args
+                runtime.mini_covers[key] = fid
+            elif kind == "mini_reject" and ready is None:
+                from app.delivery import mini_covers
+
+                mini_covers.forget(runtime, *args)
             elif observe:
                 observe(kind, *args)
             else:
@@ -183,12 +190,14 @@ async def run_lanes(runtime, channel, *, production=False):
         tasks.extend(group.create_task(runtime.worker(inline_only=mode)) for mode in WORKER_MODES)
         if production:
             from app.club import reminders
+            from app.delivery import mini_covers
             from app.management import broadcast
 
             runtime.replies = set()
             tasks.extend(
                 (
                     group.create_task(runtime.uploader.run(runtime.bot.id)),
+                    group.create_task(mini_covers.maintain(runtime, channel.send)),
                     group.create_task(broadcast.worker(runtime.pool, runtime.bot)),
                     group.create_task(
                         reminders.worker(runtime.pool, runtime.bot, renderer=runtime.renderer)

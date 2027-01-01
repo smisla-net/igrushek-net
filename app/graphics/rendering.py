@@ -89,9 +89,9 @@ class Renderer:
         from app.graphics import picture
 
         with capture(self):
-            jobs = [picture.thumb(key) for key in ("series", "party")]
+            jobs = [picture.thumb(key) for key in picture.MODE_THUMBS]
         return dict(
-            zip(("series", "party"), await asyncio.gather(*(self.draw(job) for job in jobs)), strict=True)
+            zip(picture.MODE_THUMBS, await asyncio.gather(*(self.draw(job) for job in jobs)), strict=True)
         )
 
     async def draw(self, job: Artwork):

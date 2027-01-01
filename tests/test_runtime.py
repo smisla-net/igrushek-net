@@ -1,7 +1,8 @@
 """Telegram's JSON update format through PostgreSQL and back to aiogram requests."""
 
+import re
 from types import SimpleNamespace as NS
-from unittest.mock import Mock, create_autospec
+from unittest.mock import AsyncMock, Mock, create_autospec
 
 import pytest
 from aiogram import Bot
@@ -9,7 +10,7 @@ from aiogram.types import Update
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from app import db
+from app import db, locales
 from app.delivery import inline_board
 from app.delivery.media import Photos
 from app.delivery.telegram import Runtime
@@ -68,7 +69,9 @@ async def test_rate_limited_tap_uses_telegram_locale_without_profile_lookup(loca
 @pytest.fixture
 def live(sql):
     bot = create_autospec(Bot, instance=True, spec_set=True)
-    bot.send_photo.return_value = NS(message_id=178, photo=[])
+    bot.send_rich_message.return_value = NS(message_id=178)
+    bot.edit_message_text.return_value = True
+    bot.send_photo.return_value = NS(message_id=179, photo=[])
     bot.edit_message_media.return_value = True
     runtime = Runtime(bot, sql, BASE)
     runtime.username = "SampleBot"
@@ -91,14 +94,22 @@ async def test_private_one_card_repeated_command_search_and_group(live):
     await live.act(message(12, "море", chat={"id": -345, "type": "group"}))
     await live.act(message(13, "текст", via_bot={"id": 99, "is_bot": True, "first_name": "Бот"}))
     assert live.bot.delete_message.await_count == 2
-    assert live.bot.send_photo.await_count == 1
-    req = live.bot.edit_message_media.await_args.kwargs
-    assert req["message_id"] == 178 and "Морской бой" in req["media"].caption
+    assert live.bot.send_rich_message.await_count == 1
+    req = live.bot.edit_message_text.await_args.kwargs
+    assert req["message_id"] == 178 and "Морской бой" in req["rich_message"].html
     assert req["reply_markup"].inline_keyboard[0][0].switch_inline_query == "fleet"
     assert not await db.claim(live.pool)
 
 
-async def publish(live, query):
+async def choose_classic(live):
+    await live.pool.execute(
+        "INSERT INTO profiles(uid,name,classic_boards,auto_cards) VALUES($1,$2,true,false)",
+        USER["id"],
+        USER["first_name"],
+    )
+
+
+async def publish(live, query, *, mini=False):
     await live.act(
         update(
             1,
@@ -119,12 +130,16 @@ async def publish(live, query):
             },
         )
     )
-    await flush(live)
-    assert live.bot.edit_message_media.await_args.kwargs["inline_message_id"] == CARD
+    if mini:
+        assert not await db.claim(live.pool)
+    else:
+        await flush(live)
+        assert live.bot.edit_message_media.await_args.kwargs["inline_message_id"] == CARD
     return result.id
 
 
 async def test_uncertain_inline_edit_repairs_latest_board_after_more_moves(live):
+    await choose_classic(live)
     code = await publish(live, "ttt")
     await live.act(button(3, code, FRIEND))
     bot = live.bot
@@ -167,34 +182,50 @@ async def test_uncertain_inline_edit_repairs_latest_board_after_more_moves(live)
     assert bot.edit_message_media.await_args.kwargs["media"].media != resent["media"].media
 
 
-async def test_two_users_never_started_the_bot(live):
-    code = await publish(live, "ttt")
+@pytest.mark.parametrize(("query", "winner"), [("ttt", "Аня"), ("misere", "Боря")])
+@pytest.mark.parametrize("classic", [False, True])
+async def test_inline_duel_without_a_private_chat(live, query, winner, classic):
+    if classic:
+        await choose_classic(live)
+    else:
+        live.uploader.prepare = AsyncMock(return_value="card")
+    code = await publish(live, query, mini=not classic)
     await live.act(button(3, code, FRIEND))
     await flush(live)
     for i, (seat, pos) in enumerate(
         [(USER, "a1"), (FRIEND, "b1"), (USER, "a2"), (FRIEND, "b2"), (USER, "a3")], 4
     ):
-        req = live.bot.edit_message_media.await_args.kwargs
-        assert req["media"].media.startswith(BASE + "/media/")
-        data = next(
-            b.callback_data
-            for r in req["reply_markup"].inline_keyboard
-            for b in r
-            if (b.callback_data or "").endswith(":" + pos)
-        )
+        if not classic:
+            req = live.bot.edit_message_text.await_args.kwargs
+            assert req["inline_message_id"] == CARD
+            actions = re.findall(r' data="([^"]+)"', req["rich_message"].html)
+        else:
+            req = live.bot.edit_message_media.await_args.kwargs
+            assert req["media"].media.startswith(BASE + "/media/")
+            actions = [b.callback_data for r in req["reply_markup"].inline_keyboard for b in r]
+        data = next(a for a in actions if a and a.endswith(":" + pos))
         await live.act(button(i, data, seat))
         await flush(live)
-    outcome = live.bot.edit_message_media.await_args.kwargs["media"].caption
-    assert "Победа · " in outcome and " Аня" in outcome
-    assert not await live.pool.fetchval("SELECT count(*) FROM profiles")
+    if not classic:
+        live.bot.edit_message_media.assert_not_awaited()
+        outcome = live.bot.edit_message_text.await_args.kwargs["rich_message"].html
+    else:
+        outcome = live.bot.edit_message_media.await_args.kwargs["media"].caption
+    assert "Победа · " in outcome and " " + winner in outcome
+    assert await live.pool.fetchval("SELECT count(*) FROM profiles") == int(classic)
     assert await live.pool.fetchval("SELECT sum(wins) FROM scores") == 1
     live.bot.send_photo.assert_not_awaited()
     live.bot.send_message.assert_not_awaited()
     live.bot.delete_message.assert_not_awaited()
 
 
-async def test_inline_practice_only_author_can_play_and_no_score(live):
-    code = await publish(live, "бот ttt")
+@pytest.mark.parametrize("classic", [False, True])
+async def test_inline_practice_only_author_can_play_and_no_score(live, classic):
+    if classic:
+        await choose_classic(live)
+    else:
+        live.uploader.prepare = AsyncMock(return_value="card")
+    code = await publish(live, "бот ttt", mini=not classic)
     await live.act(button(3, code, FRIEND))
     assert not await db.claim(live.pool)
     await live.act(button(4, code))
@@ -208,7 +239,9 @@ async def test_inline_practice_only_author_can_play_and_no_score(live):
     await live.act(button(7, f"g:{mid}:2:!give"))
     await live.act(button(8, f"g:{mid}:3:!again"))
     await flush(live)
-    assert "result" not in (await db.game_by_id(live.pool, mid))["state"]
+    replay = (await db.game_by_id(live.pool, mid))["state"]
+    assert "result" not in replay
+    assert replay.get("_mini") == (None if classic else "rich")
     assert not await live.pool.fetchval("SELECT count(*) FROM scores")
 
 
@@ -227,8 +260,11 @@ async def test_temporary_media_path_and_expiry():
             assert (await http.get(missing)).status == 404
 
 
-async def test_anonymous_media_server_never_receives_fleet(live):
-    code = await publish(live, "fleet")
+@pytest.mark.parametrize("classic", [False, True])
+async def test_anonymous_media_server_never_receives_fleet(live, classic):
+    if classic:
+        await choose_classic(live)
+    code = await publish(live, "fleet", mini=not classic)
     await live.act(button(3, code, FRIEND))
     await flush(live)
     cache = live.photos.size
@@ -240,36 +276,92 @@ async def test_anonymous_media_server_never_receives_fleet(live):
     req = live.bot.send_photo.await_args.kwargs
     assert req["chat_id"] is None
     assert req["ephemeral_message_parameters"].callback_query_id == "5"
+    hint = live.bot.answer_callback_query.await_args.kwargs
+    assert not hint["show_alert"] and locales.msg("mini_tactics.fleet") in hint["text"]
     assert req["photo"].data.startswith(b"\xff\xd8")
     assert live.photos.size == cache
     assert not await db.claim(live.pool)
 
 
-async def test_private_whole_word_edits_the_same_message(live):
+@pytest.mark.parametrize("classic", [False, True])
+async def test_private_whole_word_edits_the_same_message(live, classic):
+    if classic:
+        await choose_classic(live)
     await live.act(message(1, "/start"))
     await flush(live)
 
     async def tap(uid, data):
-        panel = {"message_id": 178, "date": 1234567, "chat": CHAT}
+        panel = {"message_id": 178 if uid == 2 or not classic else 179, "date": 1234567, "chat": CHAT}
         cb = {"id": str(uid), "from": USER, "chat_instance": "bot", "message": panel, "data": data}
         await live.act(update(uid, callback_query=cb))
         await flush(live)
 
     await tap(2, "p:train.letters")
     m = await live.pool.fetchrow("SELECT * FROM matches")
-    await tap(3, f"g:{m['id']}:0:~open")
+    assert m["state"].get("_mini") == (None if classic else "rich")
+    await tap(3, f"g:{m['id']}:0:" + ("~open" if classic else "d.open"))
+
+    def body():
+        if classic:
+            return live.bot.edit_message_media.await_args.kwargs["media"].caption
+        return live.bot.edit_message_text.await_args.kwargs["rich_message"].html
+
     await live.act(message(4, "!"))
     await flush(live)
-    assert "⚠" in live.bot.edit_message_media.await_args.kwargs["media"].caption
+    assert "⚠" in body()
+    assert (await db.game_by_id(live.pool, m["id"]))["state"]["_input_error"]
     await live.act(message(5, m["state"]["word"]))
     await flush(live)
-    assert "Победа" in live.bot.edit_message_media.await_args.kwargs["media"].caption
-    assert live.bot.send_photo.await_count == 1 and live.bot.delete_message.await_count == 3
+    assert "Победа" in body()
+    assert live.bot.send_photo.await_count == int(classic)
+    assert live.bot.delete_message.await_count == 3 + int(classic)
+    edit = live.bot.edit_message_media if classic else live.bot.edit_message_text
+    assert edit.await_args.kwargs["message_id"] == (179 if classic else 178)
+
+
+async def test_settings_preview_through_private_telegram_panel(live):
+    """Use only the button data the bot actually emitted across rich/photo swaps."""
+    await live.act(message(1, "/settings"))
+    await flush(live)
+
+    def controls(method):
+        return [
+            b.callback_data
+            for row in method.await_args.kwargs["reply_markup"].inline_keyboard
+            for b in row
+            if b.callback_data
+        ]
+
+    async def press(event_id, method, suffix):
+        screen_id = await live.pool.fetchval("SELECT screen FROM profiles WHERE uid=$1", USER["id"])
+        panel = {"message_id": screen_id, "date": 1234567, "chat": CHAT}
+        data = next(key for key in controls(method) if key.endswith(suffix))
+        cb = {"id": str(event_id), "from": USER, "chat_instance": "bot", "message": panel, "data": data}
+        await live.act(update(event_id, callback_query=cb))
+        await flush(live)
+
+    bot = live.bot
+    await press(2, bot.send_rich_message, "p:layout")
+    await press(3, bot.edit_message_text, "p:look.chess")
+    await press(4, bot.edit_message_text, "p:demo.chess")
+    await press(5, bot.send_photo, ":se2")
+    await press(6, bot.edit_message_media, ":me2e4")
+    await press(7, bot.edit_message_media, ":!switch")
+    assert "Ход чёрных" in bot.send_rich_message.await_args.kwargs["rich_message"].html
+    await press(8, bot.send_rich_message, ":!keys")
+    await press(9, bot.edit_message_text, ":se7")
+    assert any(data.endswith("me7e5") for data in controls(bot.edit_message_text))
+    await press(10, bot.edit_message_text, ":!use")
+    assert await live.pool.fetchval("SELECT layout_games FROM profiles") == {"chess": "mini"}
+    assert not await live.pool.fetchval("SELECT count(*) FROM matches")
+    assert not await live.pool.fetchval("SELECT count(*) FROM scores")
+    assert not live.photos.size
 
 
 async def test_slow_inline_edit_logs_only_timings(live, caplog, monkeypatch):
 
     ticks = iter([100.0, 100.1, 104.5])
+    await choose_classic(live)
     await publish(live, "ttt")
     match = await live.pool.fetchrow("SELECT id FROM matches")
     # A replay with an unchanged JPEG edits only the caption.
@@ -288,6 +380,7 @@ async def test_controls_do_not_wait_for_media_or_block_the_next_move(live, monke
     # Hang the first board download. A move using its early buttons must
     # immediately reach the other player and survive completion of the old JPEG.
     monkeypatch.setattr(inline_board, "RECHECK_DELAY", 20)
+    await choose_classic(live)
     code = await publish(live, "ttt")
     await live.act(button(3, code, FRIEND))
     item = await db.claim(live.pool, inline_only=True)

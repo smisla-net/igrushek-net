@@ -43,8 +43,8 @@ def test_wave_two_keyboards_same_card_and_reveal():
     for x, y in zip("ёжик", "ежик", strict=True):
         for seat, char in enumerate((x, y)):
             drafts.edit(WAVE, s, seat, "~" + char)
-    assert drafts.edit(WAVE, s, 0, "~show") == ("Ваше слово · ЁЖИК", True)
-    assert drafts.edit(WAVE, s, 1, "~show") == ("Ваше слово · ЕЖИК", True)
+    assert drafts.edit(WAVE, s, 0, "~show") == ("Черновик · ЁЖИК", True)
+    assert drafts.edit(WAVE, s, 1, "~show") == ("Черновик · ЕЖИК", True)
     assert _screen(s) == opening
     _confirm(s, 1)
     assert s["_drafts"] == ["ёжик", ""]

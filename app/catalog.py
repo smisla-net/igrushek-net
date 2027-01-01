@@ -90,6 +90,15 @@ def search(q):
     phrase = normalize(q)
     if phrase in GAMES:
         return [GAMES[phrase]]
+    # Telegram category buttons use tagged, disjoint catalogue shelves. Plain
+    # searches keep the broader "together" and "words" filters, including hybrids.
+    tag, _, remaining = phrase.partition(" ")
+    category = _SECTION_ALIASES.get(tag[1:]) if tag.startswith("#") else None
+    if category:
+        phrase = remaining
+        if phrase in GAMES:
+            game = GAMES[phrase]
+            return [game] if game.category == category else []
     sections = {
         "coop": lambda g: g.cooperative,
         "duel": lambda g: not g.cooperative,
@@ -105,7 +114,7 @@ def search(q):
     words = phrase.split()
     hits = []
     for g in ALL:
-        if section and not section(g):
+        if (category and g.category != category) or (section and not section(g)):
             continue
         title, aliases, description = _INDEX[g.key]
         if words and (loc.language() != "ru" or re.search(r"[a-z\u3400-\u9fff]", phrase)):

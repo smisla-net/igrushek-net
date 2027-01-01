@@ -1,0 +1,48 @@
+{
+  "place": {
+    "tttfour": "Tap {1} to place {0}. Line up four.",
+    "tttfive": "Put {0} on {1}. Line up four.",
+    "gomoku": "Tap {1}. Get five {0} in a row.",
+    "echo": "Place {0} on {1}. Line up three before they fade.",
+    "misere": "Put {0} on {1}. Avoid three in a row!"
+  },
+  "fade": "Place {} on •. Your mark with ⏳ will disappear.",
+  "flip": "Put {} on 🟢 to trap opposing discs.",
+  "pass": "{} passes. Put {} on 🟢 again.",
+  "connect": "Tap ✳️ between 🟠 dots. Close a box to go again.",
+  "extra": "+{}! Go again. Tap ✳️.",
+  "check": "Check! Protect your king {}.",
+  "choose_checker": "Choose {}, then 🟢.",
+  "forced": "Capture required. Tap {}, then 🟢.",
+  "giveaway": "Tap {}. Lose all your pieces to win.",
+  "guide": {
+    "tttfour": "Fill a whole row, column or diagonal with your marks. The winning line turns green.",
+    "tttfive": "On this 5×5 board you only need four in a line. Rows, columns and diagonals count.",
+    "gomoku": "Get at least five marks in a row, column or diagonal. Block your opponent when they have four.",
+    "echo": "Line up three marks. Placing a fourth removes your oldest mark ⏳. You cannot play on that spot while it is occupied.",
+    "misere": "Avoid lining up three of your own marks, even diagonally. Whoever makes the line loses. The losing line turns orange.",
+    "chess": "Your side faces you on your turn. Pick a piece by its square, then its destination. Blue marks your choice, green marks legal moves. × means capture. Win by checkmate.",
+    "draughts": "🔘 marks a playable piece and 👑 a playable king. The board turns to put your pieces at the bottom on your turn. Move diagonally forward and capture either way. Complete all jumps with the same piece. ❎ is already taken. A piece reaching the far edge becomes a king immediately. Leave your opponent no moves.",
+    "giveaway": "The board turns to put your pieces at the bottom on your turn. 🔘 marks a playable piece and 👑 a playable king. Win by losing all your pieces or running out of moves. Captures are required. Continue jumping with the same piece. ❎ is already taken.",
+    "pool": "🔘 marks a playable piece and 👑 a playable king. Black moves first. The board turns to put your pieces at the bottom on your turn. Complete all jumps, even backwards. ❎ is already taken. Only pieces ending a turn at the far edge become kings. Leave your opponent no moves.",
+    "reversi": "Tap 🟢 to trap and flip discs between yours in a row, column or diagonal. A player without a move passes automatically. The player with the most discs wins.",
+    "boxes": "Tap ✳️ between 🟠 dots to add a side 🟧. The fourth side earns a box and another turn. Your animal marks your boxes. Claim more than your opponent."
+  },
+  "choose_white": "⚪ Tap a white piece. Pawns move up.",
+  "choose_black": "⚫ Tap a black piece. Pawns move up.",
+  "oldest": "Your {0} {1} will disappear after your move.\n{2}",
+  "place_now": "Tap • to line up three with your other two marks.",
+  "place_later": "On your turn, tap • to line up three.",
+  "cell": {
+    "0": "at the top left",
+    "1": "at the top centre",
+    "2": "at the top right",
+    "3": "on the middle left",
+    "4": "in the centre",
+    "5": "on the middle right",
+    "6": "at the bottom left",
+    "7": "at the bottom centre",
+    "8": "at the bottom right"
+  },
+  "man_or_king": "🔘 or 👑"
+}

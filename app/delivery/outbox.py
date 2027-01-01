@@ -14,7 +14,7 @@ from aiogram.exceptions import (
 )
 
 from app import db
-from app.delivery.turn_queue import WritePaused
+from app.delivery.turn_queue import EditUnconfirmed, WritePaused
 
 from .updates import location
 
@@ -154,14 +154,22 @@ async def deliver(rt: Runtime, item, *, interactive=False, controls_only=False):
                     kind == "failed to get http" and target.startswith("m:") and not item["tries"]
                 )
                 retry = 0 if fast_retry else 2 ** item["tries"]
-    except TelegramNetworkError, TimeoutError:
-        retry = min(40, 2 ** min(6, item["tries"]))
+    except (TelegramNetworkError, TimeoutError) as exc:
+        immediate = isinstance(exc, EditUnconfirmed) and not item["tries"]
+        retry = 0 if immediate else min(40, 2 ** min(6, item["tries"]))
         rt.monitor.events["timeout"] += 1
         log.warning("delivery network timeout type=%s retry=%ds", target[:1], retry)
         if target.startswith("m:"):
             # The server may still complete the upload after our timeout.
             # Both retries render the newest revision, never a saved frame.
             await db.finish(rt.pool, item, retry, uncertain=True)
+            if immediate:
+                # A retry is no longer a fresh turn. Wake the regular outbox
+                # in its owning process, preserving the lease and repair timer.
+                if rt.outbound:
+                    rt.outbound("commit", None, False, False)
+                else:
+                    rt.signal.set()
             return
     except Exception as exc:  # noqa: BLE001 - isolate a failed Telegram operation without logging secrets
         rt.monitor.events["error"] += 1

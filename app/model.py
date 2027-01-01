@@ -20,7 +20,7 @@ class View:
     rows: Rows = field(default_factory=list)  # <=8 per row, <= 80 total. No secrets.
     grid: list[list[str]] = field(default_factory=list)  # public banner cells. empty string = empty
     lines: list[str] = field(default_factory=list)  # 1-4 lines public live banner stats or prompts
-    coords: Literal["ru", "chess"] | None = None  # optional board axes, А1 at top or a1 at bottom
+    coords: Literal["ru", "latin", "chess", "chess_flip"] | None = None
 
 
 @dataclass(frozen=True)

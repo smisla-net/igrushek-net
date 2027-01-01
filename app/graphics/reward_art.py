@@ -102,7 +102,9 @@ def collection(title, items):
 
 @artwork
 def week(title, date_span, stats, days):
-    im = _header(title, date_span + "   UTC", pose("run", "flight", "victory", "playpad"), 826)
+    im = _header(
+        title, date_span + "   " + msg("nav.msk"), pose("run", "flight", "victory", "playpad"), 826
+    )
     d = ImageDraw.Draw(im)
     d.rounded_rectangle((PAD, 305, W - PAD, 447), 28, INK)
     for i, (label, value) in enumerate(

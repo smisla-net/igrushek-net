@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from pydantic import Field
 
 __all__ = ["html", "keyboard", "protect", "unprotect"]
 
@@ -19,11 +20,14 @@ __all__ = ["html", "keyboard", "protect", "unprotect"]
 _REGISTRY = json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))
 _ICONS = _REGISTRY["icons"]
 _GAMES = _REGISTRY["games"]
+_DIGITS = _REGISTRY["digits"]
 _KEYS = {
     symbol.replace("\ufe0f", ""): key
     for key, (_, glyph, _, *aliases) in _ICONS.items()
     for symbol in (glyph, *aliases)
 }
+# The pilot uses the recycling symbol as a compact attempt counter.
+_KEYS["♻"] = "ui.sync"
 _TAGS = {
     key: f'<tg-emoji emoji-id="{ident}">{fallback}</tg-emoji>'
     for key, (ident, _, fallback, *_) in _ICONS.items()
@@ -106,6 +110,9 @@ _MENU = {
     "home": "ui.home",
     "help": "ui.help",
     "settings": "ui.settings",
+    "layout.mini": "ui.chat",
+    "layout.classic": "ui.keyboard",
+    "layout.games": "ui.help",
     "stats": "ui.trophy",
     "animal": "ui.paw",
     "random": "ui.dice",
@@ -124,7 +131,10 @@ _MENU = {
 }
 _ACTIONS = {
     "!rules": "ui.book",
+    "!example": "emoji.click",
     "!who": "ui.profile",
+    "!keys": "ui.keyboard",
+    "!rich": "ui.chat",
     "!sync": "ui.sync",
     "!tip": "ui.idea",
     "!give": "emoji.out",
@@ -187,6 +197,13 @@ _ROUTE = {"ex": "emoji.click", "r": "ui.book", "hr": "ui.book", "j": "ui.play", 
 def _button_key(button: InlineKeyboardButton, candidate: str | None) -> str | None:
     data = button.callback_data or ""
     route, _, value = data.partition(":")
+    if data in {"p:news.on", "p:news.off", "p:cards.on", "p:cards.off"} or (
+        route == "n"
+        and value.partition(".")[0] in {"turn", "weekly", "invite"}
+        and value.partition(".")[2] in {"0", "1"}
+    ):
+        # The action describes the next state. Show the current one.
+        return "ui.switch-on" if value.endswith((".off", ".0")) else "ui.switch-off"
     if route == "g":
         # Use an allowlist here. Legal targets and pieces on the actual
         # keyboard must always stay aligned, even when they have text labels.
@@ -247,7 +264,52 @@ def _decorate_button(button: InlineKeyboardButton) -> InlineKeyboardButton:
     return button.model_copy(update={"text": text, "icon_custom_emoji_id": _ICONS[key][0]})
 
 
+class BoardKeyboard(InlineKeyboardMarkup):
+    """Local hint for the delivery middleware, never a Telegram field."""
+
+    board_game: str = Field(exclude=True, repr=False)
+    black_to_move: bool = Field(default=False, exclude=True, repr=False)
+
+
+def _board_button(board, button):
+    # This function runs only on the custom-emoji copy. On a rights failure
+    # the untouched, fully labelled keyboard is sent by StudioDelivery.
+    if button.icon_custom_emoji_id or button.disabled is not None:
+        return button
+    action = (button.callback_data or "").rsplit(":", 1)[-1]
+    label = button.text
+    game = board.board_game
+    if action == "!rich":
+        return button.model_copy(update={"icon_custom_emoji_id": _ICONS["ui.eye"][0]})
+    if game == "chess":
+        piece, _, square = label.partition(" ")
+        if piece == "♙" and board.black_to_move:
+            piece = "♟"
+        if piece in "♔♕♖♗♘♙♚♛♜♝♞♟" and len(piece) == 1 and square and action.startswith(("s", "p")):
+            return button.model_copy(
+                update={"text": square, "icon_custom_emoji_id": _ICONS[_KEYS[piece]][0]}
+            )
+        if action.startswith("m") and label.startswith("× "):
+            return button.model_copy(update={"icon_custom_emoji_id": _ICONS["ui.target"][0]})
+    if game in ("cipher", "four") and action == label and label in _DIGITS:
+        icon = _DIGITS[label]
+    elif game == "rps" and action in ("0", "1", "2"):
+        icon = _ICONS[_KEYS[label.replace("\ufe0f", "")]][0]
+    elif game == "mines" and action.startswith(("!cell", "c")):
+        icon = _ICONS["ui.flag"][0] if label == "🚩" else _DIGITS.get(label)
+    else:
+        icon = None
+    if icon:
+        # InlineKeyboardButton requires non-empty text. Avoid drawing the
+        # same number twice in a six-column grid. Never change the callback.
+        return button.model_copy(update={"text": "⠀", "icon_custom_emoji_id": icon})
+    return _decorate_button(button)
+
+
 def keyboard(markup: InlineKeyboardMarkup) -> InlineKeyboardMarkup:
     """Return new rows, preserving callback data, switch queries and all button options."""
-    rows = [[_decorate_button(button) for button in row] for row in markup.inline_keyboard]
+    if isinstance(markup, BoardKeyboard):
+        rows = [[_board_button(markup, b) for b in row] for row in markup.inline_keyboard]
+    else:
+        rows = [[_decorate_button(button) for button in row] for row in markup.inline_keyboard]
     return markup.model_copy(update={"inline_keyboard": rows})

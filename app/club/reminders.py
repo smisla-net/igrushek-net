@@ -4,7 +4,7 @@ import asyncio
 import logging
 import re
 import time
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from aiogram.exceptions import (
     TelegramAPIError,
@@ -16,6 +16,7 @@ from aiogram.types import BufferedInputFile
 
 from app import db
 from app.catalog import GAMES
+from app.clock import MSK
 from app.delivery.emoji_delivery import user_html
 from app.graphics import picture, rendering
 from app.locales import msg, title, using
@@ -33,24 +34,16 @@ def screen(profile):
         "weekly": msg("club.weekly_recap"),
         "invite": msg("club.challenges"),
     }
-    rows = []
+    options = []
     for kind, field in FIELDS.items():
         active = profile[field]
-        word = msg("club.on") if active else msg("club.off")
-        rows.append(
-            [
-                ui.btn(
-                    ("🔔 " if active else "🔕 ") + labels[kind] + "  ·  " + word,
-                    f"n:{kind}.{int(not active)}",
-                    "success" if active else None,
-                )
-            ]
-        )
-    rows.append([rooms.club(), ui.menu_link("settings", msg("club.settings"))])
+        options.append([ui.toggle(labels[kind], active, f"n:{kind}.{int(not active)}")])
+    rows = [*options, [ui.back()]]
     return ui.Screen(
         picture.cover(heading, msg("club.your_choice"), "🔔", "coop"),
         text,
         ui.markup(rows),
+        rich=ui.rich_body(text),
     )
 
 
@@ -116,6 +109,7 @@ async def schedule(pool, now):
       ORDER BY p.uid,m.updated DESC,m.id ON CONFLICT DO NOTHING""",
         now,
     )
+    now = now.astimezone(MSK)
     monday = now.date() - timedelta(days=now.weekday())
     # Never send a stale weekly summary after Monday.
     if not now.weekday() and now.hour >= 9:
@@ -127,8 +121,8 @@ async def schedule(pool, now):
             SELECT FROM player_history h WHERE h.uid=p.uid AND h.played_at>=$2 AND h.played_at<$3)
           ON CONFLICT DO NOTHING""",
             start.isoformat(),
-            datetime.combine(start, datetime.min.time(), tzinfo=UTC),
-            datetime.combine(monday, datetime.min.time(), tzinfo=UTC),
+            datetime.combine(start, datetime.min.time(), tzinfo=MSK),
+            datetime.combine(monday, datetime.min.time(), tzinfo=MSK),
         )
 
 
@@ -149,7 +143,7 @@ async def content(pool, item):
         from app.club import rewards
 
         start = date.fromisoformat(subject)
-        if datetime.now(UTC).date() != start + timedelta(days=7):
+        if datetime.now(MSK).date() != start + timedelta(days=7):
             return None
         card = await rewards.week_screen(pool, uid, start)
         return card.text, card.image, ui.markup([[off]])
@@ -247,7 +241,7 @@ async def worker(pool, bot, *, renderer=None):
     while True:
         try:
             if time.monotonic() >= next_check:
-                await schedule(pool, datetime.now(UTC))
+                await schedule(pool, datetime.now(MSK))
                 next_check = time.monotonic() + 60
             delay = await deliver(pool, bot, renderer=renderer)
             await asyncio.sleep(3 if delay is None else max(delay, 0.5))

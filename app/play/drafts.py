@@ -1,11 +1,31 @@
 """On-card word entry. Only the pressing user's callback receives the draft."""
 
-import re
-
-from app.locales import msg
+from app.games.duels import wordsets
+from app.locales import language, msg
 from app.model import Invalid
 
-LAYOUT = ["АБВГДЕЖЗ", "ИЙКЛМНОП", "РСТУФХЦЧ", "ШЩЪЫЬЭЮЯ"]
+
+def layout(state):
+    letters = wordsets.pad(state).upper()
+    width = (len(letters) + 3) // 4
+    return [letters[i : i + width] for i in range(0, len(letters), width)]
+
+
+LAYOUT = layout({})
+
+
+def different_language(m):
+    return m["game"] in ("wave", "keys", "letters", "clues", "fifth") and language() != m["state"].get(
+        "_lexicon", "ru"
+    )
+
+
+def explain_language(m, text):
+    """An invitation fixes the vocabulary even if a player switches their UI."""
+    if not text or not different_language(m):
+        return text
+    deck = m["state"].get("_lexicon", "ru")
+    return msg("mini_words.deck." + deck) + "\n" + text
 
 
 def enabled(view):
@@ -41,7 +61,9 @@ def edit(game, state, seat, command):
         clear(state, seat)
         return "", False
     if command == "~ok":
-        if len(value) < 2:
+        if not value and wordsets.minimum(state) == 1:
+            raise Invalid(msg("mini_words.empty"))
+        if len(value) < wordsets.minimum(state):
             raise Invalid(msg("ui.pick_at_least_two_letters"))
         return "text:" + value, False
     if command == "~show":
@@ -50,7 +72,11 @@ def edit(game, state, seat, command):
         value = value[:-1]
     elif command == "~clear":
         value = ""
-    elif re.fullmatch("~[а-яё]", command):
+    elif (
+        len(command) == 2
+        and command.startswith("~")
+        and (command[1] in wordsets.pad(state) or (command[1] == "ё" and "_lexicon" not in state))
+    ):
         if len(value) >= 20:
             raise Invalid(msg("ui.20_letters_maximum_delete_a"))
         value += command[1]

@@ -19,11 +19,11 @@ from app import db
 from app.club import reminders
 from app.delivery.turn_queue import DIRECT_BOARDS
 from app.graphics import brand, picture, rendering
-from app.locales import msg, using
+from app.locales import language, msg, using
 from app.management import admin, audience
-from app.play import personal, rooms, ui
+from app.play import layout_preview, layouts, mini, personal, rooms, ui
 
-from . import replies
+from . import mini_covers, replies
 from .inline_board import OPEN_FIELDS, match_variant
 
 if TYPE_CHECKING:
@@ -71,7 +71,11 @@ async def show(rt: Runtime, key, *, snapshot, queued_s):
             raise ValueError("wrong hand target")
     else:
         p = await rt.pool.fetchrow(
-            """SELECT p.*,u.preference,coalesce(u.preference,u.telegram_lang,'ru') AS lang,u.blocked
+            """SELECT p.*,u.preference,coalesce(u.preference,
+               CASE WHEN p.page IN ('settings','language','layout')
+                    OR split_part(p.page,'.',1) IN ('look','demo','recommend','confirmview')
+                    THEN p.settings_locale END,
+               u.telegram_lang,'ru') AS lang,u.blocked
            FROM profiles p LEFT JOIN bot_users u USING(uid) WHERE p.uid=$1""",
             uid,
         )
@@ -113,6 +117,18 @@ async def panel_page(rt: Runtime, uid, p):
         page = await asyncio.to_thread(reminders.screen, p)
     if p["page"] == "settings":
         page = await asyncio.to_thread(audience.settings, p)
+    if p["page"] == "language":
+        page = await asyncio.to_thread(audience.language_menu, p)
+    if p["page"] == "layout":
+        page = await asyncio.to_thread(audience.layout, p)
+    if p["page"].startswith(layouts.PAGES):
+        if p["page"].startswith("demo.") and p.get("layout_preview"):
+            page = await asyncio.to_thread(layout_preview.screen, p)
+        elif p["page"].startswith("look.") or audience.admin(uid) and not p["page"].startswith("demo."):
+            defaults = await rt.pool.fetchval("SELECT " + layouts.RECOMMENDATIONS)
+            page = await asyncio.to_thread(audience.game_layout, p, defaults)
+        else:
+            page = await asyncio.to_thread(audience.layout, p)
     if p["page"].startswith("admin."):
         if audience.admin(uid):
             page = await admin.screen(rt.pool, p)
@@ -142,25 +158,10 @@ async def panel_page(rt: Runtime, uid, p):
                     or time.monotonic() < max(rt.turns.favor_turns_until, rt.pressure_until)
                 )
             )
-            # Tiny grid projections only build text and a drawing request.
-            # Avoid hundreds of thread handoffs. More complex game views
-            # and any synchronous Pillow fallback still use a worker.
-            if rt.renderer and m["game"] in {
-                "ttt",
-                "gomoku",
-                "four",
-                "mines",
-                "fleet",
-                "radio",
-                "rps",
-                "fifth",
-            }:
-                page = personal.screen(m, uid, public_field=shared)
-            else:
-                page = await asyncio.to_thread(personal.screen, m, uid, public_field=shared)
-            if shared:
-                page.image = await rt.fields.draw(m["id"], page.image, rt.renderer)
-            page = await rooms.unlocks(rt.pool, m, uid, page)
+            locales = m["state"].get("_card_locales")
+            lang = locales[m["users"].index(uid)] if locales else language()
+            with using(p.get("preference") or lang):
+                page = await _hand_page(rt, m, uid, shared)
             sensitive = True
     if page is None and (p["page"].startswith(("cards", "hand.")) or p["page"] == "unavailable"):
         n = int(p["page"].partition(".")[2]) if p["page"].startswith("cards.") else 0
@@ -172,7 +173,7 @@ async def panel_page(rt: Runtime, uid, p):
     if p["page"].startswith("play."):
         m = await db.game_by_id(rt.pool, p["page"][5:])
         if m and m["users"][0] == uid:
-            page = await asyncio.to_thread(ui.match_screen, m)
+            page = await asyncio.to_thread(mini.private_panel if mini.enabled(m) else ui.match_screen, m)
     if p["page"] == "stats" or p["page"].startswith("stats."):
         from app.club.stats import profile
 
@@ -180,7 +181,36 @@ async def panel_page(rt: Runtime, uid, p):
     if page is None:
         page = await asyncio.to_thread(ui.menu, dict(p, is_admin=audience.admin(uid)), rt.username)
 
+    if (
+        not sensitive
+        and not page.rich
+        and p["page"].split(".")[0]
+        in {"awards", "week", "stats", "collection", "suggestions", "series", "party", "challenge"}
+    ):
+        page.rich = ui.rich_body(page.text)
     return page, sensitive, hand
+
+
+async def _hand_page(rt: Runtime, m, uid, shared):
+    # Tiny grid projections only build text and a drawing request.
+    # Avoid hundreds of thread handoffs. More complex game views
+    # and any synchronous Pillow fallback still use a worker.
+    if rt.renderer and m["game"] in {
+        "ttt",
+        "gomoku",
+        "four",
+        "mines",
+        "fleet",
+        "radio",
+        "rps",
+        "fifth",
+    }:
+        page = personal.screen(m, uid, public_field=shared)
+    else:
+        page = await asyncio.to_thread(personal.screen, m, uid, public_field=shared)
+    if shared:
+        page.image = await rt.fields.draw(m["id"], page.image, rt.renderer)
+    return await rooms.unlocks(rt.pool, m, uid, page)
 
 
 async def _render_panel(rt: Runtime, uid, p):
@@ -219,22 +249,42 @@ async def _render_panel(rt: Runtime, uid, p):
     result = None
     # Editing does not deliver a new notification. Rotate the bot's own panel
     # once per invitation. Later moves edit the protected message in place.
-    rotate = sensitive and (p["card_notice"] or not p["screen_protected"])
+    rich = bool(page.rich)
+    rotate = (
+        (sensitive and (p["card_notice"] or not p["screen_protected"]))
+        or p["card_notice"] == "picker"
+        or bool(p.get("screen_rich")) != rich
+    )
     sending = time.monotonic()
     if p["screen"] and not rotate:
         try:
             rt.turns.check_write()
-            result = await rt.bot.edit_message_media(
-                chat_id=uid,
-                message_id=p["screen"],
-                media=InputMediaPhoto(media=image, caption=page.text, parse_mode="HTML"),
-                reply_markup=page.keyboard,
-                request_timeout=16,
-            )
+            if rich:
+                result = await rt.bot.edit_message_text(
+                    chat_id=uid,
+                    message_id=p["screen"],
+                    rich_message=mini_covers.message(page.rich, image),
+                    reply_markup=page.keyboard,
+                    request_timeout=16,
+                )
+            else:
+                result = await rt.bot.edit_message_media(
+                    chat_id=uid,
+                    message_id=p["screen"],
+                    media=InputMediaPhoto(media=image, caption=page.text, parse_mode="HTML"),
+                    reply_markup=page.keyboard,
+                    request_timeout=16,
+                )
         except TelegramBadRequest as exc:
             info = exc.message.lower()
+            if "not modified" in info:
+                return
             if not any(s in info for s in ("not found", "can't be edited", "message_id_invalid")):
-                raise
+                if not rich:
+                    raise
+                # Unsupported rich formatting must never strand a menu.
+                log.warning("rich menu edit rejected, using photo")
+                rotate, rich = True, False
     if not result:
         # A user may have returned to the menu during image rendering.
         if sensitive and not await rt.pool.fetchval(
@@ -246,23 +296,32 @@ async def _render_panel(rt: Runtime, uid, p):
         ):
             return
         rt.turns.check_write()
-        result = await rt.bot.send_photo(
-            chat_id=uid,
-            protect_content=sensitive,
-            photo=image,
-            caption=page.text,
-            parse_mode="HTML",
-            reply_markup=page.keyboard,
-            request_timeout=16,
-        )
+        params = {
+            "chat_id": uid,
+            "protect_content": sensitive,
+            "reply_markup": page.keyboard,
+            "request_timeout": 16,
+        }
+        if rich:
+            try:
+                result = await rt.bot.send_rich_message(
+                    rich_message=mini_covers.message(page.rich, image), **params
+                )
+            except TelegramBadRequest:
+                log.warning("rich menu send rejected, using photo")
+                rich = False
+                rt.turns.check_write()
+        if not rich:
+            result = await rt.bot.send_photo(photo=image, caption=page.text, parse_mode="HTML", **params)
         accepted = time.monotonic()
         await rt.pool.execute(
-            """UPDATE profiles SET screen=$2, screen_protected=$3,
+            """UPDATE profiles SET screen=$2, screen_protected=$3, screen_rich=$5,
                card_notice=CASE WHEN card_notice=$4 THEN NULL ELSE card_notice END WHERE uid=$1""",
             uid,
             result.message_id,
             sensitive,
             p["card_notice"],
+            rich,
         )
         if rotate and p["screen"] and p["screen"] != result.message_id:
             # The replacement is delivered and persisted. Don't hold the
@@ -279,8 +338,11 @@ async def _render_panel(rt: Runtime, uid, p):
             rt.card_edits.popitem(last=False)
     else:
         rt.card_edits.pop(uid, None)
-    if key and getattr(result, "photo", None):
-        rt.file_ids[key] = result.photo[-1].file_id
+    photo = getattr(result, "photo", None)
+    if key and rich and (content := getattr(result, "rich_message", None)):
+        photo = next((b.photo for b in content.blocks if getattr(b, "photo", None)), None)
+    if key and photo:
+        rt.file_ids[key] = photo[-1].file_id
         rt.file_ids.move_to_end(key)
         if len(rt.file_ids) > 768:
             rt.file_ids.popitem(last=False)
