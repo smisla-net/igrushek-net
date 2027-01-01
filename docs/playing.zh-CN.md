@@ -1,6 +1,6 @@
 [Русский](playing.md) · [English](playing.en.md) · **简体中文**
 
-[Игрушек.нет](../README.zh-CN.md) · [游戏目录](../CATALOG.zh-CN.md)
+[Igrushek.net](../README.zh-CN.md) · [游戏目录](../CATALOG.zh-CN.md)
 
 # 玩法指南
 

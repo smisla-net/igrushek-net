@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://t.me/igrushek_net_bot"><img src="docs/assets/cover.zh-CN.svg" width="100%" alt="Игрушек.нет · 45 款双人游戏"></a>
+  <a href="https://t.me/igrushek_net_bot"><img src="docs/assets/cover.zh-CN.svg" width="100%" alt="Igrushek.net · 45 款双人游戏"></a>
 </p>
 
 <p align="center">
@@ -8,10 +8,15 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/smisla-net/igrushek-net/releases"><img src="https://img.shields.io/github/v/release/smisla-net/igrushek-net?style=flat&amp;label=%E7%89%88%E6%9C%AC&amp;labelColor=242423&amp;color=c52f12" alt="GitHub 版本"></a>
+  <a href="https://t.me/igrushek_net_bot"><img src="https://img.shields.io/badge/Telegram-45%20%E6%AC%BE%E6%B8%B8%E6%88%8F-c52f12?style=flat&amp;labelColor=242423" alt="45 款双人游戏"></a>
+</p>
+
+<p align="center">
   <strong><a href="https://t.me/igrushek_net_bot">🎮&nbsp;开始游戏</a></strong> &nbsp;·&nbsp; <a href="CATALOG.zh-CN.md">📚&nbsp;45&nbsp;款游戏</a>
 </p>
 
-# Игрушек.нет
+# Igrushek.net · Telegram 双人游戏
 
 在 Telegram 聊天里就能和好友开一局。棋盘和比分会在同一条消息中更新，双方都不用提前打开机器人。
 

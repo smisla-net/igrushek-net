@@ -8,6 +8,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/smisla-net/igrushek-net/releases"><img src="https://img.shields.io/github/v/release/smisla-net/igrushek-net?style=flat&amp;label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&amp;labelColor=242423&amp;color=c52f12" alt="Выпуски на GitHub"></a>
+  <a href="https://t.me/igrushek_net_bot"><img src="https://img.shields.io/badge/Telegram-45%20%D0%B8%D0%B3%D1%80-c52f12?style=flat&amp;labelColor=242423" alt="45 игр для двоих"></a>
+</p>
+
+<p align="center">
   <strong><a href="https://t.me/igrushek_net_bot">🎮&nbsp;Играть</a></strong> &nbsp;·&nbsp; <a href="CATALOG.md">📚&nbsp;45&nbsp;игр</a>
 </p>
 
