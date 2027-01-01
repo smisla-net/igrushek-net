@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://github.com/smisla-net/igrushek-net/releases"><img src="https://img.shields.io/github/v/release/smisla-net/igrushek-net?style=flat&amp;label=%E7%89%88%E6%9C%AC&amp;labelColor=242423&amp;color=c52f12" alt="GitHub 版本"></a>
   <a href="https://t.me/igrushek_net_bot"><img src="https://img.shields.io/badge/Telegram-45%20%E6%AC%BE%E6%B8%B8%E6%88%8F-c52f12?style=flat&amp;labelColor=242423" alt="45 款双人游戏"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-GPL--3.0--or--later-c52f12?style=flat&amp;labelColor=242423" alt="代码许可 GPL-3.0-or-later"></a>
 </p>
 
 <p align="center">
@@ -172,4 +173,6 @@ uv run --frozen python -m pytest -q
 
 ## 许可条款
 
-[仅限个人非商业使用](LICENSE)。分发本项目、为他人运营服务或用于商业用途，均需事先获得书面许可。[chess](https://pypi.org/project/chess/1.11.2/) 等第三方组件各自适用其原有许可条款。
+机器人原创代码采用 [GNU GPL 第 3 版或任何后续版本](LICENSE)（GPL-3.0-or-later）。遵守 GPL 条款即可修改、分发及商业使用代码。
+
+[品牌素材、插图及独立游戏内容](ASSETS.txt) 沿用原有条款。若要运营公开机器人，请先替换这些素材或取得使用许可。[权利说明及第三方组件](NOTICE.md#zh-cn) · [0.1.0 版本的许可条款](https://github.com/smisla-net/igrushek-net/blob/v0.1.0/LICENSE)

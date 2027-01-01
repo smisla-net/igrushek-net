@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: paracosm17
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 import asyncio
 import logging
 import os

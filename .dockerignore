@@ -4,6 +4,9 @@
 !pyproject.toml
 !uv.lock
 !Dockerfile
+!LICENSE
+!NOTICE.md
+!ASSETS.txt
 **/__pycache__
 **/*.pyc
 **/.env*

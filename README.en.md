@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://github.com/smisla-net/igrushek-net/releases"><img src="https://img.shields.io/github/v/release/smisla-net/igrushek-net?style=flat&amp;label=release&amp;labelColor=242423&amp;color=c52f12" alt="GitHub releases"></a>
   <a href="https://t.me/igrushek_net_bot"><img src="https://img.shields.io/badge/Telegram-45%20games-c52f12?style=flat&amp;labelColor=242423" alt="45 two-player games"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-GPL--3.0--or--later-c52f12?style=flat&amp;labelColor=242423" alt="Code license GPL-3.0-or-later"></a>
 </p>
 
 <p align="center">
@@ -172,4 +173,6 @@ For SQL tests, set the environment variable `TEST_DATABASE_URL` to a separate te
 
 ## License
 
-[Personal noncommercial use](LICENSE). Distribution, operating the service for other people and commercial use require written permission. Third-party components, including [chess](https://pypi.org/project/chess/1.11.2/), have their own licenses.
+The original bot code is licensed under the [GNU GPL version 3 or any later version](LICENSE) (GPL-3.0-or-later). You may modify, distribute and use the code commercially under the GPL.
+
+[Brand assets, illustrations and separate game content](ASSETS.txt) retain their previous terms. Replace these materials or obtain permission before using them in a public bot. [Rights and third-party notices](NOTICE.md#en) · [Terms for release 0.1.0](https://github.com/smisla-net/igrushek-net/blob/v0.1.0/LICENSE)

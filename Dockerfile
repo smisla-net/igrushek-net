@@ -12,6 +12,7 @@ WORKDIR /srv
 COPY --from=builder /srv/.venv /srv/.venv
 # Source files may have been created with umask 077. Keep the runtime user read-only.
 COPY --chmod=u=rwX,go=rX app ./app
+COPY --chmod=0444 LICENSE NOTICE.md ASSETS.txt ./
 USER bot
 EXPOSE 8080
 CMD ["python","-m","app"]

@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://github.com/smisla-net/igrushek-net/releases"><img src="https://img.shields.io/github/v/release/smisla-net/igrushek-net?style=flat&amp;label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&amp;labelColor=242423&amp;color=c52f12" alt="Выпуски на GitHub"></a>
   <a href="https://t.me/igrushek_net_bot"><img src="https://img.shields.io/badge/Telegram-45%20%D0%B8%D0%B3%D1%80-c52f12?style=flat&amp;labelColor=242423" alt="45 игр для двоих"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/%D0%BA%D0%BE%D0%B4-GPL--3.0--or--later-c52f12?style=flat&amp;labelColor=242423" alt="Лицензия кода GPL-3.0-or-later"></a>
 </p>
 
 <p align="center">
@@ -172,4 +173,6 @@ uv run --frozen python -m pytest -q
 
 ## Лицензия
 
-[Личное некоммерческое использование](LICENSE). Для распространения, запуска сервиса для других или коммерческого использования нужно письменное разрешение. У сторонних компонентов, включая [chess](https://pypi.org/project/chess/1.11.2/), свои лицензии.
+Собственный код бота распространяется по [GNU GPL версии 3 или любой более поздней версии](LICENSE) (GPL-3.0-or-later). Его можно изменять, распространять и использовать коммерчески на условиях GPL.
+
+[Бренд, иллюстрации и отдельные материалы игр](ASSETS.txt) сохраняют прежние условия. Для своего публичного бота замените эти материалы или получите разрешение. [Права и сторонние компоненты](NOTICE.md#ru) · [Условия выпуска 0.1.0](https://github.com/smisla-net/igrushek-net/blob/v0.1.0/LICENSE)

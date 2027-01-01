@@ -1,6 +1,7 @@
 [project]
 name = "igrushek-net"
 version = "0.1.0"
+license = "GPL-3.0-or-later"
 description = "Короткие игры для двоих в сообщениях Telegram"
 requires-python = ">=3.15,<3.16"
 dependencies = [
