@@ -269,6 +269,7 @@ async def test_rich_menu_send_edit_and_caption_fallback(sql):
     bot.send_photo.return_value = NS(message_id=124)
     page = ui.menu(await profile(sql), "example_bot")
     runtime = NS(
+        source_id=0,
         bot=bot,
         pool=sql,
         file_ids=OrderedDict(),
