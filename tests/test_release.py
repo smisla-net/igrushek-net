@@ -403,3 +403,49 @@ def test_mirror_config_deduplicates_by_bot_identity(tmp_path, monkeypatch):
     path.write_text("1:replacement")
     with pytest.raises(ValueError, match="Duplicate"):
         credentials()
+
+
+async def test_quick_match_across_bots_keeps_each_private_board(sql, app):
+    from app.delivery.mirrors import Mirrors
+
+    second = Runtime(AsyncMock(), sql, "https://example.invalid", source_id=7)
+    second.username = "other_bot"
+    second.bot.send_photo.return_value = NS(message_id=88, photo=[])
+    second.bot.edit_message_media.return_value = True
+    second.bot.send_rich_message.return_value = NS(message_id=88)
+    Mirrors([app, second])
+    clients = {1: app, 2: second}
+    for uid, rt in clients.items():
+        await rt.act(event(1, uid, "message", "/quick"))
+        await rt.screen(f"p:{uid}")
+        await rt.act(event(2, uid, "callback_query", "c:find.ttt" if uid == 1 else "c:find.any"))
+    m = await sql.fetchrow("SELECT id, users, direct FROM matches WHERE room='quick'")
+    assert m and m["users"] == [1, 2] and m["direct"]
+    assert await sql.fetchval("SELECT count(*) FROM matchmaking") == 0
+
+    async def deliver_both():
+        for rt in clients.values():
+            rt.bot.reset_mock()
+        for _ in range(2):
+            job = await db.claim(sql)
+            assert job["target"] in ("p:1", "p:2")
+            await app.deliver(job)
+        for uid, rt in clients.items():
+            writes = [
+                c
+                for c in rt.bot.mock_calls
+                if c[0] in ("send_photo", "edit_message_media", "send_rich_message", "edit_message_text")
+            ]
+            assert len(writes) == 1 and writes[0].kwargs["chat_id"] == uid
+        assert not await sql.fetchval("SELECT count(*) FROM delivery")
+
+    await deliver_both()
+    for seq, action in enumerate(("a1", "b1", "a2", "b2", "a3")):
+        uid = seq % 2 + 1
+        game = await db.game_by_id(sql, m["id"])
+        await clients[uid].act(
+            event(3 + seq // 2, uid, "callback_query", f"g:{m['id']}:{game['version']}:{action}")
+        )
+        await deliver_both()
+    assert (await db.game_by_id(sql, m["id"]))["state"]["result"] == 0
+    assert await sql.fetchval("SELECT count(*) FROM scores WHERE game='ttt' AND played=1") == 2

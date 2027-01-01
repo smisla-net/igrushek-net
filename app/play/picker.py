@@ -182,6 +182,8 @@ async def _items(conn, p, key, query, offset):
                 status=status,
                 seen=row["last_seen"].astimezone(MSK).strftime("%d.%m.%Y %H:%M"),
             )
+            if row["username"]:
+                info = f"@{row['username']} · {info}"
             items.append(Item(f"{row['name']} · {row['uid']}", info, f"admin.person.{row['uid']}"))
         return items
     words = query.casefold().split()

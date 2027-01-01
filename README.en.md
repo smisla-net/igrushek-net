@@ -42,7 +42,9 @@ Copy `@igrushek_net_bot` from the start screen and paste it in a chat. Three red
 
 🤖 Tap **Play a bot** in the [bot chat](https://t.me/igrushek_net_bot). Choose a category or **All games**, then select one of the 34 games in Telegram search. Practice does not affect your stats.
 
-🎛️ Open **Settings → Game layout → Choose a game → Compare layouts**. Make a move and switch layouts without resetting the position. Auto starts chess with a 64-button board and uses a recommendation for each of the other games.
+👀 Open **Games**, pick any of the 45 games and tap **Preview game**. Play either side and switch between **Standard** and **Classic** without losing the position. Previews never affect your stats.
+
+🎛️ Save a layout for each game under **Settings → Game layout → Choose a game → Compare layouts**.
 
 ## Pick a game
 

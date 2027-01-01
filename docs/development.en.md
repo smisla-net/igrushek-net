@@ -55,7 +55,7 @@ uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_local
 
 In the [standard layout](playing.en.md#game-layout), one [editMessageText](https://core.telegram.org/bots/api#editmessagetext) call updates the board and controls. The [renderer](../app/play/mini.py) builds [Rich HTML](https://core.telegram.org/bots/api#rich-html-style). With MTProto enabled, the [uploader](../app/delivery/mini_covers.py) preloads 135 slim headers, one for each of the 45 games in each of the three languages. At startup the bot stages headers in pairs at least a second apart. Board updates run separately. Subsequent edits reuse a `file_id` keyed by `strip:<game>:<lang>`.
 
-Slim headers stay on invitations. During play the 960 × 336 [status panel](../app/play/mini_photo.py) shows both players, the turn or readiness and public game data. Fleet Duel shows shots and surviving ships. On the second player’s turn the [board projection](../app/play/live.py) rotates the chess or checkers board along with its buttons. The engine and move log keep the original coordinates.
+Invitations use slim covers. The 960 × 196 [panel](../app/play/mini_photo.py) shows both players and whose turn it is or who is ready. The 960 × 336 version adds useful details such as the position in Tic-Tac-Toe or surviving ships in Fleet Duel. On the second player’s turn the [board projection](../app/play/live.py) rotates the chess or checkers board along with its buttons. The engine and move log keep the original coordinates.
 
 In eight games with live boards, the [board renderer](../app/graphics/mini_art.py) draws an overview from the public state of the match. At the end of Fleet Duel, the two shot maps form a [slideshow](https://core.telegram.org/bots/api#inputrichblockslideshow). If Telegram rejects it, the bot retries with a single map. Players can still use the buttons when images are unavailable. If Telegram also rejects rich formatting, the bot keeps the turn version and shows plain text with a keyboard.
 
@@ -67,7 +67,7 @@ An empty query returns the daily game, series, tournament, category picker and 4
 
 The bot checks the host’s current settings when creating the invitation. Cached results and the old `mini` prefix cannot override the choice. Active games keep their layout. Classic games have no `_mini` field. New bot games and warm-ups also use the player’s preferences.
 
-The [settings preview](../app/play/layout_preview.py) uses a separate position in `profiles.layout_preview`. Buttons are bound to the owner, message, preview ID and revision. They never create matches or record results. To change a recommendation, an admin opens **Settings → Game layout → Choose a game → Configure Auto for everyone**, selects a layout and confirms.
+The [settings preview](../app/play/layout_preview.py) uses a separate position in `profiles.layout_preview`. Buttons are bound to the owner, message, preview ID and revision. They never create matches or record results. To change a recommendation, an admin opens **Settings → Game layout → Choose a game → Configure Auto for everyone**, selects a layout and confirms. The catalogue opens the same preview a few moves into the game. Saving a personal layout is only available from Settings.
 
 Register one layout per game in [mini.py](../app/play/mini.py). [Page](../app/play/mini_page.py) builds both the embedded board and keyboard from the same actions. Show the turn, goal and result without requiring players to open the guide. Keep private details in personal replies. Check both layouts in all three languages with the [standard layout tests](../tests/test_mini.py) and [full matches](../tests/test_full_matches.py).
 
@@ -92,7 +92,9 @@ The first scenario warms up the handlers. The second plays one move in each game
 
 Use `/admin` only in a private chat. `BOT_ADMIN_IDS` takes a comma-separated list of numeric Telegram IDs. Keep access settings outside Git. The [administration modules](../app/management/) handle the administrative interface. See the [artwork notes in Russian](../app/art/README.md) for source files and layout checks.
 
-Use **Players** to look up a name, ID, language, date, game record or setting. After the tag, try `news on`, `blocked=true` or several words. The dashboard, daily reset and week boundaries use Moscow time. Two admins can use **Test matching** to join a separate tic-tac-toe queue.
+Use **Players** to look up a name, @username, ID, language, date, game record or setting. After the tag, try `news on`, `blocked=true` or several words. The dashboard, daily reset and week boundaries use Moscow time. Two admins can use **Test matching** to join a separate tic-tac-toe queue.
+
+`bot_users.username` stores the latest username supplied by Telegram. The next interaction with any mirror updates or clears it. Admins can search by part of a username with or without @, ignoring case. Shared boards omit usernames. Account actions use the Telegram ID.
 
 [Private search](../app/play/picker.py) is limited to the conversation with the bot itself. Results are personal and uncached. `panel_picks` stores one-use routes for ten minutes, bound to the requesting user and dashboard revision. This table excludes search text. `profiles.trail` keeps up to 12 steps for Back. Panels use Rich Messages and fall back to photos with captions.
 

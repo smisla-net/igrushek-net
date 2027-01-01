@@ -133,7 +133,7 @@ def pick(section, label, term="", style=None):
     return btn(label, style=style, switch_inline_query_current_chat=query)
 
 
-def rich_body(caption, *, copy_name="", collapse=False):
+def rich_body(caption, *, copy_name="", collapse=False, spacious=False):
     """Layout for trusted menu templates. A photo caption remains the readable fallback."""
     blocks = []
     for i, para in enumerate(caption.split("\n\n")):
@@ -150,7 +150,12 @@ def rich_body(caption, *, copy_name="", collapse=False):
         elif not i and para.endswith("</b>") and "\n" not in para:
             blocks.append("<h2>" + para.replace("<b>", "").replace("</b>", "") + "</h2>")
         else:
-            blocks.append("<p>" + para.replace("\n", "<br>") + "</p>")
+            line = para.replace("\n", "<br>")
+            # Keep the blank line inside the paragraph so clients cannot trim a trailing break.
+            if spacious and blocks and blocks[-1].endswith("</p>"):
+                blocks[-1] = blocks[-1][:-4] + "<br><br>" + line + "</p>"
+            else:
+                blocks.append("<p>" + line + "</p>")
     if collapse and len(blocks) > 5:
         # Keep both ways to play and the unranked warning visible on first read.
         blocks[5:] = [
@@ -258,7 +263,12 @@ def menu(profile, username):
             None
             if page in ("stats", "fav", "animal") or page.startswith(("find.", "found.", "cat.fav."))
             else page.partition("/")[0],
-            rich=rich_body(body, copy_name=username if page == "home" else "", collapse=page == "help"),
+            rich=rich_body(
+                body,
+                copy_name=username if page == "home" else "",
+                collapse=page == "help",
+                spacious=page.startswith("cat.bot."),
+            ),
         )
 
     if page == "animal":
@@ -297,6 +307,7 @@ def menu(profile, username):
             if g.key in TRAIN:
                 play.append(menu_link("train." + g.key, msg("nav.bot")))
             rows.append(play)
+            rows.append([menu_link("demo." + g.key, msg("nav.preview"), "primary")])
             rows.append(
                 [
                     menu_link("fav." + g.key, msg("nav.del_fav" if g.key in fav else "nav.add_fav")),

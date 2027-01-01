@@ -89,7 +89,7 @@ def _club(day):
         [ui.menu_link("cards", msg("ui.my_games")), ui.menu_link("account", msg("nav.account"))],
         [ui.back()],
     ]
-    return ui.Screen(art.club(game), body, ui.markup(links), rich=ui.rich_body(body))
+    return ui.Screen(art.club(game), body, ui.markup(links), rich=ui.rich_body(body, spacious=True))
 
 
 def _daily(day):
@@ -107,7 +107,7 @@ def _daily(day):
     if game.key in TRAIN:
         controls.append(ui.menu_link("train." + game.key, msg("ui.practice")))
     rows = [[ui.choose(game.key, msg("ui.invite_a_friend"))], controls, _back()]
-    return ui.Screen(art.daily(game, day), body, ui.markup(rows), rich=ui.rich_body(body))
+    return ui.Screen(art.daily(game, day), body, ui.markup(rows), rich=ui.rich_body(body, spacious=True))
 
 
 # A title can share multiple mechanics. E.g. radio combines hidden information

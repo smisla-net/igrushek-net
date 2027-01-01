@@ -63,6 +63,7 @@ def details(row):
 def index(row):
     yield from (
         row["name"],
+        f"@{row['username']}" if row.get("username") else None,
         row["profile_name"],
         row["last_name"],
         row["uid"],

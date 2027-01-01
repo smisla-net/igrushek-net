@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 
 from app.graphics import picture
 from app.graphics.brand import (
+    ACCENT,
     INK,
     LIGHT,
     PAD,
@@ -14,6 +15,7 @@ from app.graphics.brand import (
     SPAN,
     W,
     centre,
+    fit_name,
     font,
     game_icon,
     jpeg,
@@ -76,27 +78,63 @@ def strip(game, title, brand):
     return jpeg(im, optimize=True)
 
 
+@artwork
+def marks(seats, grid):
+    """The same public marks and winning/expiring highlights as the playable tiles."""
+    im = Image.new("RGB", (W, 336), PAPER)
+    d = ImageDraw.Draw(im)
+    n = len(grid)
+    size = 240 // n
+    picture._grid(im, View("", grid=grid), size, n, 144 - size * n // 2)
+    for i, (x, symbol) in enumerate(((206, "❌"), (754, "⭕"))):
+        active = (seats.turn if seats.result is None else seats.result) == i
+        d.rounded_rectangle((x - 124, 24, x + 124, 264), 24, INK if active else LIGHT["tint"])
+        paste_icon(im, seats.icons[i], x - 47, 86, 74)
+        # Keep the black cross readable even when its player's card is dark.
+        d.rounded_rectangle((x + 6, 44, x + 90, 128), 18, PAPER)
+        paste_icon(im, symbol, x + 48, 86, 54)
+        text(
+            im, fit_name(seats.names[i], 222), x, 168, 38, PAPER if active else INK, 222, "m", face="Bold"
+        )
+        role = picture._role(i, seats.turn, seats.result, (), None, False)
+        if active:
+            d.ellipse((x - 107, 215, x - 93, 229), fill=ACCENT)
+        text(
+            im,
+            role,
+            x + 12 if active else x,
+            222,
+            30,
+            PAPER if active else LIGHT["dim"],
+            188 if active else 218,
+            "m",
+            face="Bold",
+        )
+    picture._signature(im, 302, msg("mini.photo.brand"))
+    return jpeg(im, optimize=True)
+
+
 def _hulls(im, x, afloat):
     d = ImageDraw.Draw(im)
     for index in range(3):
         cx = x + 88 * (index - 1)
         sunk = index >= afloat
-        game_icon(im, "ferry", cx, 188, 68, LIGHT["line"] if sunk else INK)
+        game_icon(im, "ferry", cx, 202, 76, LIGHT["line"] if sunk else INK)
         if sunk:
-            d.line((cx - 26, 214, cx + 26, 162), fill=LIGHT["red-copy"], width=6)
+            d.line((cx - 30, 232, cx + 30, 172), fill=LIGHT["red-copy"], width=6)
 
 
 @artwork
 def status(seats, key, values, caption):
     """A short scorecard above a playable board. Inputs are public values only."""
-    im = Image.new("RGB", (W, 336), PAPER)
+    height = 336 if values or caption else 196
+    im = Image.new("RGB", (W, height), PAPER)
     picture._players(im, seats.names, 28, seats.turn, seats.result, seats.ready, seats.icons, None, False)
-    picture._signature(im, 302, msg("mini.photo.brand"))
+    picture._signature(im, height - 34, msg("mini.photo.brand"))
     centres = (278, 682)
     if key == "fleet":
-        for x, (afloat, fired) in zip(centres, values, strict=True):
+        for x, afloat in zip(centres, values, strict=True):
             _hulls(im, x, afloat)
-            text(im, msg("mini.photo.fired", fired), x, 245, 34, LIGHT["dim"], 380, "m", face="Bold")
     elif key == "cipher":
         # The current guess and the last *own* result. Both logs stay in the disclosure.
         draft, previous = values
@@ -122,7 +160,7 @@ def status(seats, key, values, caption):
             text(im, value, x, 186 if caption else 202, 56 if key == "wave" else 68, INK, 380, "m")
         if caption:
             text(im, caption, W // 2, 246, 34, LIGHT["dim"], SPAN, "m", face="Bold")
-    else:
+    elif caption:
         game_icon(im, key, PAD + 54, 202, 76, INK)
         text(im, caption, W // 2 + 48, 202, 52, INK, SPAN - 122, "m")
     return jpeg(im, optimize=True)

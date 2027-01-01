@@ -238,8 +238,10 @@ def test_scorecard_public_projection_only(key):
             s["shots"][0] = list(s["ships"][1][0])
             shot = mini.render(m, None).image
             assert shot != first.image
-            assert shot.args[2] == ((3, len(s["shots"][0])), (2, 0))
+            assert shot.args[2] == (3, 2)
         if key == "ttt":
+            assert first.image.draw.__name__ == "marks"
+            assert len(first.image.args[1]) == 3
             assert all(cmd.startswith("d:") for cmd in re.findall(r'data="([^"]+)"', first.text))
     with Image.open(BytesIO(first.image.render())) as im:
         assert im.size == (960, 336)
@@ -392,3 +394,63 @@ async def test_word_sample_takes_both_sides_without_leaving_the_panel(sql):
         assert layout_preview.screen(p).image
         await tap(sql, "p:back")
         assert not await sql.fetchval("SELECT count(*) FROM matches")
+
+
+@pytest.mark.parametrize("lang", loc.LANGUAGES)
+async def test_catalog_examples_both_views_same_position(sql, lang):
+    with loc.using(lang), rendering.capture(object()):
+        await start(sql)
+        await tap(sql, "p:catalog")
+        for key in GAMES:
+            await tap(sql, "p:game." + key)
+            game = ui.menu(await profile(sql), "sample_bot")
+            preview = next(b for b in buttons(game) if b.text == loc.msg("nav.preview"))
+            await tap(sql, preview.callback_data)
+            p = await profile(sql)
+            data = p["layout_preview"]
+            assert (
+                data["game"] == key and data["state"]["_step"] >= 1 and "result" not in data["state"]
+            ), key
+            before = deepcopy(data["state"])
+            for view in (data["mode"], layout_preview._next(data["mode"])):
+                current = p["layout_preview"]
+                assert current["state"] == before and current["mode"] == view
+                page = layout_preview.screen(p)
+                assert page.image and len(buttons(page)) <= 100
+                assert not any((b.callback_data or "").endswith("!use") for b in buttons(page))
+                assert all(len((b.callback_data or "").encode()) <= 64 for b in buttons(page))
+                controls = page.keyboard.inline_keyboard[-2]
+                assert len(controls) == 2 and sum(b.text.startswith("✓") for b in controls) == 1
+                await tap(sql, action(page, "!switch"))
+                p = await profile(sql)
+            await tap(sql, "p:back")
+            p = await profile(sql)
+            assert p["page"] == "game." + key and not p["layout_preview"] and not p["layout_games"]
+            await tap(sql, "p:back")
+            assert (await profile(sql))["page"] == "catalog"
+        for table in ("matches", "scores", "match_history", "offers"):
+            assert not await sql.fetchval(f"SELECT count(*) FROM {table}")
+
+
+async def test_catalog_demo_cannot_change_user_settings(sql):
+    await start(sql)
+    await tap(sql, "p:fav")
+    await tap(sql, "p:game.ttt/fav")
+    with pytest.raises(Invalid):
+        await tap(sql, "p:demo.chess")
+    await tap(sql, "p:demo.ttt")
+    with rendering.capture(object()):
+        page = layout_preview.screen(await profile(sql))
+        await tap(sql, action(page, "!restart"))
+        p = await profile(sql)
+        assert p["layout_preview"]["state"]["_step"] == 0
+        page = layout_preview.screen(p)
+        with pytest.raises(Invalid):
+            await tap(sql, action(page, "!switch").replace("!switch", "!use"))
+        await tap(sql, action(page, "!switch"))
+        await tap(sql, action(layout_preview.screen(await profile(sql)), "a1"))
+        assert (await profile(sql))["layout_preview"]["state"]["_step"] == 1
+        await tap(sql, "p:back")
+        assert (await profile(sql))["page"] == "game.ttt"
+        await tap(sql, "p:back")
+        assert (await profile(sql))["page"] == "fav"

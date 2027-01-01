@@ -204,6 +204,7 @@ CREATE TABLE IF NOT EXISTS bot_users (
     last_seen timestamptz NOT NULL DEFAULT now(),
     blocked boolean NOT NULL DEFAULT false
 );
+ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS username text;
 CREATE INDEX IF NOT EXISTS bot_users_recent ON bot_users(last_seen DESC);
 -- Old records provide a last activity time, not a registration date.
 INSERT INTO bot_users(uid,name,telegram_lang,first_seen,last_seen)

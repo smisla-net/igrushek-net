@@ -279,6 +279,9 @@ async def screen(pool, p):
             msg(
                 "admin.player_details",
                 player=user_html(info["name"]),
+                username="@" + user_html(info["username"])
+                if info["username"]
+                else msg("admin.no_username"),
                 uid=subject,
                 lang=LANGUAGES[info["lang"]],
                 played=info["played"],

@@ -1,4 +1,5 @@
 {
+  "no_username": "暂无用户名",
   "access_denied": "访问受限。",
   "reopen": "请重新打开 /admin。",
   "review_first": "请先预览修改后的消息再发送。",
@@ -46,9 +47,9 @@
   "no_broadcasts": "暂无群发记录。",
   "new": "新建",
   "player": "玩家",
-  "find_player": "🔎 <b>玩家</b>\n\n打开列表，输入部分姓名、ID、语言或日期。可以组合条件，例如“中文 新闻 开”。\n\n也可以在这里直接发送完整 ID。",
+  "find_player": "🔎 <b>玩家</b>\n\n打开列表，输入部分姓名、@username、ID、语言或日期。可以组合条件，例如“中文 新闻 开”。\n\n也可以在这里直接发送完整 ID。",
   "not_found": "未找到玩家，请检查 ID。",
-  "player_details": "👤 <b>{player}</b> · <code>{uid}</code>\n\n{lang}  ·  对局 {played}\n最近活跃  {last_seen:%Y-%m-%d %H:%M} 莫斯科时间\n游戏资讯  {news}\n访问权限  {access}",
+  "player_details": "👤 <b>{player}</b> · <code>{uid}</code>\n{username}\n\n{lang}  ·  对局 {played}\n最近活跃  {last_seen:%Y-%m-%d %H:%M} 莫斯科时间\n游戏资讯  {news}\n访问权限  {access}",
   "blocked": "已封禁",
   "allowed": "正常",
   "block": "封禁",

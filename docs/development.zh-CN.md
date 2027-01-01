@@ -55,7 +55,7 @@ uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_local
 
 [标准界面](playing.zh-CN.md#游戏界面)用一次 [editMessageText](https://core.telegram.org/bots/api#editmessagetext) 调用更新棋盘和按钮。[渲染模块](../app/play/mini.py)生成 [Rich HTML](https://core.telegram.org/bots/api#rich-html-style)。启用 MTProto 后，[上传模块](../app/delivery/mini_covers.py)会预加载 135 张横幅。45 款游戏各有 3 种语言的标题横幅。启动时，机器人每次预加载两张横幅，间隔至少一秒。棋盘更新单独处理。后续更新按 `strip:<game>:<lang>` 复用 `file_id`。
 
-窄横幅用于邀请消息。对局中的 960 × 336 [状态图](../app/play/mini_photo.py) 显示双方玩家、当前回合或准备状态及游戏的公开信息。例如，海战对决会显示射击次数和剩余舰船数。轮到第二位玩家时，国际象棋和跳棋的[棋盘视图](../app/play/live.py)会与按钮一起旋转。游戏引擎和走棋记录保留原坐标。
+邀请消息使用窄横幅。960 × 196 的[状态图](../app/play/mini_photo.py)显示双方玩家、当前回合或准备状态。960 × 336 版本可展示井字棋局面或海战对决的剩余舰船等信息。轮到第二位玩家时，国际象棋和跳棋的[棋盘视图](../app/play/live.py)会与按钮一起旋转。游戏引擎和走棋记录保留原坐标。
 
 在 8 款有实时棋盘的游戏中，[绘图模块](../app/graphics/mini_art.py)使用当前对局的公开信息绘制概览。海战对决结束时，双方的射击记录图以[轮播图](https://core.telegram.org/bots/api#inputrichblockslideshow)展示。如果 Telegram 拒绝轮播图，机器人会改用一张图重试。图片不可用时仍可用按钮操作。如果 Telegram 也拒绝富文本格式，机器人会保留回合版本号，改用普通文本和键盘。
 
@@ -67,7 +67,7 @@ uv run --frozen python -m pytest -q tests/test_locale*.py tests/test_admin_local
 
 创建邀请时，机器人会重新读取邀请者的设置。缓存的搜索结果和旧版 `mini` 前缀都不会覆盖设置。已开始的对局会保留原界面。经典对局没有 `_mini` 字段。新开的人机对战和热身赛也会使用玩家的偏好。
 
-[设置中的体验功能](../app/play/layout_preview.py) 在 `profiles.layout_preview` 中保存独立局面。按钮与用户、消息、体验编号和版本绑定。体验不会创建正式对局或记录成绩。管理员可打开 **设置 → 游戏界面 → 选择游戏 → 为所有人设置自动推荐**，选择界面并确认更改。
+[设置中的体验功能](../app/play/layout_preview.py) 在 `profiles.layout_preview` 中保存独立局面。按钮与用户、消息、体验编号和版本绑定。体验不会创建正式对局或记录成绩。管理员可打开 **设置 → 游戏界面 → 选择游戏 → 为所有人设置自动推荐**，选择界面并确认更改。游戏库中的预览会从已走几步的局面开始。只有在设置中才能保存个人界面选择。
 
 在 [mini.py](../app/play/mini.py) 中为每款游戏注册一个界面。[Page](../app/play/mini_page.py) 用同一套操作生成内嵌棋盘和按钮键盘。玩家无需展开说明就能看到轮到谁、目标和结果。个人信息仅在私下回复中显示。用[标准模式测试](../tests/test_mini.py)和[完整对局测试](../tests/test_full_matches.py)检查三种语言下的两种界面。
 
@@ -92,7 +92,9 @@ BENCH_IMAGE=game-bot:local tools/load_games.sh hook10/0/1 hookcatalog/250/1
 
 管理员只能在私聊中使用 `/admin`。将管理员的 Telegram 数字 ID 用英文逗号分隔，填入 `BOT_ADMIN_IDS`。访问配置请保存在 Git 仓库之外。[后台模块](../app/management/)负责管理界面。[美术说明（俄语）](../app/art/README.md)列出了素材来源和版式检查方法。
 
-在**玩家**中可按姓名、ID、语言、日期、战绩或设置查找。可在标签后输入 `新闻 开`、`blocked=true` 或多个关键词。后台显示时间、每日更新和每周起点均采用莫斯科时间。两名管理员可以在**测试匹配**中进入独立的井字棋队列。
+在**玩家**中可按姓名、@username、ID、语言、日期、战绩或设置查找。可在标签后输入 `新闻 开`、`blocked=true` 或多个关键词。后台显示时间、每日更新和每周起点均采用莫斯科时间。两名管理员可以在**测试匹配**中进入独立的井字棋队列。
+
+`bot_users.username` 仅保存 Telegram 最近提供的用户名。玩家下次与任一镜像机器人互动时，系统会更新或清空该字段。管理员可搜索部分用户名，可带或不带 @，不区分大小写。公共棋盘不显示用户名，账号操作以 Telegram ID 为准。
 
 [私聊搜索](../app/play/picker.py)仅限与机器人本身的私聊。结果仅对本人可见，不缓存。`panel_picks` 保存一次性的页面目标，仅对发起搜索的用户及对应的界面版本有效，有效期为十分钟，不包含搜索文本。`profiles.trail` 最多保留 12 步返回路径。界面使用 Rich Message，必要时回退为带说明的图片。
 

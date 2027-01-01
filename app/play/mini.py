@@ -254,7 +254,7 @@ def render(m, username, *, fallback=False):
             black_to_move=game.key == "chess" and state.get("turn") == 1,
         )
     if image:
-        screen.image, screen.slide = mini_photo.fields(page, view, state, loc.title(game))
+        screen.image, screen.slide = mini_photo.fields(page, view, state)
     return screen
 
 

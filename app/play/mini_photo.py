@@ -2,7 +2,7 @@
 
 from app.delivery.emoji_delivery import user_html
 from app.games.duels import puzzles
-from app.games.tactics import fleet, mines
+from app.games.tactics import fleet, mines, stars
 from app.graphics import mini_art
 from app.locales import msg
 
@@ -31,26 +31,26 @@ _PUBLIC_SCORES = frozenset(
         "auction",
         "sudoku",
         "merge",
-        "clues",
+        "courier",
+        "fake",
+        "ferry",
         "letters",
     }
 )
 _MARKS = frozenset({"ttt", "tttfour", "tttfive", "gomoku", "echo", "misere"})
-_CHECKERS = frozenset({"draughts", "giveaway", "pool"})
+_MOVE_LIMIT = frozenset({"snake", "slide", "pipes", "stars"})
 
 
 def wants_image(m):
     return m["game"] in GAMES or m["state"].get("_mini") == "rich"
 
 
-def _status(seats, key, state, view, title):
+def _status(seats, key, state, view):
     """Explicit public projection. Keep secret hands, codes and drafts out of the renderer."""
     values = ()
     caption = ""
     if key == "fleet":
-        values = tuple(
-            (fleet._afloat(state, seat), len(shots)) for seat, shots in enumerate(state["shots"])
-        )
+        values = tuple(fleet._afloat(state, seat) for seat in (0, 1))
     elif key == "mines":
         values = tuple(state["scores"])
         exploded = sum(cell == "💥" for row in view.grid for cell in row)
@@ -64,18 +64,25 @@ def _status(seats, key, state, view, title):
         values = tuple(word.upper() for word in state["pair"])
         caption = msg("mini_duels.round", state["rounds"] + 1, 4)
     elif key in _MARKS:
-        count = sum(cell.endswith(("❌", "⭕")) for row in view.grid for cell in row)
-        caption = msg("mini.photo.cell_count", count, sum(map(len, view.grid)))
+        return mini_art.marks(
+            seats, tuple(tuple("" if cell == "·" else cell for cell in row) for row in view.grid)
+        )
+    elif key in _PUBLIC_SCORES and "scores" in state:
+        values = tuple(state["scores"])
+    elif key in ("reversi", "capture", "boxes"):
+        pieces = state["owners" if key == "boxes" else "board"]
+        values = (pieces.count(0), pieces.count(1))
     elif key == "dig":
         caption = msg("mini.photo.revealed", len(state["opened"]), 2)
-    elif key in _CHECKERS:
-        caption = msg("mini.photo.turn_side")
-    else:
-        if key in _PUBLIC_SCORES and "scores" in state:
-            values = tuple(state["scores"])
-        if "rounds" in state and seats.result is None:
-            caption = msg("mini.photo.round_no", state["rounds"] + 1)
-    return mini_art.status(seats, key, values, caption or ("" if values else title))
+    elif key in _MOVE_LIMIT and seats.result is None:
+        # A finite budget affects the next decision. Never count elapsed moves.
+        left = stars.LIMIT - state["moves"] if key == "stars" else state["remaining"]
+        caption = msg("mini.photo.moves_left", left)
+    elif key in ("tug", "bullets"):
+        values = tuple(state["energy"] if key == "tug" else state["ammo"])
+        caption = msg("mini.photo.energy" if key == "tug" else "mini.photo.ammo")
+    # When only the turn or readiness matters, omit the second row entirely.
+    return mini_art.status(seats, key, values, caption)
 
 
 def band_key(game, language):
@@ -87,7 +94,7 @@ def past_pairs(state):
     return tuple(zip(used[::2], used[1::2], strict=True))
 
 
-def fields(page, view, state, title):
+def fields(page, view, state):
     """Capture only the public data needed by the out-of-process renderer."""
     seats = mini_art.Seats(
         tuple(page.pair.names),
@@ -97,7 +104,7 @@ def fields(page, view, state, title):
         tuple(v is not None for v in state.get("pending", ())),
     )
     if page.key not in GAMES or (page.key in _COMPACT and not page.overview and seats.result is None):
-        return _status(seats, page.key, state, view, title), None
+        return _status(seats, page.key, state, view), None
     slide = None
     if page.key == "cipher":
         attempts = tuple(puzzles.public_attempts(state))

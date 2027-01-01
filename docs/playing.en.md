@@ -14,10 +14,12 @@ In a chat with a friend, type `@igrushek_net_bot fleet` and pick **Fleet Duel**.
 
 ## Game layout
 
+Open a card in **Games** and tap **Preview game**. Start a few moves in, play both sides or tap **Restart**. A check mark shows the active layout. **Back to game** returns to the card. Your settings and stats stay unchanged.
+
 Open **Settings → Game layout** in the bot chat to customise all 45 games. **Auto** starts with **Classic** for chess and **Standard** for the other games. If you already chose Classic for all games, you keep it.
 
-1. Tap **Choose a game** and search by title. Chess and Fleet Duel also have shortcuts.
-2. Tap **Compare layouts**. Play both sides in turn and tap **⇄** to see the same position in the other layout. Previews never invite anyone or affect stats.
+1. Tap **Choose a game** and search by title.
+2. Tap **Compare layouts**. Play both sides in turn and switch between **Standard** and **Classic** to see the same position in the other layout. Previews never invite anyone or affect stats.
 3. Pick the layout below the preview or on the game’s settings page. **Auto** restores the recommendation for this game. Review individual settings under **★ My choices**.
 
 The three buttons on the Game layout page set your default for games without a personal choice. To follow that default again, tap **Use my default** on the game’s page, or **Auto** if it is your default.
@@ -26,8 +28,8 @@ Both players see the host’s layout. These settings also apply to new warm-ups 
 
 Each game appears once in search. When your friend taps **Join**, the invitation becomes the board. The standard layout shows whose turn it is above the controls. The picture shows the score, round or another detail about the current position.
 
-- **Tic-Tac-Toe**. Tap a dot to place a mark. Tap an occupied space to see who played there.
-- **Fleet Duel**. Tap **Fire a shot** and choose a dot. 🔹 marks a miss, 💥 a hit and ☠️ a sunk ship. **Map** shows your board. **Fleet** groups coordinates by ship, marking hits with ×. Swipe through both shot charts at the end. Surviving ships stay private. While you aim, the panel above the board shows each player’s ships and shot count. Sunk ships are crossed out.
+- **Tic-Tac-Toe**. Tap a dot to place a mark. Tap an occupied space to see who played there. The banner shows the position between both players and each player’s mark.
+- **Fleet Duel**. Tap **Fire a shot** and choose a dot. 🔹 marks a miss, 💥 a hit and ☠️ a sunk ship. **Map** shows your board. **Fleet** groups coordinates by ship, marking hits with ×. Swipe through both shot charts at the end. Surviving ships stay private. While you aim, the panel above the board shows each player’s remaining ships. Sunk ships are crossed out.
 - **Four in a Row**. Tap **Pick a column**, then a number from 1 to 7. An outline marks the winning line.
 - **Three Digits**. Tap **Enter digits** and pick three different digits. The third submits the guess. The board and keypad show only the current player’s guesses, starting with the first. Expand **All guesses** to compare both players. At the end, an outline and 🎯 mark each correct guess. Both codes are revealed even after a resignation.
 - **Minefield Duel**. Tap **Pick a square**, then a dot. Blank squares are already open. A safe move earns 1 point even if it opens a whole area. A mine costs 2 points. Tap a number for a hint with arrows.
@@ -71,7 +73,7 @@ Use `/start` for the main menu, `/games` for the catalogue, `/profile` for resul
 Open **Club** or `/club`. Choose **Compete** for opponents and events or **Profile** for results, awards and your collection.
 
 - `/series` starts a race to three wins. Use `/party` for a tournament with two to eight players. Share the room link or use `/join CODE`.
-- `/quick` searches for an opponent for up to five minutes. `/daily` is the same game for everyone until midnight Moscow time. `/suggestions` recommends games for you.
+- `/quick` searches for an opponent for up to five minutes. Both bots share a queue. Pick the same game or choose **Any of six**. Each player receives a board in the bot chat where they started the search. `/daily` is the same game for everyone until midnight Moscow time. `/suggestions` recommends games for you.
 - `/awards` shows achievements and `/collection` lets you choose an unlocked animal.
 - `/alerts` controls invitations, turn reminders and weekly summaries separately. These alerts are off by default. The week starts on Monday at midnight Moscow time. If you played last week, your weekly recap can arrive on Monday from 09:00 Moscow time.
 

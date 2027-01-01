@@ -295,3 +295,52 @@ async def test_rich_menu_send_edit_and_caption_fallback(sql):
     assert not current["screen_rich"] and current["screen"] == 124
     bot.send_photo.assert_awaited_once()
     bot.delete_message.assert_awaited_once()
+
+
+@pytest.mark.parametrize("lang", loc.LANGUAGES)
+async def test_username_refresh_and_admin_only_search(sql, monkeypatch, lang):
+    monkeypatch.setenv("BOT_ADMIN_IDS", str(ME.id))
+    player = NS(**vars(PEER), username="Sample_Alias")
+    await panel(sql, "settings", player)
+    await panel(sql, "settings")
+    with loc.using(lang), rendering.capture(object()):
+        await tap(sql, "a:home")
+        assert not await items(sql, "players", "@sample_alias", user=PEER)
+        assert not await items(sql, "players", "@sample_alias", chat="group")
+        for query in ("@sample_ALIAS", "Ple_ali"):
+            (item,) = await items(sql, "players", query)
+            assert "@Sample_Alias" in item.description
+            assert "Sample_Alias" not in item.input_message_content.message_text
+            assert "Sample_Alias" not in str(item.reply_markup)
+        assert await select(sql, item)
+        p = await profile(sql)
+        assert "@Sample_Alias" in (await admin.screen(sql, p)).text
+        player.username = "Changed_Alias"
+        await audience.visit_many(sql, [player], [player.first_name])
+        assert [r.id for r in await items(sql, "players", "@sample_alias")] == ["none"]
+        assert "@Changed_Alias" in (await admin.screen(sql, p)).text
+        await audience.visit(sql, PEER, PEER.first_name)
+        assert [r.id for r in await items(sql, "players", "@changed_alias")] == ["none"]
+        assert loc.msg("admin.no_username") in (await admin.screen(sql, p)).text
+        assert await sql.fetchval("SELECT username FROM bot_users WHERE uid=$1", PEER.id) is None
+
+
+@pytest.mark.parametrize("lang", loc.LANGUAGES)
+def test_settings_layout_and_spacing(lang):
+    with loc.using(lang), rendering.capture(object()):
+        p = {"lang": lang, "uid": ME.id, "news": True}
+        page = audience.settings(p)
+        language = next(
+            b for row in page.keyboard.inline_keyboard for b in row if b.callback_data == "p:language"
+        )
+        assert language.text.endswith(lang.capitalize())
+        assert "<blockquote>" in page.rich and "<br><br>" in page.rich
+        layout = audience.layout(p)
+        assert not any(
+            (b.callback_data or "").startswith("p:look.")
+            for row in layout.keyboard.inline_keyboard
+            for b in row
+        )
+        assert str(len(GAMES)) in layout.keyboard.inline_keyboard[0][0].text
+        bot = ui.menu(dict(p, page="cat.bot.0"), "sample_bot")
+        assert "<br><br>" in bot.rich and bot.text.count("\n\n") >= 3

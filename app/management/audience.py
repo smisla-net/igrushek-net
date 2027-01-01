@@ -1,6 +1,7 @@
 """Minimal activity and preferences. Inline play never subscribes a user to DMs."""
 
 import os
+import re
 
 from app import locales as loc
 from app.catalog import GAMES
@@ -13,9 +14,16 @@ def admin(uid):
     return uid > 0 and str(uid) in {s.strip() for s in os.getenv("BOT_ADMIN_IDS", "").split(",")}
 
 
+def _username(user):
+    value = getattr(user, "username", None)
+    return value if value and re.fullmatch(r"[a-zA-Z0-9_]{1,32}", value) else None
+
+
 _VISIT = """
-        ON CONFLICT(uid) DO UPDATE SET last_seen=now(), name=excluded.name,telegram_lang=excluded.telegram_lang
+        ON CONFLICT(uid) DO UPDATE SET last_seen=now(), name=excluded.name,
+            telegram_lang=excluded.telegram_lang,username=excluded.username
         WHERE bot_users.last_seen<now()-interval '1 minute'
+           OR bot_users.username IS DISTINCT FROM excluded.username
            OR bot_users.name<>excluded.name OR bot_users.telegram_lang<>excluded.telegram_lang
         """
 
@@ -24,12 +32,13 @@ async def visit_many(conn, users, names):
     """Refresh each distinct visitor once, then read preferences under the same locks."""
     ids = [u.id for u in users]
     await conn.execute(
-        """INSERT INTO bot_users(uid,name,telegram_lang)
-           SELECT * FROM unnest($1::bigint[],$2::text[],$3::text[]) ORDER BY 1"""
+        """INSERT INTO bot_users(uid,name,telegram_lang,username)
+           SELECT * FROM unnest($1::bigint[],$2::text[],$3::text[],$4::text[]) ORDER BY 1"""
         + _VISIT,
         ids,
         names,
         [detect(u.language_code) for u in users],
+        [_username(u) for u in users],
     )
     rows = await conn.fetch(
         """SELECT uid, coalesce(preference,telegram_lang) AS lang, blocked
@@ -43,12 +52,13 @@ async def visit(conn, user, name):
     # Keep one row per Telegram ID. Never store queries or callback data in analytics.
     lang = detect(getattr(user, "language_code", None))
     row = await conn.fetchrow(
-        "INSERT INTO bot_users(uid,name,telegram_lang) VALUES ($1,$2,$3)"
+        "INSERT INTO bot_users(uid,name,telegram_lang,username) VALUES ($1,$2,$3,$4)"
         + _VISIT
         + " RETURNING coalesce(preference,telegram_lang) AS lang, blocked",
         user.id,
         name,
         lang,
+        _username(user),
     )
     if not row:
         row = await conn.fetchrow(
@@ -70,7 +80,10 @@ def settings(p):
     )
     rows = [
         [ui.menu_link("layout", msg("mini.settings.open", current))],
-        [ui.menu_link("language", msg("nav.language")), ui.menu_link("alerts", msg("nav.alerts"))],
+        [
+            ui.menu_link("language", msg("nav.language", p["lang"].capitalize())),
+            ui.menu_link("alerts", msg("nav.alerts")),
+        ],
         [ui.toggle(msg("nav.news"), on, "p:news.off" if on else "p:news.on")],
     ]
     if admin(p["uid"]):
@@ -80,7 +93,7 @@ def settings(p):
         picture.cover(name, msg("admin.language") + "  /  " + msg("admin.updates")),
         text,
         ui.markup(rows),
-        rich=ui.rich_body(text),
+        rich=ui.rich_body(text, spacious=True),
     )
 
 
@@ -100,7 +113,7 @@ def language_menu(p):
         picture.cover(msg("admin.language"), current),
         text,
         ui.markup(rows),
-        rich=ui.rich_body(text),
+        rich=ui.rich_body(text, spacious=True),
     )
 
 
@@ -124,13 +137,16 @@ def layout(p):
     text = msg("mini.settings.description", title=msg("mini.settings.title"), selected=current)
     rows = [
         [ui.pick("views", msg("mini.settings.choose", len(GAMES)), style="primary")],
-        [ui.menu_link("look." + key, loc.title(GAMES[key])) for key in ("chess", "fleet")],
     ]
     if count := len(layouts.overrides(p)):
         rows.append([ui.pick("custom", msg("mini.settings.custom", count))])
     rows.extend([_choices("layout.", layouts.base(p)), [ui.back()]])
     return ui.Screen(
-        picture.layout_cover(), text, ui.markup(rows), cache_key="layout", rich=ui.rich_body(text)
+        picture.layout_cover(),
+        text,
+        ui.markup(rows),
+        cache_key="layout",
+        rich=ui.rich_body(text, spacious=True),
     )
 
 
@@ -177,5 +193,5 @@ def game_layout(p, defaults):
         text,
         ui.markup(rows),
         cache_key="look." + key,
-        rich=ui.rich_body(text),
+        rich=ui.rich_body(text, spacious=True),
     )
